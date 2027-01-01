@@ -1,0 +1,260 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { getCurrentUser, hashPassword } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { loadExamByIdOrCode } from "@/lib/exams";
+import {
+  DEFAULT_EXAM_CONFIG,
+  DEFAULT_GRADING_CONFIG,
+  type ExamOnlineConfig,
+  type GradingConfig,
+  type GroupDTO,
+  type RichTable,
+} from "@/lib/types";
+
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const user = await getCurrentUser();
+  const url = new URL(req.url);
+  const forEdit = url.searchParams.get("edit") === "1";
+
+  const preview = loadExamByIdOrCode(id, false);
+  if (!preview) {
+    return NextResponse.json({ error: "Không tìm thấy đề thi." }, { status: 404 });
+  }
+
+  const isOwner = Boolean(user && user.id === preview.owner_id);
+  if (preview.status === "draft" && !isOwner) {
+    return NextResponse.json({ error: "Đề thi chưa được xuất bản." }, { status: 403 });
+  }
+  if (preview.access_mode === "private" && !isOwner) {
+    return NextResponse.json({ error: "Đề thi đang ở chế độ riêng tư." }, { status: 403 });
+  }
+  if (preview.access_mode === "auth" && !user && !isOwner) {
+    return NextResponse.json({ error: "Vui lòng đăng nhập để xem đề thi này." }, { status: 401 });
+  }
+  if (forEdit && !isOwner) {
+    return NextResponse.json({ error: "Bạn không có quyền chỉnh sửa đề này." }, { status: 403 });
+  }
+
+  const exam = loadExamByIdOrCode(id, isOwner && forEdit);
+  if (exam && !isOwner && exam.config.hide_attempt_count) {
+    exam.attempt_count = undefined;
+  }
+  return NextResponse.json({ exam, is_owner: isOwner });
+}
+
+interface UpdateExamBody {
+  title?: string;
+  subject?: string;
+  duration_min?: number;
+  status?: "draft" | "published";
+  access_mode?: "link" | "auth" | "private";
+  grading_config?: Partial<GradingConfig>;
+  config?: Partial<ExamOnlineConfig>;
+  password?: string | null; // null/"" clears password, undefined keeps current
+  dsl_text?: string;
+  media_manifest?: Record<string, string>;
+  tables_manifest?: Record<string, RichTable>;
+  groups?: GroupDTO[];
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+  }
+
+  const existing = loadExamByIdOrCode(id, true);
+  if (!existing) {
+    return NextResponse.json({ error: "Không tìm thấy đề thi." }, { status: 404 });
+  }
+  if (existing.owner_id !== user.id) {
+    return NextResponse.json({ error: "Bạn không có quyền sửa đề này." }, { status: 403 });
+  }
+
+  const body = (await req.json()) as UpdateExamBody;
+  const db = getDb();
+  const now = new Date().toISOString();
+  const title = body.title?.trim() || existing.title;
+  const subject = body.subject?.trim() || existing.subject;
+  const durationMin =
+    body.duration_min !== undefined
+      ? Math.max(0, Math.min(300, Number(body.duration_min) || 0))
+      : existing.duration_min;
+  const status = body.status === "published" || body.status === "draft" ? body.status : existing.status;
+  const accessMode =
+    body.access_mode && ["link", "auth", "private"].includes(body.access_mode)
+      ? body.access_mode
+      : existing.access_mode;
+
+  const gradingCfg: GradingConfig = {
+    ...DEFAULT_GRADING_CONFIG,
+    ...existing.grading_config,
+    ...(body.grading_config || {}),
+  };
+
+  const mergedOnline: ExamOnlineConfig = {
+    ...DEFAULT_EXAM_CONFIG,
+    ...existing.config,
+    ...(body.config || {}),
+    tf_scale_percent: {
+      ...DEFAULT_EXAM_CONFIG.tf_scale_percent,
+      ...(existing.config?.tf_scale_percent || {}),
+      ...(body.config?.tf_scale_percent || {}),
+    },
+  };
+
+  // Optional password update
+  let updatePw = false;
+  let newPwHash: string | null = null;
+  if (body.password !== undefined) {
+    updatePw = true;
+    const trimmed = (body.password || "").trim();
+    newPwHash = trimmed ? await hashPassword(trimmed) : null;
+    mergedOnline.has_password = Boolean(newPwHash);
+  }
+
+  const dslText = body.dsl_text !== undefined ? body.dsl_text : existing.dsl_text || "";
+  const mediaManifest = body.media_manifest !== undefined ? body.media_manifest : existing.media_manifest || {};
+  const tablesManifest = body.tables_manifest !== undefined ? body.tables_manifest : existing.tables_manifest || {};
+
+  db.prepare("BEGIN").run();
+  try {
+    let totalQ = existing.total_questions;
+    if (Array.isArray(body.groups)) {
+      db.prepare("DELETE FROM exam_groups WHERE exam_id = ?").run(existing.id);
+      const insertGroup = db.prepare(
+        `INSERT INTO exam_groups (id, exam_id, order_index, title, subtitle, passage_text, passage_segments_json, passage_tables_json, question_type_hint, fixed_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      const insertQ = db.prepare(
+        `INSERT INTO questions (id, exam_id, group_id, global_index, display_number, cognitive_level, points, type,
+                                stem_text, stem_segments_json, stem_tables_json, options_json, sub_items_json,
+                                accepted_answers_json, explanation_text, confidence, warnings_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      let gIdx = 0;
+      let qGlobal = 0;
+      for (const g of body.groups) {
+        gIdx += 1;
+        const gid = crypto.randomUUID();
+        insertGroup.run(
+          gid,
+          existing.id,
+          gIdx,
+          g.title || `Nhóm ${gIdx}`,
+          g.subtitle || "",
+          g.passage_text || "",
+          JSON.stringify(g.passage_segments || []),
+          JSON.stringify(g.passage_tables || []),
+          g.question_type_hint || null,
+          g.fixed_order ? 1 : 0
+        );
+        for (const q of g.questions || []) {
+          qGlobal += 1;
+          insertQ.run(
+            crypto.randomUUID(),
+            existing.id,
+            gid,
+            qGlobal,
+            String(q.display_number || qGlobal),
+            q.cognitive_level || null,
+            q.points ?? null,
+            q.type || "mcq",
+            q.stem_text || "",
+            JSON.stringify(q.stem_segments || []),
+            JSON.stringify(q.stem_tables || []),
+            JSON.stringify(q.options || []),
+            JSON.stringify(q.sub_items || []),
+            JSON.stringify(q.accepted_answers || []),
+            q.explanation_text || "",
+            typeof q.confidence === "number" ? q.confidence : 1.0,
+            JSON.stringify(q.warnings || [])
+          );
+        }
+      }
+      totalQ = qGlobal;
+    }
+
+    if (updatePw) {
+      db.prepare(
+        `UPDATE exams
+         SET title = ?, subject = ?, duration_min = ?, status = ?, access_mode = ?,
+             grading_config_json = ?, config_json = ?, password_hash = ?, dsl_text = ?,
+             media_manifest_json = ?, tables_manifest_json = ?, total_questions = ?, updated_at = ?
+         WHERE id = ?`
+      ).run(
+        title,
+        subject,
+        durationMin,
+        status,
+        accessMode,
+        JSON.stringify(gradingCfg),
+        JSON.stringify(mergedOnline),
+        newPwHash,
+        dslText,
+        JSON.stringify(mediaManifest),
+        JSON.stringify(tablesManifest),
+        totalQ,
+        now,
+        existing.id
+      );
+    } else {
+      db.prepare(
+        `UPDATE exams
+         SET title = ?, subject = ?, duration_min = ?, status = ?, access_mode = ?,
+             grading_config_json = ?, config_json = ?, dsl_text = ?,
+             media_manifest_json = ?, tables_manifest_json = ?, total_questions = ?, updated_at = ?
+         WHERE id = ?`
+      ).run(
+        title,
+        subject,
+        durationMin,
+        status,
+        accessMode,
+        JSON.stringify(gradingCfg),
+        JSON.stringify(mergedOnline),
+        dslText,
+        JSON.stringify(mediaManifest),
+        JSON.stringify(tablesManifest),
+        totalQ,
+        now,
+        existing.id
+      );
+    }
+
+    db.prepare("COMMIT").run();
+  } catch (err) {
+    db.prepare("ROLLBACK").run();
+    console.error("update exam error:", err);
+    return NextResponse.json({ error: "Không thể cập nhật đề thi." }, { status: 500 });
+  }
+
+  return NextResponse.json({ exam: loadExamByIdOrCode(existing.id, true) });
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+  const db = getDb();
+  const row = db
+    .prepare("SELECT id, owner_id FROM exams WHERE id = ? OR LOWER(code) = LOWER(?)")
+    .get(id, id) as { id: string; owner_id: string } | undefined;
+  if (!row) return NextResponse.json({ error: "Không tìm thấy đề." }, { status: 404 });
+  if (row.owner_id !== user.id) return NextResponse.json({ error: "Không có quyền xóa đề này." }, { status: 403 });
+
+  db.prepare("DELETE FROM exams WHERE id = ?").run(row.id);
+  return NextResponse.json({ ok: true });
+}

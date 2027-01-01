@@ -1,0 +1,907 @@
+"use client";
+
+import {
+  Calculator,
+  Check,
+  ChevronLeft,
+  ImagePlus,
+  Info,
+  Loader2,
+  Lock,
+  Sparkles,
+  X,
+} from "lucide-react";
+import katex from "katex";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { DslCodeEditor, type DslEditorHandle } from "@/components/DslCodeEditor";
+import { RichSegments, RichTableView } from "@/components/RichContent";
+import {
+  DSL_TEMPLATES,
+  findQuestionLineInDsl,
+  getQuestionSnippetAtLine,
+  parseDslToGroups,
+  serializeGroupsToDsl,
+  toggleAnswerInDsl,
+} from "@/lib/dsl";
+import type { ExamDTO, GroupDTO, QuestionDTO, RichTable } from "@/lib/types";
+
+const LATEX_SNIPPETS = [
+  { label: "Phân số", tex: "\\frac{a}{b}" },
+  { label: "Căn", tex: "\\sqrt{x}" },
+  { label: "Mũ", tex: "x^{2}" },
+  { label: "Chỉ số", tex: "p_{1}" },
+  { label: "Tích phân", tex: "\\int_{a}^{b} f(x)\\,dx" },
+  { label: "Tổng", tex: "\\sum_{i=1}^{n} x_i" },
+  { label: "Vectơ", tex: "\\vec{F}" },
+  { label: "Độ C", tex: "100^\\circ C" },
+  { label: "±", tex: "\\pm " },
+  { label: "→", tex: "\\to " },
+  { label: "≤", tex: "\\le " },
+  { label: "≥", tex: "\\ge " },
+];
+
+function typeBadgeLabel(q: QuestionDTO): string {
+  if (q.type === "mcq") return "TN 1 đáp án đúng";
+  if (q.type === "true_false") return "Đúng / Sai";
+  if (q.type === "short_answer") return "Trả lời ngắn";
+  return "Tự luận";
+}
+
+export default function AzotaStyleEditorPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const editorRef = useRef<DslEditorHandle>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [exam, setExam] = useState<ExamDTO | null>(null);
+  const [title, setTitle] = useState("");
+  const [dslText, setDslText] = useState("");
+  const [debouncedDsl, setDebouncedDsl] = useState("");
+  const [mediaManifest, setMediaManifest] = useState<Record<string, string>>({});
+  const [tablesManifest, setTablesManifest] = useState<Record<string, RichTable>>({});
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [jumpInput, setJumpInput] = useState("1");
+  const [cursorLine, setCursorLine] = useState(1);
+
+  // Modals matching real Azota editor
+  const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showPointsModal, setShowPointsModal] = useState(false);
+  const [showFormulaModal, setShowFormulaModal] = useState(false);
+  const [formulaInput, setFormulaInput] = useState("\\frac{a}{b}");
+  const [ptsTotalMcq, setPtsTotalMcq] = useState(3);
+  const [ptsTotalTf, setPtsTotalTf] = useState(4);
+  const [ptsTotalShort, setPtsTotalShort] = useState(3);
+
+  const notify = (kind: "ok" | "err", text: string) => {
+    setToast({ kind, text });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  useEffect(() => {
+    fetch(`/api/exams/${params.id}?edit=1`)
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "Không tải được đề.");
+        const loaded: ExamDTO = d.exam;
+        setExam(loaded);
+        setTitle(loaded.title);
+        const mm = loaded.media_manifest || {};
+        const tm = loaded.tables_manifest || {};
+        let dsl = loaded.dsl_text || "";
+        if (!dsl && loaded.groups.length > 0) {
+          const built = serializeGroupsToDsl(loaded.groups, tm);
+          dsl = built.dsl;
+          setTablesManifest(built.tablesManifest);
+        } else {
+          setTablesManifest(tm);
+        }
+        setMediaManifest(mm);
+        setDslText(dsl);
+        setDebouncedDsl(dsl);
+      })
+      .catch((e) => notify("err", e.message))
+      .finally(() => setLoading(false));
+  }, [params.id]);
+
+  // Debounce live preview parse (~150ms just like Azota)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedDsl(dslText), 150);
+    return () => clearTimeout(t);
+  }, [dslText]);
+
+  const previewGroups: GroupDTO[] = useMemo(() => {
+    if (!debouncedDsl.trim()) return [];
+    return parseDslToGroups(debouncedDsl, mediaManifest, tablesManifest);
+  }, [debouncedDsl, mediaManifest, tablesManifest]);
+
+  const allQuestions = useMemo(
+    () => previewGroups.flatMap((g) => g.questions),
+    [previewGroups]
+  );
+
+  const countsByType = useMemo(() => {
+    const mcq: { q: QuestionDTO; gNum: number }[] = [];
+    const tf: { q: QuestionDTO; gNum: number }[] = [];
+    const sa: { q: QuestionDTO; gNum: number }[] = [];
+    const essay: { q: QuestionDTO; gNum: number }[] = [];
+    previewGroups.forEach((g, gi) => {
+      g.questions.forEach((q) => {
+        const entry = { q, gNum: gi + 1 };
+        if (q.type === "mcq") mcq.push(entry);
+        else if (q.type === "true_false") tf.push(entry);
+        else if (q.type === "short_answer") sa.push(entry);
+        else essay.push(entry);
+      });
+    });
+    return { mcq, tf, sa, essay };
+  }, [previewGroups]);
+
+  const jumpToQuestion = (globalIndex: number) => {
+    const card = document.getElementById(`preview-q-${globalIndex}`);
+    card?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const line = findQuestionLineInDsl(dslText, globalIndex);
+    editorRef.current?.goToLine(line);
+  };
+
+  const handleToggleMcq = (globalIndex: number, key: string) => {
+    const next = toggleAnswerInDsl(dslText, globalIndex, "mcq", key);
+    setDslText(next);
+  };
+
+  const handleToggleTf = (globalIndex: number, key: string, val: boolean) => {
+    const next = toggleAnswerInDsl(dslText, globalIndex, "true_false", key, val);
+    setDslText(next);
+  };
+
+  const handleSaveAndContinue = async (goNext: boolean) => {
+    if (!exam) return;
+    setSaving(true);
+    try {
+      const latestGroups = parseDslToGroups(dslText, mediaManifest, tablesManifest);
+      const res = await fetch(`/api/exams/${exam.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim() || exam.title,
+          dsl_text: dslText,
+          media_manifest: mediaManifest,
+          tables_manifest: tablesManifest,
+          groups: latestGroups,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Lưu thất bại.");
+        return;
+      }
+      setExam(data.exam);
+      if (goNext) {
+        router.push(`/exams/${exam.id}/actions`);
+      } else {
+        notify("ok", "Đã lưu thay đổi.");
+      }
+    } catch {
+      notify("err", "Lỗi kết nối khi lưu.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUploadImage = async (file: File) => {
+    if (!exam) return;
+    setUploadingImg(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/exams/${exam.id}/media`, { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Không tải được ảnh.");
+        return;
+      }
+      setMediaManifest(data.media_manifest);
+      editorRef.current?.insertAtCursor(data.token);
+      notify("ok", `Đã chèn ${data.token}`);
+    } finally {
+      setUploadingImg(false);
+    }
+  };
+
+  const handleAiRepairCurrent = async () => {
+    const ln = editorRef.current?.getCursorLine() || cursorLine;
+    const snippet = getQuestionSnippetAtLine(dslText, ln);
+    if (!snippet) {
+      notify("err", "Hãy đặt con trỏ vào 1 câu hỏi trong khung soạn thảo.");
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const res = await fetch("/api/ai/repair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_text: snippet }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "AI repair thất bại.");
+        return;
+      }
+      const d = data.data;
+      const lines: string[] = [];
+      lines.push(`Câu 1: ${d.stem || ""}`.trim());
+      if (d.type === "mcq" && Array.isArray(d.options)) {
+        d.options.forEach((o: { key: string; text: string; is_correct: boolean }) =>
+          lines.push(`  ${o.is_correct ? "*" : ""}${o.key}. ${o.text}`)
+        );
+      } else if (d.type === "true_false" && Array.isArray(d.sub_items)) {
+        d.sub_items.forEach((s: { key: string; text: string; answer: boolean | null }) =>
+          lines.push(`  ${s.answer === true ? "*" : s.answer === false ? "!" : ""}${s.key}) ${s.text}`)
+        );
+      } else if (d.type === "short_answer") {
+        lines.push(`  Đáp án: ${(d.accepted_answers || []).join("; ")}`);
+      }
+      if (d.explanation) lines.push(`  Lời giải: ${d.explanation}`);
+      const replacement = lines.join("\n");
+      const updated = dslText.replace(snippet, replacement);
+      setDslText(updated);
+      notify(
+        "ok",
+        `Đã chuẩn hóa bằng ${data.model}${data.cached ? " (cache, 0 token)" : ` (${data.total_tokens} token)`}`
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const applyAutoPoints = () => {
+    const updated = previewGroups.map((g) => ({
+      ...g,
+      questions: g.questions.map((q) => {
+        if (q.type === "mcq" && countsByType.mcq.length > 0) {
+          return { ...q, points: Math.round((ptsTotalMcq / countsByType.mcq.length) * 100) / 100 };
+        }
+        if (q.type === "true_false" && countsByType.tf.length > 0) {
+          return { ...q, points: Math.round((ptsTotalTf / countsByType.tf.length) * 100) / 100 };
+        }
+        if (q.type === "short_answer" && countsByType.sa.length > 0) {
+          return { ...q, points: Math.round((ptsTotalShort / countsByType.sa.length) * 100) / 100 };
+        }
+        return q;
+      }),
+    }));
+    const built = serializeGroupsToDsl(updated, tablesManifest);
+    setDslText(built.dsl);
+    setTablesManifest(built.tablesManifest);
+    setShowPointsModal(false);
+    notify("ok", "Đã chia điểm tự động cho tất cả câu hỏi.");
+  };
+
+  const formulaPreviewHtml = useMemo(() => {
+    try {
+      return katex.renderToString(formulaInput || "", { throwOnError: false, strict: false });
+    } catch {
+      return formulaInput;
+    }
+  }, [formulaInput]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-azota-canvas flex items-center justify-center text-sm text-azota-muted">
+        Đang mở Azota-style Editor...
+      </div>
+    );
+  }
+
+  if (!exam) {
+    return (
+      <div className="min-h-screen bg-azota-canvas flex flex-col items-center justify-center gap-3 text-sm text-rose-300">
+        <div>{toast?.text || "Không tìm thấy đề thi."}</div>
+        <Link href="/exams" className="text-xs text-blue-400 hover:underline">
+          &lt; Về danh sách đề
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen flex flex-col bg-azota-canvas text-azota-text overflow-hidden">
+      {/* Slim topbar matching real Azota screenshot 1 */}
+      <header className="h-[56px] shrink-0 px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <Link
+            href="/exams"
+            className="flex items-center gap-2 text-white hover:opacity-80 shrink-0"
+            title="Quay lại"
+          >
+            <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
+              <path d="M18 4L31 28H23.5L18 17.5L12.5 28H5L18 4Z" fill="#FFFFFF" />
+              <circle cx="18" cy="26" r="3" fill="#f97316" />
+            </svg>
+            <ChevronLeft className="w-4 h-4 text-azota-muted" />
+          </Link>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="flex-1 max-w-2xl h-9 rounded-lg bg-azota-canvas/80 border border-azota-border px-3 text-sm font-medium text-white focus:outline-none focus:border-azota-blue truncate"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/exams"
+            className="h-9 px-4 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-slate-200 inline-flex items-center"
+          >
+            Hủy
+          </Link>
+          <button
+            onClick={() => handleSaveAndContinue(true)}
+            disabled={saving}
+            className="h-9 px-5 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white inline-flex items-center gap-1.5 disabled:opacity-60"
+          >
+            {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Tiếp tục</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Split toolbar matching real Azota screenshot 1 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 border-b border-azota-borderSubtle bg-azota-rail shrink-0">
+        {/* Left toolbar (Preview controls) */}
+        <div className="px-4 py-2 flex flex-wrap items-center justify-center gap-2 border-b lg:border-b-0 lg:border-r border-azota-borderSubtle">
+          <button
+            onClick={() => setShowPointsModal(true)}
+            className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-blue-300 inline-flex items-center gap-1.5"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            Chia điểm
+          </button>
+          <button
+            onClick={() => setShowInfoModal(true)}
+            className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+          >
+            <Info className="w-3.5 h-3.5 text-azota-muted" />
+            Thông tin đề ({allQuestions.length})
+          </button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = parseInt(jumpInput, 10);
+              if (n >= 1 && n <= allQuestions.length) jumpToQuestion(n);
+            }}
+            className="inline-flex items-center gap-1.5"
+          >
+            <span className="text-xs text-azota-muted hidden sm:inline">Đi đến câu</span>
+            <input
+              value={jumpInput}
+              onChange={(e) => setJumpInput(e.target.value)}
+              className="w-12 h-8 rounded-lg bg-azota-canvas border border-azota-border px-2 text-center text-xs text-white"
+            />
+            <button
+              type="submit"
+              className="h-8 px-3 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-medium text-white"
+            >
+              Đến
+            </button>
+          </form>
+        </div>
+
+        {/* Right toolbar (DSL editor controls) */}
+        <div className="px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleUploadImage(f);
+                e.target.value = "";
+              }}
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingImg}
+              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+            >
+              {uploadingImg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5 text-amber-400" />}
+              Upload ảnh
+            </button>
+            <button
+              onClick={() => setShowFormulaModal(true)}
+              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+            >
+              <span className="font-serif text-sm text-purple-300">Σ</span>
+              Chèn công thức
+            </button>
+          </div>
+          <button
+            onClick={() => handleSaveAndContinue(false)}
+            disabled={saving}
+            className="h-8 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-slate-200"
+          >
+            Lưu nháp
+          </button>
+        </div>
+      </div>
+
+      {/* Main 2-Pane Split View */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
+        {/* LEFT PANE: Live Preview Cards */}
+        <section className="overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-azota-borderSubtle bg-azota-canvas">
+          {previewGroups.length === 0 ? (
+            <div className="rounded-xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
+              Bắt đầu gõ câu hỏi theo mẫu ở khung bên phải, hoặc bấm <strong>Mẫu 1..6</strong> phía dưới.
+            </div>
+          ) : (
+            previewGroups.map((g, gi) => (
+              <div key={g.id} className="space-y-3">
+                {/* Group card */}
+                <div className="rounded-xl bg-azota-card border border-azota-border p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="px-2.5 py-1 rounded-md bg-azota-pill border border-azota-border text-slate-200 font-medium">
+                      Tiêu đề nhóm {gi + 1}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border ${
+                        g.fixed_order
+                          ? "bg-blue-500/15 border-blue-500/40 text-blue-300"
+                          : "bg-azota-canvas border-azota-borderSubtle text-azota-muted"
+                      }`}
+                    >
+                      <Lock className="w-3 h-3" />
+                      {g.fixed_order ? "Cố định nhóm" : "Cho phép đảo"}
+                    </span>
+                  </div>
+                  <div className="font-bold text-sm text-white">{g.title}</div>
+                  {g.subtitle && <div className="text-xs italic text-slate-300">{g.subtitle}</div>}
+                  {g.passage_text && (
+                    <div className="rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-3 text-xs text-slate-200 max-h-40 overflow-y-auto">
+                      <RichSegments segments={g.passage_segments} fallbackText={g.passage_text} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Question cards */}
+                {g.questions.map((q) => {
+                  const hasWarn = q.warnings.length > 0;
+                  return (
+                    <article
+                      id={`preview-q-${q.global_index}`}
+                      key={q.id}
+                      onClick={() => editorRef.current?.goToLine(findQuestionLineInDsl(dslText, q.global_index))}
+                      className={`rounded-xl bg-azota-card border p-4 space-y-3 cursor-pointer transition ${
+                        hasWarn ? "border-amber-500/50" : "border-azota-border hover:border-blue-500/50"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-blue-400 text-sm">Câu {q.display_number}:</span>
+                        <span className="px-2 py-0.5 rounded bg-azota-canvas border border-azota-borderSubtle text-slate-300">
+                          {q.points != null ? `${q.points} điểm` : "Chưa nhập điểm"}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-azota-pill border border-azota-border text-slate-200">
+                          {typeBadgeLabel(q)}
+                        </span>
+                        {q.cognitive_level && (
+                          <span className="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300">
+                            {q.cognitive_level}
+                          </span>
+                        )}
+                      </div>
+
+                      {hasWarn && (
+                        <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                          {q.warnings[0]}
+                        </div>
+                      )}
+
+                      <div className="text-sm text-slate-100 leading-relaxed">
+                        <RichSegments segments={q.stem_segments} fallbackText={q.stem_text} />
+                      </div>
+                      {q.stem_tables?.map((tbl, ti) => (
+                        <RichTableView key={ti} table={tbl} />
+                      ))}
+
+                      {/* MCQ options with checkmark badge matching Azota screenshot 1 */}
+                      {q.type === "mcq" && (
+                        <div className="space-y-2 pt-1">
+                          {q.options.map((opt) => (
+                            <div
+                              key={opt.key}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleMcq(q.global_index, opt.key);
+                              }}
+                              className="flex items-stretch gap-2 group"
+                              title="Bấm để đánh dấu đáp án đúng (tự thêm dấu * bên DSL)"
+                            >
+                              <div
+                                className={`w-10 rounded-lg border flex items-center justify-center shrink-0 font-bold text-xs relative transition ${
+                                  opt.is_correct
+                                    ? "bg-emerald-600/25 border-emerald-400 text-emerald-200"
+                                    : "bg-azota-pill border-azota-border text-slate-300 group-hover:border-blue-400"
+                                }`}
+                              >
+                                {opt.is_correct && (
+                                  <Check className="w-3.5 h-3.5 text-emerald-400 absolute -left-2 -top-2 bg-azota-card rounded-full border border-emerald-400 p-0.5" />
+                                )}
+                                {opt.key}
+                              </div>
+                              <div
+                                className={`flex-1 rounded-lg border px-3 py-2 text-sm min-w-0 ${
+                                  opt.is_correct
+                                    ? "bg-emerald-500/10 border-emerald-500/40 text-white"
+                                    : "bg-azota-canvas/60 border-azota-borderSubtle text-slate-200"
+                                }`}
+                              >
+                                <RichSegments segments={opt.segments} fallbackText={opt.text} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* True / False sub-items */}
+                      {q.type === "true_false" && (
+                        <div className="space-y-2 pt-1">
+                          {q.sub_items.map((si) => (
+                            <div
+                              key={si.key}
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex flex-wrap items-center gap-2"
+                            >
+                              <div className="flex-1 min-w-[180px] rounded-lg bg-azota-canvas/60 border border-azota-borderSubtle px-3 py-1.5 text-sm text-slate-200">
+                                <span className="font-semibold mr-1.5">{si.key})</span>
+                                <RichSegments segments={si.segments} fallbackText={si.text} />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTf(q.global_index, si.key, true)}
+                                className={`h-7 px-3 rounded-full text-xs border font-medium ${
+                                  si.answer === true
+                                    ? "bg-emerald-600 border-emerald-400 text-white"
+                                    : "bg-azota-pill border-azota-border text-azota-muted"
+                                }`}
+                              >
+                                Đúng
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleTf(q.global_index, si.key, false)}
+                                className={`h-7 px-3 rounded-full text-xs border font-medium ${
+                                  si.answer === false
+                                    ? "bg-rose-600 border-rose-400 text-white"
+                                    : "bg-azota-pill border-azota-border text-azota-muted"
+                                }`}
+                              >
+                                Sai
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {q.type === "short_answer" && (
+                        <div className="rounded-lg bg-azota-canvas/60 border border-azota-borderSubtle px-3 py-2 text-xs">
+                          <span className="text-azota-muted">Đáp án chấp nhận: </span>
+                          <strong className="text-emerald-300">
+                            {q.accepted_answers.length ? q.accepted_answers.join(" ; ") : "(chưa có)"}
+                          </strong>
+                        </div>
+                      )}
+
+                      {q.explanation_text && (
+                        <div className="rounded-lg bg-blue-500/10 border border-blue-500/20 px-3 py-2 text-xs text-blue-200">
+                          <strong>Lời giải:</strong> {q.explanation_text}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </section>
+
+        {/* RIGHT PANE: CodeMirror 6 DSL Editor + Sample Templates bar + Floating AI sparkle */}
+        <section className="flex flex-col min-h-0 relative bg-[#141b29]">
+          <div className="flex-1 min-h-0">
+            <DslCodeEditor
+              ref={editorRef}
+              value={dslText}
+              onChange={setDslText}
+              onCursorLineChange={setCursorLine}
+            />
+          </div>
+
+          {/* Floating AI repair sparkle button matching Azota screenshot 1 */}
+          <button
+            onClick={handleAiRepairCurrent}
+            disabled={aiBusy}
+            title="Nhờ AI (model rẻ nhất) chuẩn hóa riêng câu hỏi tại vị trí con trỏ"
+            className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-900/50 border border-blue-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
+          >
+            {aiBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+          </button>
+
+          {/* Bottom template bar matching Azota screenshot 1 */}
+          <div className="shrink-0 h-9 px-3 bg-azota-rail border-t border-azota-borderSubtle flex items-center gap-2 overflow-x-auto text-[11px] whitespace-nowrap">
+            <span className="text-azota-muted font-medium">Nội dung mẫu:</span>
+            {DSL_TEMPLATES.map((tpl, i) => (
+              <React.Fragment key={tpl.id}>
+                {i > 0 && <span className="text-slate-600">|</span>}
+                <button
+                  onClick={() => editorRef.current?.insertAtCursor(`\n\n${tpl.content}\n`)}
+                  className="text-blue-400 hover:text-blue-300 hover:underline"
+                >
+                  {tpl.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-medium shadow-xl border ${
+            toast.kind === "err"
+              ? "bg-rose-950 border-rose-500/50 text-rose-200"
+              : "bg-emerald-950 border-emerald-500/50 text-emerald-200"
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {/* Modal: Thông tin đề (matching Azota screenshots 2-3!) */}
+      {showInfoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setShowInfoModal(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[85vh] rounded-2xl bg-azota-card border border-azota-border flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-azota-borderSubtle flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">Thông tin đề</h2>
+              <button
+                onClick={() => setShowInfoModal(false)}
+                className="p-1 rounded-lg text-azota-muted hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto space-y-4">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-semibold text-white">
+                  Tổng số câu trong đề thi: {allQuestions.length} câu
+                </span>
+                {countsByType.mcq.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 text-xs">
+                    {countsByType.mcq.length} câu Trắc nghiệm 1 đáp án
+                  </span>
+                )}
+                {countsByType.tf.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs">
+                    {countsByType.tf.length} câu Đúng sai
+                  </span>
+                )}
+                {countsByType.sa.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs">
+                    {countsByType.sa.length} câu Trả lời ngắn
+                  </span>
+                )}
+                {countsByType.essay.length > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs">
+                    {countsByType.essay.length} câu Tự luận
+                  </span>
+                )}
+              </div>
+              <div className="text-xs italic text-azota-muted">
+                *Số trong () để đánh dấu câu hỏi đó thuộc nhóm hoặc phần của đề thi
+              </div>
+
+              <div className="rounded-xl border border-azota-border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-azota-rail text-xs uppercase text-azota-muted">
+                    <tr>
+                      <th className="text-left px-4 py-2.5 w-48">Thông tin</th>
+                      <th className="text-center px-3 py-2.5 w-24">Số lượng</th>
+                      <th className="text-left px-4 py-2.5">Danh sách các câu</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-azota-borderSubtle">
+                    {[
+                      { label: "Trắc nghiệm 1 đáp án", list: countsByType.mcq },
+                      { label: "Câu hỏi Đúng / Sai", list: countsByType.tf },
+                      { label: "Câu hỏi Trả lời ngắn", list: countsByType.sa },
+                      { label: "Câu hỏi Tự luận", list: countsByType.essay },
+                    ]
+                      .filter((row) => row.list.length > 0)
+                      .map((row) => (
+                        <tr key={row.label}>
+                          <td className="px-4 py-3 font-medium text-white align-top">{row.label}</td>
+                          <td className="px-3 py-3 text-center font-bold text-white align-top">
+                            {row.list.length}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              {row.list.map(({ q, gNum }) => {
+                                const warn = q.warnings.length > 0;
+                                return (
+                                  <button
+                                    key={q.id}
+                                    onClick={() => {
+                                      setShowInfoModal(false);
+                                      jumpToQuestion(q.global_index);
+                                    }}
+                                    className={`px-2.5 py-1 rounded-full text-xs border transition ${
+                                      warn
+                                        ? "bg-amber-500/20 border-amber-500/50 text-amber-200"
+                                        : "bg-azota-canvas border-azota-border text-slate-200 hover:border-blue-400"
+                                    }`}
+                                  >
+                                    Câu {q.display_number} ({gNum})
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-azota-borderSubtle flex items-center justify-between gap-4 bg-azota-rail">
+              <span className="text-xs text-slate-300">
+                Bạn có muốn tiếp tục tạo đề với thông tin như trên?
+              </span>
+              <button
+                onClick={() => {
+                  setShowInfoModal(false);
+                  handleSaveAndContinue(true);
+                }}
+                className="h-9 px-5 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white"
+              >
+                Tiếp tục
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Chia điểm */}
+      {showPointsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setShowPointsModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold text-white">Chia điểm tự động</h2>
+            <p className="text-xs text-azota-muted">
+              Nhập tổng điểm cho từng dạng câu — hệ thống tự chia đều và cập nhật vào DSL.
+            </p>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-200">
+                  Trắc nghiệm ({countsByType.mcq.length} câu)
+                </span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={ptsTotalMcq}
+                  onChange={(e) => setPtsTotalMcq(Number(e.target.value) || 0)}
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-200">
+                  Đúng / Sai ({countsByType.tf.length} câu)
+                </span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={ptsTotalTf}
+                  onChange={(e) => setPtsTotalTf(Number(e.target.value) || 0)}
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-slate-200">
+                  Trả lời ngắn ({countsByType.sa.length} câu)
+                </span>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={ptsTotalShort}
+                  onChange={(e) => setPtsTotalShort(Number(e.target.value) || 0)}
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowPointsModal(false)}
+                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-white"
+              >
+                Đóng
+              </button>
+              <button
+                onClick={applyAutoPoints}
+                className="h-9 px-4 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white"
+              >
+                Áp dụng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Σ Chèn công thức LaTeX */}
+      {showFormulaModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setShowFormulaModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold text-white">Chèn công thức toán / lý / hóa (LaTeX)</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {LATEX_SNIPPETS.map((sn) => (
+                <button
+                  key={sn.label}
+                  onClick={() => setFormulaInput((v) => `${v}${sn.tex}`)}
+                  className="px-2.5 py-1 rounded-lg bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs text-slate-200"
+                >
+                  {sn.label}
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={formulaInput}
+              onChange={(e) => setFormulaInput(e.target.value)}
+              rows={3}
+              className="w-full rounded-lg bg-azota-canvas border border-azota-border px-3 py-2 text-sm font-mono text-white"
+            />
+            <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-4 text-center min-h-[56px]">
+              <span dangerouslySetInnerHTML={{ __html: formulaPreviewHtml }} />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setShowFormulaModal(false)}
+                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-white"
+              >
+                Đóng
+              </button>
+              <button
+                onClick={() => {
+                  editorRef.current?.insertAtCursor(`$${formulaInput.trim()}$`);
+                  setShowFormulaModal(false);
+                }}
+                className="h-9 px-4 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white"
+              >
+                Chèn vào DSL
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

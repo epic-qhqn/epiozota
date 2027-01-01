@@ -1,0 +1,40 @@
+@import "katex/dist/katex.min.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #1d2638;
+  color: #e5eaf3;
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle dark scrollbar matching Azota */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #182030;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+.katex {
+  font-size: 1.04em;
+  color: inherit;
+}
