@@ -23,7 +23,12 @@ export async function GET(
   const db = getDb();
   const rows = db
     .prepare(
-      "SELECT id, classroom_id, full_name, student_code, created_at FROM classroom_students WHERE classroom_id = ? ORDER BY full_name COLLATE NOCASE ASC"
+      `SELECT cs.id, cs.classroom_id, cs.full_name, cs.student_code, cs.user_id,
+              u.email AS linked_email, cs.created_at
+       FROM classroom_students cs
+       LEFT JOIN users u ON u.id = cs.user_id
+       WHERE cs.classroom_id = ?
+       ORDER BY cs.full_name COLLATE NOCASE ASC`
     )
     .all(id);
   return NextResponse.json({ students: rows });

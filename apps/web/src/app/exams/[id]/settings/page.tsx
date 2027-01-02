@@ -49,6 +49,10 @@ export default function ExamSettingsPage() {
   const [subject, setSubject] = useState("Tổng hợp");
   const [durationMin, setDurationMin] = useState(40);
   const [accessMode, setAccessMode] = useState<ExamDTO["access_mode"]>("link");
+  const [classroomIds, setClassroomIds] = useState<string[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<
+    { id: string; name: string; grade: string }[]
+  >([]);
   const [cfg, setCfg] = useState<ExamOnlineConfig>(DEFAULT_EXAM_CONFIG);
   const [passwordInput, setPasswordInput] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
@@ -68,6 +72,7 @@ export default function ExamSettingsPage() {
         setSubject(e.subject);
         setDurationMin(e.duration_min);
         setAccessMode(e.access_mode);
+        setClassroomIds(Array.isArray(e.classroom_ids) ? e.classroom_ids : []);
         setCfg({
           ...DEFAULT_EXAM_CONFIG,
           ...(e.config || {}),
@@ -78,6 +83,10 @@ export default function ExamSettingsPage() {
         });
       })
       .catch((e) => setError(e.message));
+    fetch("/api/classes")
+      .then((r) => r.json())
+      .then((d) => setAvailableClasses(d.classes || []))
+      .catch(() => {});
   }, [params.id]);
 
   const save = async (publish: boolean) => {
@@ -91,6 +100,7 @@ export default function ExamSettingsPage() {
         subject,
         duration_min: durationMin,
         access_mode: accessMode,
+        classroom_ids: classroomIds,
         status: publish ? "published" : exam.status,
         config: cfg,
       };
@@ -334,6 +344,58 @@ export default function ExamSettingsPage() {
                     </label>
                   ))}
                 </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-azota-borderSubtle">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-azota-muted">Giao cho lớp (tùy chọn)</div>
+                  <span className="text-[11px] text-azota-muted">
+                    Đã chọn {classroomIds.length} lớp
+                  </span>
+                </div>
+                {availableClasses.length === 0 ? (
+                  <p className="text-[11px] text-azota-muted">
+                    Chưa có lớp học nào. Tạo lớp tại mục Danh sách lớp để giao đề đích danh.
+                  </p>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {availableClasses.map((c) => {
+                        const checked = classroomIds.includes(c.id);
+                        return (
+                          <label
+                            key={c.id}
+                            className={`flex items-center gap-2 rounded-xl border px-3 py-2 cursor-pointer text-xs transition ${
+                              checked
+                                ? "border-azota-purple bg-azota-purple/10 text-azota-text"
+                                : "border-azota-borderSubtle bg-azota-canvas text-azota-text"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setClassroomIds((prev) =>
+                                  prev.includes(c.id)
+                                    ? prev.filter((x) => x !== c.id)
+                                    : [...prev, c.id]
+                                )
+                              }
+                              className="accent-purple-600"
+                            />
+                            <span className="font-medium truncate">{c.name}</span>
+                            {c.grade && (
+                              <span className="text-[10px] text-azota-muted">({c.grade})</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-azota-muted">
+                      Khi chọn lớp và bật &quot;Cần đăng nhập&quot;, chỉ học sinh thuộc các lớp này mới mở và nộp được đề.
+                    </p>
+                  </>
+                )}
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">

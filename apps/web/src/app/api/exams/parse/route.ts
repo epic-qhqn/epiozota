@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -20,6 +21,16 @@ export async function POST(req: Request) {
 
     const uploadToken = crypto.randomBytes(8).toString("hex");
     const mediaOutDir = path.join(getUploadsDir(), uploadToken, "media");
+    const ext = path.extname(file.name).toLowerCase();
+    const isPdf = ext === ".pdf" || file.type === "application/pdf";
+    let sourceFileUrl: string | null = null;
+
+    if (isPdf) {
+      fs.mkdirSync(mediaOutDir, { recursive: true });
+      const rawBuf = Buffer.from(await file.arrayBuffer());
+      fs.writeFileSync(path.join(mediaOutDir, "source.pdf"), rawBuf);
+      sourceFileUrl = `/api/media/${uploadToken}/source.pdf`;
+    }
 
     const forward = new FormData();
     forward.append("file", file, file.name);
@@ -40,7 +51,11 @@ export async function POST(req: Request) {
     }
 
     const result = await parserRes.json();
-    return NextResponse.json({ upload_token: uploadToken, result });
+    return NextResponse.json({
+      upload_token: uploadToken,
+      source_file_url: sourceFileUrl,
+      result,
+    });
   } catch (err) {
     console.error("parse proxy error:", err);
     return NextResponse.json(

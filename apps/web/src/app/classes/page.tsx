@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  Check,
+  Copy,
   Edit3,
   Plus,
+  RefreshCw,
   School,
   Search,
   Trash2,
@@ -11,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface ClassroomItem {
@@ -18,7 +22,9 @@ interface ClassroomItem {
   name: string;
   grade: string;
   school_year: string;
+  join_code?: string | null;
   student_count: number;
+  linked_count?: number;
   created_at: string;
 }
 
@@ -27,6 +33,8 @@ interface StudentItem {
   classroom_id: string;
   full_name: string;
   student_code: string;
+  user_id?: string | null;
+  linked_email?: string | null;
   created_at: string;
 }
 
@@ -50,6 +58,32 @@ export default function ClassesPage() {
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [bulkNames, setBulkNames] = useState("");
   const [addingStudents, setAddingStudents] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const copyJoinCode = (c: ClassroomItem) => {
+    if (!c.join_code) return;
+    navigator.clipboard.writeText(c.join_code);
+    setCopiedId(c.id);
+    toast.success(`Đã sao chép mã lớp ${c.join_code}`);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const regenerateCode = async (c: ClassroomItem) => {
+    const res = await fetch("/api/classes", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: c.id, regenerate_code: true }),
+    });
+    const data = await res.json();
+    if (res.ok && data.join_code) {
+      toast.success(`Đã đổi mã lớp mới: ${data.join_code}`);
+      setClasses((prev) =>
+        prev.map((x) => (x.id === c.id ? { ...x, join_code: data.join_code } : x))
+      );
+    } else {
+      toast.error(data.error || "Không đổi được mã lớp.");
+    }
+  };
 
   const loadClasses = async () => {
     setLoading(true);
@@ -180,7 +214,7 @@ export default function ClassesPage() {
         {/* Top bar mirroring Azota manage-classroom/0 */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-white">Danh sách lớp</h1>
+            <h1 className="text-xl font-bold text-azota-text">Danh sách lớp</h1>
             <p className="text-xs text-azota-muted mt-0.5">{classes.length} lớp</p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -190,13 +224,14 @@ export default function ClassesPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Tìm lớp học..."
-                className="w-full h-9 rounded-xl bg-azota-card border border-azota-border pl-9 pr-3 text-xs text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                className="w-full h-9 rounded-xl bg-azota-card border border-azota-border pl-9 pr-3 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
               />
             </div>
             <button
               type="button"
               onClick={openCreate}
-              className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white inline-flex items-center gap-1.5 shadow-glowPurple"
+              className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold inline-flex items-center gap-1.5 shadow-glowPurple"
+              style={{ color: "#ffffff" }}
             >
               <Plus className="w-4 h-4" /> Tạo lớp học
             </button>
@@ -235,7 +270,7 @@ export default function ClassesPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-base font-bold text-white truncate">{c.name}</h3>
+                    <h3 className="text-base font-bold text-azota-text truncate">{c.name}</h3>
                     <div className="text-xs text-azota-muted mt-0.5 flex flex-wrap gap-2">
                       {c.grade && <span>Khối {c.grade}</span>}
                       {c.school_year && <span>{c.school_year}</span>}
@@ -245,7 +280,7 @@ export default function ClassesPage() {
                     <button
                       type="button"
                       onClick={() => openEdit(c)}
-                      className="p-1.5 rounded-lg text-azota-muted hover:text-white hover:bg-azota-cardHover"
+                      className="p-1.5 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-cardHover"
                       title="Sửa lớp"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
@@ -253,7 +288,7 @@ export default function ClassesPage() {
                     <button
                       type="button"
                       onClick={() => deleteClass(c)}
-                      className="p-1.5 rounded-lg text-azota-muted hover:text-rose-300 hover:bg-rose-500/15"
+                      className="p-1.5 rounded-lg text-azota-muted hover:text-rose-400 hover:bg-rose-500/15"
                       title="Xóa lớp"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -261,15 +296,53 @@ export default function ClassesPage() {
                   </div>
                 </div>
 
+                {c.join_code && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2">
+                    <div className="text-[11px] text-azota-muted">
+                      Mã vào lớp:{" "}
+                      <span className="font-mono font-bold text-azota-purple tracking-wider">
+                        {c.join_code}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => copyJoinCode(c)}
+                        title="Sao chép mã lớp"
+                        className="p-1 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+                      >
+                        {copiedId === c.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void regenerateCode(c)}
+                        title="Đổi mã lớp mới"
+                        className="p-1 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-200">
-                    <Users className="w-3.5 h-3.5 text-purple-300" />
-                    {c.student_count} học sinh
-                  </span>
+                  <div className="space-y-0.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-azota-text">
+                      <Users className="w-3.5 h-3.5 text-azota-purple" />
+                      {c.student_count} học sinh
+                    </span>
+                    <div className="text-[11px] text-azota-muted">
+                      Đã liên kết: {c.linked_count ?? 0}/{c.student_count}
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => openRoster(c)}
-                    className="h-8 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-purple-200 inline-flex items-center gap-1.5"
+                    className="h-8 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-purple inline-flex items-center gap-1.5"
                   >
                     <UserPlus className="w-3.5 h-3.5" /> Học sinh
                   </button>
@@ -415,14 +488,25 @@ export default function ClassesPage() {
                 <div className="rounded-2xl bg-azota-canvas border border-azota-borderSubtle divide-y divide-azota-borderSubtle">
                   {students.map((st, idx) => (
                     <div key={st.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-3">
-                        <span className="w-6 text-azota-muted font-mono">{idx + 1}</span>
-                        <span className="text-white font-medium">{st.full_name}</span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-6 text-azota-muted font-mono shrink-0">{idx + 1}</span>
+                        <div className="min-w-0">
+                          <div className="text-azota-text font-medium truncate">{st.full_name}</div>
+                          {st.user_id ? (
+                            <span className="inline-block text-[10px] text-emerald-400">
+                              Đã liên kết{st.linked_email ? ` (${st.linked_email})` : ""}
+                            </span>
+                          ) : (
+                            <span className="inline-block text-[10px] text-azota-muted">
+                              Chưa liên kết tài khoản
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => removeStudent(st)}
-                        className="p-1 rounded-lg text-azota-muted hover:text-rose-300 hover:bg-rose-500/15"
+                        className="p-1 rounded-lg text-azota-muted hover:text-rose-400 hover:bg-rose-500/15 shrink-0"
                         title="Xóa khỏi lớp"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

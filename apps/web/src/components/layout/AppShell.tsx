@@ -20,6 +20,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Shield,
   User as UserIcon,
   Users,
 } from "lucide-react";
@@ -57,6 +58,10 @@ export function AppShell({
   const [uiTheme, setUiTheme] = useState<"light" | "dark" | "system">("dark");
   const [accentHex, setAccentHex] = useState("#7c3aed");
   const [authErrorMsg, setAuthErrorMsg] = useState<string>("");
+  const [switchingMode, setSwitchingMode] = useState(false);
+  const [showTeacherUnlockModal, setShowTeacherUnlockModal] = useState(false);
+  const [teacherInviteCode, setTeacherInviteCode] = useState("");
+  const [teacherUnlockError, setTeacherUnlockError] = useState("");
 
   const resolveAndApplyTheme = (mode: "light" | "dark" | "system") => {
     const resolved =
@@ -220,6 +225,67 @@ export function AppShell({
     router.refresh();
   };
 
+  const handleSwitchMode = async (
+    mode: "teacher" | "student",
+    options?: { invite_code?: string; revoke_teacher?: boolean }
+  ) => {
+    if (!user || switchingMode) return;
+    if (options?.revoke_teacher) {
+      const ok = window.confirm(
+        "Bạn có chắc chắn muốn bỏ quyền giáo viên? Bạn sẽ chuyển về tài khoản Học sinh và cần mã mời nếu muốn bật lại."
+      );
+      if (!ok) return;
+    }
+    setSwitchingMode(true);
+    setTeacherUnlockError("");
+    try {
+      const res = await fetch("/api/account/switch-mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          invite_code: options?.invite_code,
+          revoke_teacher: options?.revoke_teacher,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (showTeacherUnlockModal) {
+          setTeacherUnlockError(data.error || "Không thể chuyển chế độ.");
+        } else {
+          setAuthErrorMsg(data.error || "Không thể chuyển chế độ.");
+        }
+        return;
+      }
+      setUser(data.user);
+      setMenuOpen(false);
+      setShowTeacherUnlockModal(false);
+      setTeacherInviteCode("");
+      router.push("/");
+      router.refresh();
+    } catch {
+      if (showTeacherUnlockModal) {
+        setTeacherUnlockError("Lỗi kết nối máy chủ.");
+      } else {
+        setAuthErrorMsg("Lỗi kết nối máy chủ.");
+      }
+    } finally {
+      setSwitchingMode(false);
+    }
+  };
+
+  const onClickEnterTeacher = () => {
+    if (!user) return;
+    if (user.can_teach) {
+      void handleSwitchMode("teacher");
+    } else {
+      setMenuOpen(false);
+      setTeacherUnlockError("");
+      setTeacherInviteCode("");
+      setShowTeacherUnlockModal(true);
+    }
+  };
+
   const isStudent = user?.role === "student";
 
   const navItems = isStudent
@@ -303,6 +369,16 @@ export function AppShell({
           label: "Công thức & Casio",
           active: pathname.startsWith("/formulas"),
         },
+        ...(user?.is_admin
+          ? [
+              {
+                href: "/admin",
+                icon: Shield,
+                label: "Quản trị hệ thống",
+                active: pathname.startsWith("/admin"),
+              },
+            ]
+          : []),
       ];
 
   return (
@@ -705,58 +781,122 @@ export function AppShell({
                   </button>
 
                   {menuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-azota-card border border-azota-border shadow-2xl py-2 z-50">
+                    <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-azota-card border border-azota-border shadow-2xl py-2 z-50">
                       <div className="px-4 py-2 border-b border-azota-borderSubtle text-xs text-azota-muted truncate">
                         {user.email}
                       </div>
-                      <Link
-                        href="/account"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
-                      >
-                        <UserIcon className="w-4 h-4 text-azota-muted" /> Tài khoản
-                      </Link>
-                      <Link
-                        href="/exams"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
-                      >
-                        <ClipboardList className="w-4 h-4 text-azota-muted" /> Đề thi của tôi
-                      </Link>
-                      <Link
-                        href="/history"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
-                      >
-                        <History className="w-4 h-4 text-azota-muted" /> Lịch sử làm bài
-                      </Link>
-                      <Link
-                        href="/account?tab=password"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
-                      >
-                        <KeyRound className="w-4 h-4 text-azota-muted" /> Đổi mật khẩu
-                      </Link>
-                      <Link
-                        href="/account?tab=units"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
-                      >
-                        <Settings className="w-4 h-4 text-azota-muted" /> Đơn vị đo
-                      </Link>
+                      {user.role === "student" ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={switchingMode}
+                            onClick={onClickEnterTeacher}
+                            className="w-full flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-azota-purple hover:bg-azota-cardHover disabled:opacity-50"
+                          >
+                            <Users className="w-4 h-4" /> Vào màn giáo viên
+                          </button>
+                          <Link
+                            href="/account"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <UserIcon className="w-4 h-4 text-azota-muted" /> Trang cá nhân
+                          </Link>
+                          <Link
+                            href="/student/assigned"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <ClipboardList className="w-4 h-4 text-azota-muted" /> Được giao
+                          </Link>
+                          <Link
+                            href="/history"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <History className="w-4 h-4 text-azota-muted" /> Lịch sử làm bài
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          <Link
+                            href="/account"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <UserIcon className="w-4 h-4 text-azota-muted" /> Tài khoản
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={switchingMode}
+                            onClick={() => void handleSwitchMode("student")}
+                            className="w-full flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-azota-purple hover:bg-azota-cardHover disabled:opacity-50"
+                          >
+                            <BookOpen className="w-4 h-4" /> Vào màn học sinh
+                          </button>
+                          {user.is_admin ? (
+                            <Link
+                              href="/admin"
+                              onClick={() => setMenuOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-amber-400 hover:bg-azota-cardHover"
+                            >
+                              <Shield className="w-4 h-4" /> Quản trị (Admin)
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={switchingMode}
+                              onClick={() =>
+                                void handleSwitchMode("student", { revoke_teacher: true })
+                              }
+                              className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-azota-muted hover:bg-azota-cardHover disabled:opacity-50"
+                            >
+                              <KeyRound className="w-4 h-4" /> Bỏ quyền giáo viên
+                            </button>
+                          )}
+                          <Link
+                            href="/exams"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <ClipboardList className="w-4 h-4 text-azota-muted" /> Đề thi của tôi
+                          </Link>
+                          <Link
+                            href="/history"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <History className="w-4 h-4 text-azota-muted" /> Lịch sử làm bài
+                          </Link>
+                          <Link
+                            href="/account?tab=password"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <KeyRound className="w-4 h-4 text-azota-muted" /> Đổi mật khẩu
+                          </Link>
+                          <Link
+                            href="/account?tab=units"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                          >
+                            <Settings className="w-4 h-4 text-azota-muted" /> Đơn vị đo
+                          </Link>
+                        </>
+                      )}
                       <button
                         onClick={() => {
                           setMenuOpen(false);
                           window.location.reload();
                         }}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-slate-100 hover:bg-azota-cardHover"
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
                       >
                         <RefreshCw className="w-4 h-4 text-azota-muted" /> Refresh
                       </button>
                       <div className="my-1 border-t border-azota-borderSubtle" />
                       <button
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-rose-300 hover:bg-azota-cardHover"
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-rose-400 hover:bg-azota-cardHover"
                       >
                         <LogOut className="w-4 h-4" /> Đăng xuất
                       </button>
@@ -808,6 +948,57 @@ export function AppShell({
             router.refresh();
           }}
         />
+      )}
+
+      {showTeacherUnlockModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl space-y-4">
+            <div className="space-y-1">
+              <h3 className="text-lg font-bold text-azota-text">Bật chế độ Giáo viên</h3>
+              <p className="text-xs text-azota-muted">
+                Nhập mã mời giáo viên để mở khóa quyền tạo đề, giao bài tập và quản lý lớp. Sau khi bật, bạn có thể chuyển qua lại giữa màn Giáo viên và Học sinh ngay lập tức.
+              </p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSwitchMode("teacher", { invite_code: teacherInviteCode });
+              }}
+              className="space-y-3"
+            >
+              <input
+                required
+                autoFocus
+                value={teacherInviteCode}
+                onChange={(e) => setTeacherInviteCode(e.target.value)}
+                placeholder="Nhập mã mời giáo viên..."
+                className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm font-mono text-azota-text focus:outline-none focus:border-azota-purple"
+              />
+              {teacherUnlockError && (
+                <div className="rounded-lg bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-400">
+                  {teacherUnlockError}
+                </div>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowTeacherUnlockModal(false)}
+                  className="h-9 px-4 rounded-xl bg-azota-pill border border-azota-border text-xs font-medium text-azota-text hover:bg-azota-cardHover"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={switchingMode}
+                  className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover disabled:opacity-60 text-xs font-semibold text-white"
+                  style={{ color: "#ffffff" }}
+                >
+                  {switchingMode ? "Đang xác nhận..." : "Kích hoạt & Chuyển"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

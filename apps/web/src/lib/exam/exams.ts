@@ -128,6 +128,10 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
     }
   }
 
+  const classRows = db
+    .prepare("SELECT classroom_id FROM exam_classrooms WHERE exam_id = ?")
+    .all(row.id as string) as { classroom_id: string }[];
+
   return {
     id: row.id as string,
     code: row.code as string,
@@ -141,16 +145,37 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
     grading_config: { ...DEFAULT_GRADING_CONFIG, ...cfg },
     config: onlineCfg,
     source_filename: row.source_filename as string | null,
+    source_file_url: (row.source_file_url as string | null) || null,
     dsl_text: includeAnswers ? dslText : undefined,
     media_manifest: includeAnswers ? mediaManifest : undefined,
     tables_manifest: includeAnswers ? tablesManifest : undefined,
     precheck: row.precheck_json ? safeJson(row.precheck_json as string, null) : null,
     total_questions: row.total_questions as number,
     attempt_count: (row.attempt_count as number) ?? 0,
+    classroom_ids: classRows.map((c) => c.classroom_id),
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
     groups,
   };
+}
+
+export function isUserInAnyClassroom(
+  userId: string,
+  displayName: string,
+  classroomIds: string[]
+): boolean {
+  if (classroomIds.length === 0) return true;
+  const db = getDb();
+  const placeholders = classroomIds.map(() => "?").join(",");
+  const row = db
+    .prepare(
+      `SELECT 1 FROM classroom_students
+       WHERE classroom_id IN (${placeholders})
+         AND (user_id = ? OR (user_id IS NULL AND lower(full_name) = lower(?)))
+       LIMIT 1`
+    )
+    .get(...classroomIds, userId, (displayName || "").trim());
+  return Boolean(row);
 }
 
 export function getExamPasswordHash(idOrCode: string): string | null {

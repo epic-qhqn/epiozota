@@ -1,8 +1,9 @@
 "use client";
 
-import { Download, Printer, Shuffle } from "lucide-react";
+import { Archive, Download, FileDown, Loader2, Printer, Shuffle } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { RichSegments } from "@/components/exam/RichContent";
 import { seededShuffle } from "@/lib/exam/shuffle";
@@ -68,6 +69,10 @@ export default function ShuffleExamPage() {
   const [useCustomCodes, setUseCustomCodes] = useState(false);
   const [customCodesText, setCustomCodesText] = useState("101, 102, 103, 104");
   const [resetPerSection, setResetPerSection] = useState(true);
+  const [includeAnswerKey, setIncludeAnswerKey] = useState(true);
+  const [highlightAnswers, setHighlightAnswers] = useState(false);
+  const [schoolName, setSchoolName] = useState("");
+  const [exportingMode, setExportingMode] = useState<null | "single_docx" | "zip_per_code">(null);
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -91,6 +96,49 @@ export default function ShuffleExamPage() {
   }, [exam, count, useCustomCodes, customCodesText, resetPerSection]);
 
   const currentPaper = papers[Math.min(activeIdx, Math.max(0, papers.length - 1))];
+
+  const downloadDocx = async (mode: "single_docx" | "zip_per_code") => {
+    if (!exam || !papers.length) return;
+    setExportingMode(mode);
+    try {
+      const res = await fetch(`/api/exams/${exam.id}/export-docx`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          papers: papers.map((p) => ({
+            code: p.code,
+            groups: p.groups,
+            answerKey: p.answerKey,
+          })),
+          include_answer_key: includeAnswerKey,
+          highlight_answers: highlightAnswers,
+          output_mode: mode,
+          school_name: schoolName,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: "Không xuất được file Word." }));
+        toast.error(err.error || "Không xuất được file Word.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `de-tron-${exam.code}.${mode === "zip_per_code" ? "zip" : "docx"}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(
+        mode === "zip_per_code"
+          ? `Đã xuất ${papers.length} mã đề (.zip).`
+          : `Đã xuất file Word gộp (${papers.length} mã đề).`
+      );
+    } catch {
+      toast.error("Lỗi kết nối khi xuất file Word.");
+    } finally {
+      setExportingMode(null);
+    }
+  };
 
   const downloadAnswerCsv = () => {
     if (!papers.length) return;
@@ -206,6 +254,47 @@ export default function ShuffleExamPage() {
                   />
                 </button>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
+                <span className="text-xs text-slate-300">Tên trường / đơn vị (tùy chọn)</span>
+                <input
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  placeholder="VD: THPT Nguyễn Du"
+                  className="w-full sm:w-64 h-9 rounded-xl bg-azota-canvas border border-azota-border px-3 text-xs text-azota-text"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
+                <span className="text-xs text-slate-300">Kèm bảng đáp án cuối file Word</span>
+                <button
+                  type="button"
+                  onClick={() => setIncludeAnswerKey((v) => !v)}
+                  className={`w-11 h-6 rounded-full transition relative ${
+                    includeAnswerKey ? "bg-azota-purple" : "bg-slate-600"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition ${
+                      includeAnswerKey ? "left-[22px]" : "left-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
+                <span className="text-xs text-slate-300">Đánh dấu đáp án đúng (bản giáo viên)</span>
+                <button
+                  type="button"
+                  onClick={() => setHighlightAnswers((v) => !v)}
+                  className={`w-11 h-6 rounded-full transition relative ${
+                    highlightAnswers ? "bg-azota-purple" : "bg-slate-600"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition ${
+                      highlightAnswers ? "left-[22px]" : "left-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
             </section>
 
             {/* Live shuffled exam preview */}
@@ -280,19 +369,45 @@ export default function ShuffleExamPage() {
             </div>
             <button
               type="button"
-              onClick={downloadTxt}
-              disabled={!papers.length}
+              onClick={() => downloadDocx("single_docx")}
+              disabled={!papers.length || exportingMode !== null}
               className="w-full h-10 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white inline-flex items-center justify-center gap-2 shadow-glowPurple disabled:opacity-50"
             >
-              <Shuffle className="w-4 h-4" /> Tải bộ đề đảo (.txt)
+              {exportingMode === "single_docx" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileDown className="w-4 h-4" />
+              )}
+              <span>Tải file Word (.docx)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadDocx("zip_per_code")}
+              disabled={!papers.length || exportingMode !== null}
+              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {exportingMode === "zip_per_code" ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Archive className="w-4 h-4 text-amber-300" />
+              )}
+              <span>Tải ZIP từng mã đề (.zip)</span>
             </button>
             <button
               type="button"
               onClick={downloadAnswerCsv}
               disabled={!papers.length}
-              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-white inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Download className="w-4 h-4 text-emerald-300" /> Bảng đáp án (.csv)
+            </button>
+            <button
+              type="button"
+              onClick={downloadTxt}
+              disabled={!papers.length}
+              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <Shuffle className="w-4 h-4 text-purple-300" /> Tải bộ đề đảo (.txt)
             </button>
             <button
               type="button"

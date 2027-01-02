@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -19,6 +19,7 @@ if _ENV_FILE.exists():
 
 from .ai.gemini_repair import ocr_image_to_latex, repair_question_text
 from .ai.model_resolver import resolve_models
+from .exporters.docx_exporter import ExportDocxRequest, export_shuffled_papers
 from .extractors.ooxml_extractor import DocxExtractor
 from .extractors.pdf_extractor import extract_pdf_blocks
 from .extractors.xlsx_extractor import parse_xlsx_exam, PrecheckIssue
@@ -152,3 +153,20 @@ async def ai_ocr_image(file: UploadFile = File(...)) -> dict:
         return ocr_image_to_latex(raw, mime_type=mime)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/export-docx")
+def export_docx_endpoint(req: ExportDocxRequest) -> Response:
+    if not req.papers:
+        raise HTTPException(status_code=400, detail="Danh sách mã đề trống.")
+    if len(req.papers) > 30:
+        raise HTTPException(status_code=400, detail="Tối đa 30 mã đề mỗi lần xuất.")
+    try:
+        data, media_type, filename = export_shuffled_papers(req)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Không thể xuất file Word: {exc}") from exc
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

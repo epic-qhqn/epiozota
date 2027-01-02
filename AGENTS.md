@@ -1,95 +1,61 @@
 # AGENTS.md - Epiozota
 
-Project context and rules for agent sessions working in `C:\Users\kishikuun\Documents\epiozota`.
+## 1. Documentation & Reply Rules
+- **AGENTS.md format**: 100% English, strictly <= 200 lines total, strictly <= 500 chars per line.
+- **No em-dash or en-dash anywhere**: use plain ASCII hyphen `-` in code, comments, UI text, docs, and replies.
+- **User replies**: respond concisely in Vietnamese with clickable `file:///` links using forward slashes.
+- **No monetization clutter**: omit `Mua point`, `Nang VIP`, `Vi xu`, and ads from Epiozota UI.
+- **No scraping**: never write console/F12 scraping scripts against third-party Azota accounts.
+- **Gemini quota conservation**: `GEMINI_API_KEY` stays in `.env` (never print/commit). Auto-pick cheapest model via `model_resolver.py` (`gemini-2.5-flash-lite`), manual per-block trigger only with SHA-256 cache.
+- **Honest UX**: never force blind auto-fix on messy/unanswered exam files; show Tier 1 pre-check warnings and let users review in Editor.
+- **Always live-verify before handoff**: run typecheck, tests, build, dash hygiene scan, and live API/SSR checks.
 
-## 1. Overview
-- **Epiozota** (renamed from `epizota`): full-featured web clone of **Azota** (`https://docs.azota.vn/docs/huong-dan-su-dung/de-thi/`).
-- Core focus: real-world exam file parser (`.docx` / `.pdf` / `.xlsx`) + Azota-style creation, split-view DSL & visual card editor, math/chem formula tooling, configuration, publishing, shuffling, printable OMR sheets, taking, grading, classrooms, analytics, full Student UI, and realistic 4-model Casio/Flexio online calculator suite (`580VNX`, `799VN`, `880 PLUS`, `570VN`).
-- Active directory: `C:\Users\kishikuun\Documents\epiozota`.
+## 2. Project Overview & Stack
+- **Epiozota**: full-featured local clone of **Azota** (`https://docs.azota.vn/docs/huong-dan-su-dung/de-thi/`).
+- Active root: `C:\Users\kishikuun\Documents\epiozota`. Local launcher: `.\start-local.ps1`.
+- Environment: Windows PowerShell 5.1, Node v26.15.0, Python 3.15.3. No LibreOffice (`soffice`) installed locally.
+- **Backend parser (`services/parser/`, port `8001`)**: FastAPI, PyMuPDF, lxml, `python-docx 1.2.0`, pytest (venv at `services/parser/.venv`).
+- **Web app (`apps/web/`, port `3000`)**: Next.js `15.5.31` App Router, React 19, TypeScript, Tailwind CSS (Light/Dark/System + 6 palettes + Christmas mode), SQLite via `node:sqlite` (`data/epiozota.db`, cookie `epiozota_session`), `@tanstack/react-query`, `sonner`, `vaul`, `@radix-ui/react-dialog`, `clsx`, `tailwind-merge`, CodeMirror 6, KaTeX, QRCode, `bcryptjs`, `zod`, `mathjs`, `lucide-react`.
 
-## 2. Hard Rules & User Preferences
-- **NO em-dash or en-dash anywhere**: strictly use `-` in every response, UI text, doc, comment, and code you write.
-- **Language**: respond concisely in Vietnamese with clickable `file:///` links using forward slashes.
-- **Theme system**: Light, Dark, and System modes are all supported (`rgb(var(--az-...) / <alpha-value>)`), plus 6 accent palettes (recoloring both `--az-rail` and `--az-purple` / `--az-purple-hover`), border/scale/contrast/width controls, and Christmas holiday mode (pine trees, snowbank, sparkles, falling snow). Minimalist geometric `E` logo & favicon at `apps/web/src/app/icon.svg`.
-- **Role-based accounts**: two roles - `teacher` (full features, requires invite code `TEACHER_INVITE_CODE` defaulting to `EPI27` on registration) and `student` (Azota Student UI clone, blocked with `403` from `POST /api/exams`). Supports local email/password and Google OAuth 2.0 (Authorization Code + PKCE + `state` CSRF).
-- **No monetization clutter**: no `Mua point`, `Nang VIP`, `Vi xu`, or ads.
-- **Gemini quota conservation**: `GEMINI_API_KEY` is in `.env` (gitignored - never print or commit it). Dynamically discover models via `model_resolver.py` and pick the lowest/cheapest usable model (`gemini-2.5-flash-lite`). Never auto-call Gemini during Tier 1 parsing; only trigger manually per question block with SHA-256 caching.
-- **No scraping**: do not write console/F12 scraping scripts against third-party Azota accounts.
-- **Honest UX**: do not force 100% blind auto-fix on messy/unanswered files; run Tier 1 parsing, show pre-check warnings/guidance, and let users verify/fix in the Editor before publishing.
-- **Always live-verify before handoff**: test parser, typecheck, unit tests, production build, and live endpoints before reporting done.
+## 3. Accounts, Dual-Mode & Admin System
+- **Single seeded Admin**: `admin@admin.com` / `@dmin09Jan` (overrideable via `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD`). No API can create another admin. Admin cannot be banned, deleted, or stripped of teacher privileges.
+- **Admin console (`/admin`, `/api/admin/**`)**: create/toggle/delete `teacher_invite_codes` with usage limits (`max_uses=0` unlimited) and optional expiry; inspect which teachers used each code; ban temporarily (`duration_hours`), ban permanently, unban (revoking sessions), toggle `can_teach`, delete non-admin accounts.
+- **Dual-Mode (one account)**: Teacher/Admin <-> Student switching via `POST /api/account/switch-mode` (`Vào màn học sinh` / `Vào màn giáo viên`, `Bỏ quyền giáo viên`). Default invite code `EPI27` is seeded into `teacher_invite_codes` only when the table is empty.
+- **Access control**: `student` mode receives `403` on teacher write APIs (`exams`, `assignments`, `classes`, `banks`, `courses`, `teacher-groups`). Auth supports local email/password and Google OAuth 2.0 (Authorization Code + PKCE + `state`).
 
-## 3. Architecture & Directory Structure
-- `services/parser/` - Python FastAPI parser (`127.0.0.1:8001/health`) with venv at `services/parser/.venv`:
-  - `app/__init__.py`, `app/main.py`, `app/schemas.py`
-  - `app/extractors/` - `omml_to_latex.py`, `ooxml_extractor.py`, `pdf_extractor.py`, `xlsx_extractor.py`
-  - `app/parser/` - `table_classifier.py`, `dsl_serializer.py`, `rule_parser.py`
-  - `app/ai/` - `model_resolver.py`, `gemini_repair.py`
-  - `tests/test_fixtures.py`
-- `apps/web/` - Next.js 15 App Router, TS, Tailwind (Light/Dark/System + custom palettes), CodeMirror 6, KaTeX, QRCode, `bcryptjs`, `zod`, `lucide-react` (`localhost:3000`):
-  - `src/app/` - pages and API routes (`/`, `/exams`, `/exams/new`, `/exams/[id]/{edit,actions,settings,published,attempts,print,shuffle}`, `/exam/[code]{,/take,/result/[attemptId]}`, `/student/{assigned,feed}`, `/formulas`, `/classes`, `/account`, `/history`, `/assignments`, `/bank`, `/courses`, `/teachers`, `/icon.svg`, `/api/**`)
-  - `src/components/layout/` - `AppShell.tsx`, `BrandLogo.tsx`, `QuickSearchModal.tsx`
-  - `src/components/auth/` - `AuthModal.tsx`
-  - `src/components/student/` - `StudentHomeDashboard.tsx`
-  - `src/components/tools/` - `CasioCalculator.tsx`, `CasioFrame.tsx`, `RealFaceplateCalculator.tsx`, `FloatingCasioWidget.tsx`, `casioThemes.ts`, `casio.css`
-  - `src/components/editor/` - `DslCodeEditor.tsx`, `MathFormulaModal.tsx`, `PersonalBankModal.tsx`
-  - `src/components/exam/` - `RichContent.tsx`, `OmrSheetPreview.tsx`
-  - `src/lib/db/` - `sqlite.ts` (SQLite via Node built-in `node:sqlite` at `data/epiozota.db`, cookie `epiozota_session`)
-  - `src/lib/auth/` - `session.ts`, `oauth.ts`
-  - `src/lib/exam/` - `dsl.ts`, `exams.ts`, `grading.ts`, `shuffle.ts`
-  - `src/lib/tools/` - `chemBalancer.ts`, `casioCalc.ts`, `equationSolver.ts`, `formulasData.ts`
-  - `src/lib/types/` - `index.ts`
-  - `tests/` - `oauth.test.ts`, `chemBalancer.test.ts`, `casioCalc.test.ts`
-- `data/uploads/` - local uploaded media assets (gitignored).
-- `fixtures/` - real `.docx`, `.pdf`, `.xlsx` sample exams (including `Phiếu tô Azota/` and `de_mau_azota/`).
-- Root startup script: `.\start-local.ps1`
-- Environment: Windows PowerShell 5.1 (no `&&`/`||`), Node v26.15.0, Python 3.15.3. Note: no LibreOffice (`soffice`) installed locally.
+## 4. Architecture & Key Routes
+- `services/parser/app/`: `main.py`, `schemas.py`, `extractors/` (`ooxml_extractor.py`, `omml_to_latex.py`, `pdf_extractor.py`, `xlsx_extractor.py`), `parser/` (`rule_parser.py`, `table_classifier.py`, `dsl_serializer.py`), `ai/` (`model_resolver.py`, `gemini_repair.py`). Tests: `tests/test_fixtures.py`.
+- `apps/web/src/lib/`: `db/sqlite.ts`, `auth/` (`session.ts`, `oauth.ts`, `inviteCodes.ts`), `exam/` (`dsl.ts`, `exams.ts`, `grading.ts`, `shuffle.ts`), `tools/` (`casioCalc.ts`, `chemBalancer.ts`, `equationSolver.ts`, `formulasData.ts`), `api/client.ts`, `utils/cn.ts`, `types/index.ts`.
+- `apps/web/src/components/`: `providers/AppProviders.tsx`, `layout/` (`AppShell.tsx`, `BrandLogo.tsx`, `QuickSearchModal.tsx`), `auth/AuthModal.tsx`, `assignments/AssignmentForm.tsx`, `student/StudentHomeDashboard.tsx`, `editor/` (`DslCodeEditor.tsx`, `MathFormulaModal.tsx`, `PersonalBankModal.tsx`), `exam/` (`RichContent.tsx`, `OmrSheetPreview.tsx`), `tools/` (`CasioCalculator.tsx`, `CasioFrame.tsx`, `FloatingCasioWidget.tsx`, `casioThemes.ts`, `casio.css`).
+- **Key pages**: `/` (Teacher/Student home), `/admin`, `/exams{,/new,/[id]/{edit,actions,settings,published,attempts,print,shuffle}}`, `/exam/[code]{,/take,/result/[attemptId]}`, `/assignments{,/new,/[id]/{edit,submissions}}`, `/assignment/[code]`, `/classes`, `/bank{,/[id]}`, `/courses{,/[id]}`, `/teachers`, `/student/{assigned,feed}`, `/formulas`, `/account`, `/history`.
+- **Key API groups**: `/api/auth/**`, `/api/account{,/password,/switch-mode}`, `/api/admin/{invite-codes,users}`, `/api/exams/**`, `/api/attempts/[attemptId]`, `/api/assignments/**`, `/api/classes{,/[id]/students,/join}`, `/api/banks{,/[id],/[id]/questions,/[id]/generate}`, `/api/courses{,/[id],/[id]/sections,/[id]/lessons,/[id]/progress}`, `/api/teacher-groups{,/join,/[id]/items}`, `/api/student/{dashboard,archives,hidden-teachers}`, `/api/calc-emu/models`.
 
-## 4. Current Verified Status (2027-01-02)
-- **Repository reorganized** into scalable domain subpackages (`services/parser/app/{extractors,parser,ai}` and `apps/web/src/{components,lib}/<domain>`).
-- **Parser pytest suite**: **11/11 passed** (`services/parser/tests/test_fixtures.py`).
-- **Web app verification**:
-  - `npm run typecheck` (`tsc --noEmit`): **0 errors**
-  - `npm test` (`node --test --experimental-strip-types`): **16/16 passed** (`oauth.test.ts`, `chemBalancer.test.ts`, `casioCalc.test.ts`)
-  - `npm run build`: **0 errors**, **33/33 static pages**
-- **Live E2E verification** (`:8001` and `:3000`):
-  - `GET /health` -> `200 OK`
-  - All core Teacher + Student + Tools routes (`/`, `/formulas`, `/student/assigned`, `/student/feed`, `/courses`, `/account`, `/exams`, `/classes`, `/api/student/dashboard`) -> `200 OK`
-  - Student role checks: `POST /api/auth/register` (`student`) -> `200`, `GET /api/student/dashboard` -> `200`, `GET /api/account` (`role=student`) -> `200`, `POST /api/exams` -> `403`
-- **Hygiene scan**: `0` literal em-dash/en-dash hits in `apps/web/src/`, `services/parser/app/`, and `AGENTS.md`.
-- **Key implemented features**:
-  - Theme customizer (Light/Dark/System, 6 palettes, border/scale/contrast/width, Christmas mode) + minimalist `E` logo/favicon
-  - Full Azota **Student UI** cloned via REA:
-    - Student Home (`StudentHomeDashboard.tsx`): dynamic greeting, `Hôm nay cần làm`, `Tự học thôi!` (30s modal), `Tiếp tục học`, `IQ Quiz` mini-game (5 riddles), quick exam code join
-    - `Được giao` (`/student/assigned`): 5 pill tabs, `Bộ lọc` popover, `Đã lưu trữ`, 4-column table
-    - `Khóa học` (`/courses`): 3 pill tabs (`Đang học`, `Đã học xong`, `Tự luyện`), `Đã lưu trữ`
-    - `Bảng tin` (`/student/feed`): `Đã ẩn` teacher filter, classroom list, teacher exam feed
-    - `Ctrl+K` (`QuickSearchModal.tsx`): 3 underline tabs (`Giáo viên`, `Đề thi`, `Khóa học`), recent searches (`localStorage`), purpose chips, keyboard navigation
-    - `Trang cá nhân` (`/account` for students): `Tổng quan` (initials avatar, role badge, copyable ID, 3 stat cards) + `Bảng điểm`
-  - **4-Model Casio/Flexio Online Calculator & Formulas Suite** (`/formulas` + floating exam drawer):
-    - Models: `580VNX`, `799VN`, `880 PLUS`, `570VN` (removed redundant `880` model; `normalizeModelId` maps `880`/`880btg` -> `880plus`)
-    - Hybrid 3-tier engine via `GET /api/calc-emu/models`:
-      1. **Real ROM (`CasioFrame.tsx` + `public/calc-emu/`)**: `580VNX` (`CY298A`, 256 KB) and `570VN` (`CY860A`, 128 KB) running on single-thread `CalcWorld/Web-Calc-Emulator` with `?model=<ID>&embed=1`, `postMessage` shell theme bridge, and keyboard shortcuts. `EY880PLUS` slot (`face.svg` + `keylog.json`) is pre-staged for future `EY` ROM drop-in.
-      2. **Official Faceplate + `mathjs` 6-Mode LCD (`RealFaceplateCalculator.tsx`)**: `880 PLUS` (with `Bản Bitex ↗` popup since `fx880btgplus.bitexedu.com` sends `X-Frame-Options: DENY` / `frame-ancestors 'none'`) and `799VN` (Flexio Thiên Long faceplate). 6 LCD modes (`Tính toán`, `Phương trình`, `Bảng f(x)`, `Thống kê`, `Hệ cơ số`, `Giải tích` with numerical derivative, Simpson integral, Newton-Raphson `SOLVE`).
-      3. **CSS fallback (`CasioCalculator.tsx`)** if local ROM/faceplate assets are absent.
-    - Calculator ROMs (`apps/web/public/calc-emu/data/`) and extracted faceplates (`apps/web/public/calc-faces/`) are checked into the repo so other devs can run all 4 models out of the box. Root `/data/` (SQLite DB + uploads), `.env`, and installer archives (`*.msi`, `*.rar`, `*.zip`) remain gitignored.
-    - Side-by-side mode (`+ Thêm máy bên cạnh`) and draggable/minimizable `FloatingCasioWidget` in `/exam/[code]/take` (CSS `hidden` on minimize preserves live iframe state).
-  - **Full Azota Exam Taking & Review Flow** (`/exam/[code]{,/take,/result/[attemptId]}`):
-    - Pre-exam card (`rounded-2xl max-w-[480px]`, QR modal, Light/Dark mode)
-    - Take-exam room: `localStorage` auto-draft (`epiozota-draft-<code>`), Sticky Group Banner (`Nhóm I/II/...`, `Xem`/`Thu gọn`, `↑`), Azota MCQ + True/False round orange buttons (`#EA8C16`), per-question `Flag`, 4-state progress sidebar, Azota-style Submit Confirmation Modal (live timer + clickable unanswered question chips)
-    - Result Summary (`Bài làm của bạn đã được gửi đi`, score, `Thí sinh`, `Thời gian làm bài`, `Số câu đúng`) + Answer Review (`Tất cả`/`Đúng`/`Sai`/`Chưa làm`, Sticky Group Banner, `Đáp án đúng: X | A B C D` box, True/False per-item comparison, Short Answer/Essay review, explanation box)
-  - **UI/UX Consistency & Cleanup**:
-    - Shared `BrandLogo.tsx` minimalist geometric `E` mark used across `AppShell.tsx` and `/exams/[id]/edit` (replaced old `A` logo)
-    - Removed leftover snow/star dots outside `festiveMode` in `AppShell.tsx` and gated IQ Quiz pine silhouettes behind `festiveMode` in `StudentHomeDashboard.tsx`
-    - Theme popover synced for both Light & Dark mode (`w-[310px]`, `Độ rộng nội dung`, `Toàn màn hình`)
-    - Replaced hardcoded `bg-[#141b29]` in `/exams/[id]/edit` with `bg-azota-canvasDeep`
-  - Teacher features: roles + invite code (`EPI27`), Google OAuth 2.0 PKCE, folders lifecycle, exam editor (`Thẻ | Mã`, `MathFormulaModal`), actions hub, seeded shuffle, printable OMR sheets, attempts analytics + CSV export, classrooms CRUD
+## 5. Casio Online Calculator Suite
+- Active real-ROM models on single-thread `CalcWorld/Web-Calc-Emulator` (`apps/web/public/calc-emu/`): `580VNX` (`CY298A`, 256 KB) and `570VN` (`CY860A`, 128 KB).
+- `799VN` was removed completely (`RealFaceplateCalculator.tsx` and `public/calc-faces/` deleted).
+- `880 PLUS` is locked (disabled pill with lock icon); `public/calc-emu/data/EY880PLUS/` is kept dormant for future ROM drop-in.
+- Floating widget in `/exam/[code]/take` keeps iframe mounted via CSS `hidden` when minimized.
 
-## 5. Next Steps
-1. **Configure Google Cloud Console OAuth**: set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env` (Authorized JavaScript origin `http://localhost:3000`, callback `http://localhost:3000/api/auth/google/callback`).
-2. **Complete `/assignments` CRUD** (create/assign/grade homework tied to `/classes`).
-3. **Side-by-side PDF viewer** in the Exam Editor for verifying scanned or complex PDF questions.
-4. **Security & maintenance**: upgrade `next` from `15.5.0` when ready, rotate `GEMINI_API_KEY` before any public deployment, and install LibreOffice if server-side `.wmf`/`.emf` -> PNG conversion is needed.
+## 6. Discovered Bugs, Caveats & Fixes
+- **Azota Shopee interstitial ad overlay during REA**: `azota.vn` injects a Shopee modal (`https://s.shopee.vn/...` with close `X`) on almost every navigation, intercepting pointer events and causing REA `click` timeouts. Fix: prefer direct `goto` (`wait_until: "load"`) + `capture: { at_end: ["accessibility"] }` or passive `inspect_web_page`; dismiss ad modal before any click.
+- **REA CDP `connect` screenshot bug**: putting `"screenshot"` inside `capture.after_each_step`/`at_end` on CDP `connect` fails. Fix: omit it from `capture` and call `capture_web_screenshot` immediately after.
+- **PowerShell 5.1 shell gotchas**: no `&&`/`||` chaining (use `;` and check `$LASTEXITCODE`). Inline `node -e "..."` loses double quotes; pipe via `@' ... '@ | node -`. Use `python.exe -m pip` in parser venv if `pip.exe` exits 1 silently.
+- **Stale `next start` server**: after `npm run build`, kill old `next start` process and restart so new routes do not return `404`.
+- **Next.js 15 `useSearchParams()` build error**: client pages calling `useSearchParams()` must wrap the inner component in `<Suspense>` (applied in `/exam/[code]/result/[attemptId]` and `/bank/[id]`).
+- **OOXML parser fixes (`services/parser`)**: fixed inline option abbreviation guard (`A.\tB.` split in `ÔN TẬP TIN` Q1/Q43) and segment slicing boundary for trailing images; deduplicated adjacent identical VML `image_id` runs (Q5).
+- **PDF parser gaps (pending Phase 2)**: `de_mau_azota Toan THPT.pdf` parses 50 questions with 47/50 answers and fragmented math blocks; `Đề mẫu Tiếng Anh THPT Quốc Gia.pdf` parses 50 questions with 0/50 answers. Add PDF fixtures to `pytest` in Phase 2.
+- **DSL cognitive level header caveat**: `parseDslToGroups` requires exact `Câu`/`Bài`/`Question` + space before `[NB|TH|VD|VDC]`; verify inline `[TH]` extraction when importing bulk DSL in `/bank` during Phase 2.
+- **Theme contrast caveat**: older teacher pages still contain hardcoded `text-white` (mitigated by CSS overrides in `globals.css`); newer pages use semantic tokens (`text-azota-text`, `bg-azota-card`, `border-azota-border`). Replace remaining `text-white` during UI polish.
 
-## 6. Reference Artifacts
-- `C:\Users\kishikuun\.gemini\antigravity-cli\brain\d204965e-7e53-4ab3-a865-e28b4b9a1624\plan.md`
-- `C:\Users\kishikuun\.gemini\antigravity-cli\brain\d204965e-7e53-4ab3-a865-e28b4b9a1624\azota_ux_dsl_upgrade_plan.md`
+## 7. Current Verified Status (2027-01-02)
+- **Completed**: Phase 1.0 (REA audit), 1.1 (Dual-Mode), 1.2 (Essay grading & attempt delete/violation log), 1.3 (Assignments module + file uploads), 1.4 (Classrooms `join_code`, `user_id` linking, `exam_classrooms`, persistent archives & hidden teachers), 1.5 (Question Bank & Matrix Exam Generator), 1.6 (Courses LMS with progress `%` + Teacher Groups), and Admin system (`/admin`, invite code limits, temp/perm ban).
+- **Modern foundation**: `next@15.5.31`, `@tanstack/react-query`, `sonner`, `vaul`, `@radix-ui/react-dialog`, `clsx`, `tailwind-merge`, `AppProviders.tsx`, `python-docx 1.2.0`.
+- **Checks**: parser `pytest` 11/11 passed; web `typecheck` 0 errors; web `npm test` 17/17 passed; `em`/`en`-dash scan 0 hits.
+
+## 8. Roadmap & Next Steps
+1. **Phase 1.7**: Side-by-side PDF viewer in `/exams/[id]/edit` + `.docx` export for shuffled papers (`python-docx`).
+2. **Phase 1.8**: Enforce 100% `ExamOnlineConfig` flags (`lab_mode`, `max_attempts` for guests, `math_fx`/`rich_text` keyboards, `hide_leaderboard`) + real notification bell.
+3. **Phase 2 (Hard Test Cases)**: fix PDF extractor on `de_mau_azota/*.pdf`, DSL round-trip tests, `grading.ts` edge cases (TF != 4 items, decimal commas, shuffled seeds), security boundaries (`close_at`, `max_attempts`, `hide_answer_for_wrong`).
+4. **Phase 3 (High Coverage)**: full `pytest` coverage of all `fixtures/`, web API integration tests on temp SQLite, Desktop (`1440x900`) + Mobile (`390x844`) E2E matrix.
+5. **Phase 4 (UI/UX 1:1 Azota PC + Mobile)**: responsive mobile header/bottom nav/drawer (`vaul`), bottom-sheet theme picker, mobile editor/exam-taking/table views, remove remaining hardcoded `text-white`.
+6. **Phase 5-6 (Final QA & Release)**: regression pass, security audit, rotate `GEMINI_API_KEY`, configure Google OAuth `.env`, clean uploads/docs.

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   Download,
+  FileText,
   FlaskConical,
   ImagePlus,
   Info,
@@ -23,6 +24,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DslCodeEditor, type DslEditorHandle } from "@/components/editor/DslCodeEditor";
 import { MathFormulaModal } from "@/components/editor/MathFormulaModal";
+import { PdfReferencePane } from "@/components/editor/PdfReferencePane";
 import { PersonalBankModal } from "@/components/editor/PersonalBankModal";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -78,7 +80,10 @@ export default function AzotaStyleEditorPage() {
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [jumpInput, setJumpInput] = useState("1");
   const [cursorLine, setCursorLine] = useState(1);
-  const [viewMode, setViewMode] = useState<"split" | "cards">("split");
+  const [viewMode, setViewMode] = useState<"split" | "cards" | "pdf">("split");
+  const [sourceFileUrl, setSourceFileUrl] = useState<string | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [pdfRightTab, setPdfRightTab] = useState<"dsl" | "preview">("dsl");
   const [showToolsMenu, setShowToolsMenu] = useState(false);
   const [chemMode, setChemMode] = useState(false);
   const [showBankModal, setShowBankModal] = useState(false);
@@ -163,6 +168,10 @@ export default function AzotaStyleEditorPage() {
         setMediaManifest(mm);
         setDslText(dsl);
         setDebouncedDsl(dsl);
+        setSourceFileUrl(loaded.source_file_url || null);
+        if (loaded.source_file_url) {
+          setViewMode("pdf");
+        }
       })
       .catch((e) => notify("err", e.message))
       .finally(() => setLoading(false));
@@ -269,6 +278,54 @@ export default function AzotaStyleEditorPage() {
       notify("ok", `Đã chèn ${data.token}`);
     } finally {
       setUploadingImg(false);
+    }
+  };
+
+  const handleUploadSourcePdf = async (file: File) => {
+    if (!exam) return;
+    setUploadingPdf(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`/api/exams/${exam.id}/source-pdf`, { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        notify("err", data.error || "Không tải được file PDF.");
+        return;
+      }
+      setSourceFileUrl(data.source_file_url || null);
+      setExam((prev) =>
+        prev
+          ? {
+              ...prev,
+              source_file_url: data.source_file_url || null,
+              source_filename: data.source_filename || prev.source_filename,
+            }
+          : prev
+      );
+      setViewMode("pdf");
+      notify("ok", "Đã đính kèm PDF gốc để đối chiếu song song.");
+    } catch {
+      notify("err", "Lỗi kết nối khi tải PDF.");
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
+
+  const handleRemoveSourcePdf = async () => {
+    if (!exam) return;
+    try {
+      const res = await fetch(`/api/exams/${exam.id}/source-pdf`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        notify("err", data.error || "Không gỡ được PDF.");
+        return;
+      }
+      setSourceFileUrl(null);
+      setExam((prev) => (prev ? { ...prev, source_file_url: null } : prev));
+      notify("ok", "Đã gỡ liên kết PDF gốc.");
+    } catch {
+      notify("err", "Lỗi kết nối khi gỡ PDF.");
     }
   };
 
@@ -573,6 +630,22 @@ export default function AzotaStyleEditorPage() {
               >
                 Mã
               </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("pdf")}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1 ${
+                  viewMode === "pdf"
+                    ? "bg-azota-purple text-white shadow-sm"
+                    : "text-azota-muted hover:text-white"
+                }`}
+                title="Xem PDF gốc song song"
+              >
+                <FileText className="w-3 h-3" />
+                <span>PDF</span>
+                {sourceFileUrl && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                )}
+              </button>
             </div>
             <button
               onClick={() => handleSaveAndContinue(false)}
@@ -585,15 +658,10 @@ export default function AzotaStyleEditorPage() {
         </div>
       </div>
 
-      {/* Main 2-Pane Split View OR Visual Cards + Tổng quan đề */}
-      <div
-        className={`flex-1 grid min-h-0 ${
-          viewMode === "cards" ? "grid-cols-1 lg:grid-cols-[1fr_300px]" : "grid-cols-1 lg:grid-cols-2"
-        }`}
-      >
-        {/* LEFT PANE: Live Preview Cards */}
-        <section className="overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-azota-borderSubtle bg-azota-canvas">
-          {previewGroups.length === 0 ? (
+      {/* Main 2-Pane Split View OR Visual Cards + Tổng quan đề OR PDF Reference */}
+      {(() => {
+        const previewCardsContent =
+          previewGroups.length === 0 ? (
             <div className="rounded-xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
               Bắt đầu gõ câu hỏi theo mẫu ở khung bên phải, hoặc bấm <strong>Mẫu 1..6</strong> phía dưới.
             </div>
@@ -764,76 +832,10 @@ export default function AzotaStyleEditorPage() {
                 })}
               </div>
             ))
-          )}
-        </section>
+          );
 
-        {/* RIGHT PANE: Either Tổng quan đề (Thẻ mode) OR CodeMirror 6 DSL Editor (Mã mode) */}
-        {viewMode === "cards" ? (
-          <aside className="overflow-y-auto p-4 bg-azota-canvasDeep">
-            <div className="rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4 sticky top-0 shadow-card">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-white">Tổng quan đề</h3>
-                  <p className="text-xs text-azota-muted">{allQuestions.length} câu</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowPointsModal(true)}
-                    className="h-8 px-3 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
-                  >
-                    Chia điểm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowInfoModal(true)}
-                    className="w-8 h-8 rounded-xl bg-azota-canvas hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-slate-300"
-                    title="Chi tiết đề thi"
-                  >
-                    i
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
-                {previewGroups.map((g, gi) => (
-                  <div key={`ov-${g.id}`} className="space-y-2">
-                    <div className="text-xs font-semibold text-slate-200 truncate" title={g.title}>
-                      {g.title || `Phần ${gi + 1}`}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {g.questions.map((q) => {
-                        const answered =
-                          q.options.some((o) => o.is_correct) ||
-                          q.sub_items.some((s) => s.answer !== null && s.answer !== undefined) ||
-                          q.accepted_answers.length > 0 ||
-                          q.type === "essay";
-                        return (
-                          <button
-                            key={`ov-q-${q.id}`}
-                            type="button"
-                            onClick={() => {
-                              const el = document.getElementById(`preview-q-${q.global_index}`);
-                              el?.scrollIntoView({ behavior: "smooth", block: "center" });
-                            }}
-                            className={`min-w-[34px] h-8 px-2 rounded-xl border text-xs font-semibold transition ${
-                              answered
-                                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
-                                : "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
-                            }`}
-                          >
-                            {q.display_number}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </aside>
-        ) : (
-          <section className="flex flex-col min-h-0 relative bg-azota-canvasDeep">
+        const dslEditorContent = (
+          <div className="flex-1 flex flex-col min-h-0 relative bg-azota-canvasDeep">
             <div className="flex-1 min-h-0">
               <DslCodeEditor
                 ref={editorRef}
@@ -868,9 +870,137 @@ export default function AzotaStyleEditorPage() {
                 </React.Fragment>
               ))}
             </div>
-          </section>
-        )}
-      </div>
+          </div>
+        );
+
+        return (
+          <div
+            className={`flex-1 grid min-h-0 ${
+              viewMode === "cards" ? "grid-cols-1 lg:grid-cols-[1fr_300px]" : "grid-cols-1 lg:grid-cols-2"
+            }`}
+          >
+            {/* LEFT PANE: PdfReferencePane (PDF mode) OR Live Preview Cards */}
+            {viewMode === "pdf" ? (
+              <PdfReferencePane
+                pdfUrl={sourceFileUrl}
+                filename={exam.source_filename}
+                uploading={uploadingPdf}
+                onUploadPdf={handleUploadSourcePdf}
+                onRemovePdf={handleRemoveSourcePdf}
+              />
+            ) : (
+              <section className="overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-azota-borderSubtle bg-azota-canvas">
+                {previewCardsContent}
+              </section>
+            )}
+
+            {/* RIGHT PANE: Tổng quan đề (Thẻ) OR Tabbed DSL/Preview (PDF) OR CodeMirror 6 DSL Editor (Mã) */}
+            {viewMode === "cards" ? (
+              <aside className="overflow-y-auto p-4 bg-azota-canvasDeep">
+                <div className="rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4 sticky top-0 shadow-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-white">Tổng quan đề</h3>
+                      <p className="text-xs text-azota-muted">{allQuestions.length} câu</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowPointsModal(true)}
+                        className="h-8 px-3 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
+                      >
+                        Chia điểm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowInfoModal(true)}
+                        className="w-8 h-8 rounded-xl bg-azota-canvas hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-slate-300"
+                        title="Chi tiết đề thi"
+                      >
+                        i
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
+                    {previewGroups.map((g, gi) => (
+                      <div key={`ov-${g.id}`} className="space-y-2">
+                        <div className="text-xs font-semibold text-slate-200 truncate" title={g.title}>
+                          {g.title || `Phần ${gi + 1}`}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {g.questions.map((q) => {
+                            const answered =
+                              q.options.some((o) => o.is_correct) ||
+                              q.sub_items.some((s) => s.answer !== null && s.answer !== undefined) ||
+                              q.accepted_answers.length > 0 ||
+                              q.type === "essay";
+                            return (
+                              <button
+                                key={`ov-q-${q.id}`}
+                                type="button"
+                                onClick={() => {
+                                  const el = document.getElementById(`preview-q-${q.global_index}`);
+                                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                }}
+                                className={`min-w-[34px] h-8 px-2 rounded-xl border text-xs font-semibold transition ${
+                                  answered
+                                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+                                    : "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                                }`}
+                              >
+                                {q.display_number}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </aside>
+            ) : viewMode === "pdf" ? (
+              <section className="flex flex-col min-h-0 bg-azota-canvasDeep">
+                <div className="shrink-0 bg-azota-rail border-b border-azota-borderSubtle px-3 py-1.5 flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setPdfRightTab("dsl")}
+                    className={`h-7 px-3 rounded-lg font-medium transition ${
+                      pdfRightTab === "dsl"
+                        ? "bg-azota-purple text-white"
+                        : "text-azota-muted hover:text-azota-text"
+                    }`}
+                  >
+                    Soạn DSL
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPdfRightTab("preview")}
+                    className={`h-7 px-3 rounded-lg font-medium transition ${
+                      pdfRightTab === "preview"
+                        ? "bg-azota-purple text-white"
+                        : "text-azota-muted hover:text-azota-text"
+                    }`}
+                  >
+                    Xem trước ({allQuestions.length} câu)
+                  </button>
+                </div>
+                {pdfRightTab === "dsl" ? (
+                  dslEditorContent
+                ) : (
+                  <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-azota-canvas">
+                    {previewCardsContent}
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="flex flex-col min-h-0 relative bg-azota-canvasDeep">
+                {dslEditorContent}
+              </section>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Toast */}
       {toast && (

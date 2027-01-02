@@ -18,7 +18,7 @@ export async function GET() {
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT id, email, display_name, role, birth_date, gender, phone, school, date_format, created_at
+      `SELECT id, email, display_name, role, can_teach, is_admin, birth_date, gender, phone, school, date_format, created_at
        FROM users WHERE id = ?`
     )
     .get(user.id);
@@ -55,7 +55,7 @@ export async function PATCH(req: Request) {
 
   const updated = db
     .prepare(
-      `SELECT id, email, display_name, role, birth_date, gender, phone, school, date_format, created_at
+      `SELECT id, email, display_name, role, can_teach, is_admin, birth_date, gender, phone, school, date_format, created_at
        FROM users WHERE id = ?`
     )
     .get(user.id);
@@ -65,6 +65,12 @@ export async function PATCH(req: Request) {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+  if (user.is_admin) {
+    return NextResponse.json(
+      { error: "Không thể xóa tài khoản quản trị viên mặc định." },
+      { status: 403 }
+    );
+  }
   const db = getDb();
   db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
   const res = NextResponse.json({ ok: true });

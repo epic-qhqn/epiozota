@@ -1,4 +1,20 @@
-export type CalcModelId = "580vnx" | "799vn" | "880plus" | "570vn";
+export type CalcModelId = "580vnx" | "570vn";
+
+export interface LockedCalcModelInfo {
+  id: "880plus";
+  shortLabel: string;
+  fullName: string;
+  reason: string;
+}
+
+export const LOCKED_CALC_MODELS: LockedCalcModelInfo[] = [
+  {
+    id: "880plus",
+    shortLabel: "880 PLUS",
+    fullName: "fx-880BTG PLUS",
+    reason: "Tạm khóa - đang chờ ROM thật",
+  },
+];
 
 export interface CalcModelInfo {
   id: CalcModelId;
@@ -21,24 +37,6 @@ export const CALC_MODELS: CalcModelInfo[] = [
     stampPlacement: "top",
     stampColor: "#f472b6",
     hot: true,
-  },
-  {
-    id: "799vn",
-    shortLabel: "799VN",
-    brandName: "FLEXIO",
-    fullName: "Fx799VN",
-    stamp: "SCIENTIFIC CALCULATOR",
-    stampPlacement: "top",
-    stampColor: "#e2e8f0",
-  },
-  {
-    id: "880plus",
-    shortLabel: "880 PLUS",
-    brandName: "EPIOZOTA",
-    fullName: "fx-880BTG PLUS",
-    stamp: "CLASSWIZ",
-    stampPlacement: "bottom",
-    stampColor: "#cbd5e1",
   },
   {
     id: "570vn",
@@ -273,40 +271,6 @@ export function resolveSkinTheme(model: CalcModelId, themeId: string): CalcSkinT
         ...base,
         hasWhiteRim: true,
       };
-    case "799vn":
-      return {
-        ...base,
-        bodyBg: "linear-gradient(175deg, #3a404a 0%, #20242c 100%)",
-        bodyBorder: "#4b5563",
-        bezelBg: "#111318",
-        sciKeyBg: "linear-gradient(180deg, #4f5765 0%, #313742 100%)",
-        numKeyBg: "linear-gradient(180deg, #2b2f38 0%, #14171c 100%)",
-        numKeyText: "#ffffff",
-        numKeyBorder: "rgba(255,255,255,0.22)",
-        delBg: "linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)",
-        delText: "#ffffff",
-        acBg: "linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)",
-        acText: "#ffffff",
-      };
-    case "880plus":
-      return {
-        ...base,
-        bodyBg: "linear-gradient(175deg, #24262b 0%, #121417 100%)",
-        bodyBorder: "#343841",
-        bezelBg: "#0a0b0d",
-        sciKeyBg: "linear-gradient(180deg, #353840 0%, #1c1e23 100%)",
-        sciKeyText: "#f8fafc",
-        numKeyBg: "linear-gradient(180deg, #444852 0%, #262930 100%)",
-        numKeyText: "#ffffff",
-        numKeyBorder: "rgba(255,255,255,0.2)",
-        delBg: "linear-gradient(180deg, #444852 0%, #262930 100%)",
-        delText: "#ffffff",
-        acBg: "linear-gradient(180deg, #444852 0%, #262930 100%)",
-        acText: "#ffffff",
-        shiftBtnBg: "linear-gradient(180deg, #f3e0b5 0%, #b59254 100%)",
-        shiftBtnText: "#1f1608",
-        shiftLabel: "#f3d58d",
-      };
     case "570vn":
       return {
         ...base,
@@ -327,7 +291,6 @@ export function resolveSkinTheme(model: CalcModelId, themeId: string): CalcSkinT
 }
 
 export function normalizeModelId(raw: string | null): CalcModelId {
-  if (raw === "880btg" || raw === "880") return "880plus";
-  if (CALC_MODELS.some((m) => m.id === raw)) return raw as CalcModelId;
+  if (raw === "570vn") return "570vn";
   return "580vnx";
 }

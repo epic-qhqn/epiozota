@@ -1,6 +1,8 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import bcrypt from "bcryptjs";
 
 let _db: DatabaseSync | null = null;
 
@@ -85,6 +87,7 @@ function initSchema(db: DatabaseSync) {
       media_manifest_json TEXT,
       tables_manifest_json TEXT,
       source_filename TEXT,
+      source_file_url TEXT,
       precheck_json TEXT,
       total_questions INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -171,6 +174,183 @@ function initSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS exam_classrooms (
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      classroom_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      PRIMARY KEY (exam_id, classroom_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS student_archives (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      item_type TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, item_type, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS student_hidden_teachers (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      teacher_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, teacher_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS question_banks (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      subject TEXT NOT NULL DEFAULT 'Tổng hợp',
+      grade_level TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS bank_questions (
+      id TEXT PRIMARY KEY,
+      bank_id TEXT NOT NULL REFERENCES question_banks(id) ON DELETE CASCADE,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      topic TEXT NOT NULL DEFAULT 'Chung',
+      cognitive_level TEXT NOT NULL DEFAULT 'NB',
+      type TEXT NOT NULL DEFAULT 'mcq',
+      points REAL,
+      stem_text TEXT NOT NULL DEFAULT '',
+      stem_segments_json TEXT NOT NULL DEFAULT '[]',
+      stem_tables_json TEXT NOT NULL DEFAULT '[]',
+      options_json TEXT NOT NULL DEFAULT '[]',
+      sub_items_json TEXT NOT NULL DEFAULT '[]',
+      accepted_answers_json TEXT NOT NULL DEFAULT '[]',
+      explanation_text TEXT NOT NULL DEFAULT '',
+      media_manifest_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS teacher_invite_codes (
+      code TEXT PRIMARY KEY,
+      label TEXT NOT NULL DEFAULT '',
+      max_uses INTEGER NOT NULL DEFAULT 10,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      expires_at TEXT,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS courses (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      subject TEXT NOT NULL DEFAULT 'Tổng hợp',
+      grade_level TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      classroom_ids_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'published',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS course_sections (
+      id TEXT PRIMARY KEY,
+      course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      order_index INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS course_lessons (
+      id TEXT PRIMARY KEY,
+      course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      section_id TEXT NOT NULL REFERENCES course_sections(id) ON DELETE CASCADE,
+      order_index INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'text',
+      content_text TEXT NOT NULL DEFAULT '',
+      resource_url TEXT NOT NULL DEFAULT '',
+      linked_exam_id TEXT,
+      linked_assignment_id TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS course_enrollments (
+      course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      enrolled_at TEXT NOT NULL,
+      PRIMARY KEY (course_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS course_progress (
+      course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      lesson_id TEXT NOT NULL REFERENCES course_lessons(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      completed_at TEXT NOT NULL,
+      PRIMARY KEY (course_id, lesson_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS teacher_groups (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      join_code TEXT UNIQUE NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS teacher_group_members (
+      group_id TEXT NOT NULL REFERENCES teacher_groups(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT NOT NULL DEFAULT 'member',
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (group_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS teacher_group_items (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES teacher_groups(id) ON DELETE CASCADE,
+      item_type TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      shared_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      shared_at TEXT NOT NULL,
+      UNIQUE(group_id, item_type, item_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS assignments (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      grade_level TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL DEFAULT 'Tổng hợp',
+      description TEXT NOT NULL DEFAULT '',
+      attachments_json TEXT NOT NULL DEFAULT '[]',
+      classroom_ids_json TEXT NOT NULL DEFAULT '[]',
+      open_at TEXT,
+      due_at TEXT,
+      show_result INTEGER NOT NULL DEFAULT 1,
+      require_login INTEGER NOT NULL DEFAULT 0,
+      allow_resubmit INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'published',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS assignment_submissions (
+      id TEXT PRIMARY KEY,
+      assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      student_name TEXT NOT NULL,
+      student_class TEXT NOT NULL DEFAULT '',
+      content_text TEXT NOT NULL DEFAULT '',
+      attachments_json TEXT NOT NULL DEFAULT '[]',
+      score REAL,
+      max_score REAL NOT NULL DEFAULT 10,
+      teacher_comment TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'submitted',
+      submitted_at TEXT NOT NULL,
+      graded_at TEXT
+    );
+
     CREATE INDEX IF NOT EXISTS idx_exams_owner ON exams(owner_id);
     CREATE INDEX IF NOT EXISTS idx_exams_code ON exams(code);
     CREATE INDEX IF NOT EXISTS idx_groups_exam ON exam_groups(exam_id);
@@ -179,6 +359,20 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_attempts_user ON exam_attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_classrooms_owner ON classrooms(owner_id);
     CREATE INDEX IF NOT EXISTS idx_students_class ON classroom_students(classroom_id);
+    CREATE INDEX IF NOT EXISTS idx_assignments_owner ON assignments(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_assignments_code ON assignments(code);
+    CREATE INDEX IF NOT EXISTS idx_asub_assignment ON assignment_submissions(assignment_id);
+    CREATE INDEX IF NOT EXISTS idx_asub_user ON assignment_submissions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_exam_classrooms_class ON exam_classrooms(classroom_id);
+    CREATE INDEX IF NOT EXISTS idx_qbanks_owner ON question_banks(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_bq_bank ON bank_questions(bank_id);
+    CREATE INDEX IF NOT EXISTS idx_bq_owner ON bank_questions(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_courses_owner ON courses(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_csec_course ON course_sections(course_id);
+    CREATE INDEX IF NOT EXISTS idx_cles_section ON course_lessons(section_id);
+    CREATE INDEX IF NOT EXISTS idx_cprog_user ON course_progress(user_id);
+    CREATE INDEX IF NOT EXISTS idx_tgroups_owner ON teacher_groups(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_tgm_user ON teacher_group_members(user_id);
   `);
 }
 
@@ -199,6 +393,44 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "users", "provider_account_id", "TEXT");
   addColumnIfMissing(db, "users", "avatar_url", "TEXT");
   addColumnIfMissing(db, "users", "role", "TEXT NOT NULL DEFAULT 'teacher'");
+  addColumnIfMissing(db, "users", "can_teach", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "users", "is_admin", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "users", "used_invite_code", "TEXT");
+  addColumnIfMissing(db, "users", "banned_until", "TEXT");
+  addColumnIfMissing(db, "users", "ban_reason", "TEXT");
+  db.exec("UPDATE users SET can_teach = 1 WHERE role = 'teacher' AND can_teach = 0;");
+
+  // Seed unique default admin account
+  const adminEmail = (process.env.DEFAULT_ADMIN_EMAIL || "admin@admin.com")
+    .trim()
+    .toLowerCase();
+  const adminPass = process.env.DEFAULT_ADMIN_PASSWORD || "@dmin09Jan";
+  const existingAdmin = db
+    .prepare("SELECT id FROM users WHERE lower(email) = ?")
+    .get(adminEmail) as { id: string } | undefined;
+  if (!existingAdmin) {
+    const hash = bcrypt.hashSync(adminPass, 10);
+    db.prepare(
+      `INSERT INTO users (id, email, password_hash, display_name, role, can_teach, is_admin, provider, created_at)
+       VALUES (?, ?, ?, 'Administrator', 'teacher', 1, 1, 'local', ?)`
+    ).run(crypto.randomUUID(), adminEmail, hash, new Date().toISOString());
+  } else {
+    db.prepare("UPDATE users SET is_admin = 1, can_teach = 1 WHERE id = ?").run(
+      existingAdmin.id
+    );
+  }
+
+  // Seed default invite code only when table is empty
+  const codeCount = db
+    .prepare("SELECT COUNT(*) AS c FROM teacher_invite_codes")
+    .get() as { c: number };
+  if (codeCount.c === 0) {
+    const defaultCode = (process.env.TEACHER_INVITE_CODE || "EPI27").trim().toUpperCase();
+    db.prepare(
+      `INSERT OR IGNORE INTO teacher_invite_codes (code, label, max_uses, used_count, is_active, expires_at, created_by, created_at)
+       VALUES (?, 'Mã mặc định hệ thống', 0, 0, 1, NULL, ?, ?)`
+    ).run(defaultCode, existingAdmin?.id || null, new Date().toISOString());
+  }
 
   addColumnIfMissing(db, "exams", "folder_id", "TEXT");
   addColumnIfMissing(db, "exams", "config_json", "TEXT");
@@ -206,6 +438,7 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "exams", "dsl_text", "TEXT");
   addColumnIfMissing(db, "exams", "media_manifest_json", "TEXT");
   addColumnIfMissing(db, "exams", "tables_manifest_json", "TEXT");
+  addColumnIfMissing(db, "exams", "source_file_url", "TEXT");
 
   addColumnIfMissing(db, "exam_groups", "fixed_order", "INTEGER NOT NULL DEFAULT 0");
 
@@ -213,6 +446,44 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "exam_attempts", "seed", "INTEGER");
   addColumnIfMissing(db, "exam_attempts", "violation_count", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing(db, "exam_attempts", "violation_log_json", "TEXT");
+  addColumnIfMissing(db, "exam_attempts", "teacher_comment", "TEXT");
+  addColumnIfMissing(db, "exam_attempts", "graded_at", "TEXT");
+
+  addColumnIfMissing(db, "classrooms", "join_code", "TEXT");
+  addColumnIfMissing(
+    db,
+    "classroom_students",
+    "user_id",
+    "TEXT REFERENCES users(id) ON DELETE SET NULL"
+  );
+  db.exec("CREATE INDEX IF NOT EXISTS idx_students_user ON classroom_students(user_id);");
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_classrooms_join_code ON classrooms(join_code) WHERE join_code IS NOT NULL;"
+  );
+
+  const missingCodeClasses = db
+    .prepare("SELECT id FROM classrooms WHERE join_code IS NULL OR join_code = ''")
+    .all() as { id: string }[];
+  for (const row of missingCodeClasses) {
+    let code = generateJoinCode();
+    for (let i = 0; i < 10; i++) {
+      const exists = db
+        .prepare("SELECT id FROM classrooms WHERE UPPER(join_code) = UPPER(?)")
+        .get(code);
+      if (!exists) break;
+      code = generateJoinCode();
+    }
+    db.prepare("UPDATE classrooms SET join_code = ? WHERE id = ?").run(code, row.id);
+  }
+}
+
+export function generateJoinCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
 }
 
 export function generateExamCode(): string {

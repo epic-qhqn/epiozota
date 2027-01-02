@@ -63,6 +63,7 @@ interface SaveExamBody {
   media_manifest?: Record<string, string>;
   tables_manifest?: Record<string, RichTable>;
   source_filename?: string | null;
+  source_file_url?: string | null;
   precheck?: unknown;
   groups: GroupDTO[];
 }
@@ -152,8 +153,8 @@ export async function POST(req: Request) {
       db.prepare(
         `INSERT INTO exams (id, code, owner_id, title, subject, duration_min, status, access_mode,
                             grading_config_json, config_json, dsl_text, media_manifest_json, tables_manifest_json,
-                            source_filename, precheck_json, total_questions, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                            source_filename, source_file_url, precheck_json, total_questions, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         examId,
         code,
@@ -169,6 +170,7 @@ export async function POST(req: Request) {
         JSON.stringify(mediaManifest),
         JSON.stringify(tablesManifest),
         body.source_filename || null,
+        body.source_file_url || null,
         body.precheck ? JSON.stringify(body.precheck) : null,
         totalQuestions,
         now,

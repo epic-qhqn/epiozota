@@ -12,6 +12,7 @@ const MIME_MAP: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".wmf": "image/x-wmf",
   ".emf": "image/x-emf",
+  ".pdf": "application/pdf",
 };
 
 export async function GET(
@@ -32,10 +33,12 @@ export async function GET(
 
   const ext = path.extname(filename).toLowerCase();
   const data = fs.readFileSync(resolvedFile);
-  return new NextResponse(data, {
-    headers: {
-      "Content-Type": MIME_MAP[ext] || "application/octet-stream",
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": MIME_MAP[ext] || "application/octet-stream",
+    "Cache-Control": "public, max-age=31536000, immutable",
+  };
+  if (ext === ".pdf") {
+    headers["Content-Disposition"] = `inline; filename="${filename}"`;
+  }
+  return new NextResponse(data, { headers });
 }

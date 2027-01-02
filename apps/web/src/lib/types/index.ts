@@ -182,6 +182,7 @@ export interface ExamDTO {
   grading_config: GradingConfig;
   config: ExamOnlineConfig;
   source_filename?: string | null;
+  source_file_url?: string | null;
   dsl_text?: string;
   media_manifest?: Record<string, string>; // image_id -> url
   tables_manifest?: Record<string, RichTable>;
@@ -199,6 +200,7 @@ export interface ExamDTO {
   } | null;
   total_questions: number;
   attempt_count?: number;
+  classroom_ids?: string[];
   created_at: string;
   updated_at: string;
   groups: GroupDTO[];
@@ -209,9 +211,188 @@ export interface UserDTO {
   email: string;
   display_name: string;
   role?: "teacher" | "student";
+  can_teach?: boolean;
+  is_admin?: boolean;
   avatar_url?: string | null;
   provider?: string;
   created_at: string;
+}
+
+export interface AssignmentAttachment {
+  id: string;
+  name: string;
+  url: string;
+  mime_type: string;
+  size: number;
+}
+
+export interface AssignmentDTO {
+  id: string;
+  code: string;
+  owner_id: string;
+  owner_name?: string;
+  title: string;
+  grade_level: string;
+  subject: string;
+  description: string;
+  attachments: AssignmentAttachment[];
+  classroom_ids: string[];
+  classroom_names?: string[];
+  open_at: string | null;
+  due_at: string | null;
+  show_result: boolean;
+  require_login: boolean;
+  allow_resubmit: boolean;
+  status: "draft" | "published";
+  submission_count?: number;
+  graded_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssignmentSubmissionDTO {
+  id: string;
+  assignment_id: string;
+  user_id?: string | null;
+  student_name: string;
+  student_class: string;
+  content_text: string;
+  attachments: AssignmentAttachment[];
+  score: number | null;
+  max_score: number;
+  teacher_comment: string;
+  status: "submitted" | "graded";
+  submitted_at: string;
+  graded_at: string | null;
+  is_late?: boolean;
+}
+
+export type CognitiveLevel = "NB" | "TH" | "VD" | "VDC";
+
+export interface QuestionBankDTO {
+  id: string;
+  owner_id: string;
+  name: string;
+  subject: string;
+  grade_level: string;
+  description: string;
+  question_count?: number;
+  topic_count?: number;
+  level_counts?: Record<CognitiveLevel, number>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BankQuestionDTO {
+  id: string;
+  bank_id: string;
+  owner_id: string;
+  topic: string;
+  cognitive_level: CognitiveLevel;
+  type: QuestionType;
+  points: number | null;
+  stem_text: string;
+  stem_segments: ContentSegment[];
+  stem_tables: RichTable[];
+  options: ExamOption[];
+  sub_items: ExamSubItem[];
+  accepted_answers: string[];
+  explanation_text: string;
+  media_manifest?: Record<string, string>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MatrixRuleDTO {
+  topic: string; // "all" or exact topic name
+  type: QuestionType | "all";
+  cognitive_level: CognitiveLevel | "all";
+  count: number;
+  points?: number | null;
+}
+
+export interface CourseLessonDTO {
+  id: string;
+  course_id: string;
+  section_id: string;
+  order_index: number;
+  title: string;
+  kind: "text" | "video" | "file" | "exam" | "assignment";
+  content_text: string;
+  resource_url: string;
+  linked_exam_id: string | null;
+  linked_assignment_id: string | null;
+  linked_exam_code?: string | null;
+  linked_exam_title?: string | null;
+  linked_assignment_code?: string | null;
+  linked_assignment_title?: string | null;
+  created_at: string;
+}
+
+export interface CourseSectionDTO {
+  id: string;
+  course_id: string;
+  order_index: number;
+  title: string;
+  lessons: CourseLessonDTO[];
+}
+
+export interface CourseDTO {
+  id: string;
+  code: string;
+  owner_id: string;
+  owner_name?: string;
+  title: string;
+  subject: string;
+  grade_level: string;
+  description: string;
+  classroom_ids: string[];
+  classroom_names?: string[];
+  status: "draft" | "published";
+  section_count?: number;
+  lesson_count?: number;
+  enrollment_count?: number;
+  completed_count?: number;
+  progress_pct?: number;
+  enrolled?: boolean;
+  archived?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TeacherGroupDTO {
+  id: string;
+  owner_id: string;
+  owner_name?: string;
+  name: string;
+  description: string;
+  join_code: string;
+  member_count: number;
+  item_count: number;
+  my_role?: "owner" | "member";
+  members?: { user_id: string; display_name: string; email: string; role: string }[];
+  items?: {
+    id: string;
+    item_type: "exam" | "bank";
+    item_id: string;
+    title: string;
+    code?: string;
+    shared_by: string;
+    shared_by_name: string;
+    shared_at: string;
+  }[];
+  created_at: string;
+}
+
+export interface TeacherInviteCodeDTO {
+  code: string;
+  label: string;
+  max_uses: number;
+  used_count: number;
+  is_active: boolean;
+  expires_at: string | null;
+  created_at: string;
+  users?: { id: string; email: string; display_name: string; created_at: string }[];
 }
 
 export interface AttemptAnswerMap {

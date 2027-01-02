@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser, verifyPassword } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
-import { getExamPasswordHash, loadExamByIdOrCode } from "@/lib/exam/exams";
+import { getExamPasswordHash, isUserInAnyClassroom, loadExamByIdOrCode } from "@/lib/exam/exams";
 import { gradeAttempt } from "@/lib/exam/grading";
 import type { AttemptAnswerMap, ViolationLogEntry } from "@/lib/types";
 
@@ -19,14 +19,56 @@ export async function GET(
   const isOwner = Boolean(user && user.id === exam.owner_id);
 
   if (isOwner) {
-    const rows = db
+    const rawRows = db
       .prepare(
         `SELECT id, exam_id, user_id, participant_name, participant_meta_json, score, max_score,
+                detail_json, teacher_comment, graded_at,
                 violation_count, violation_log_json, started_at, submitted_at, status
          FROM exam_attempts WHERE exam_id = ? ORDER BY submitted_at DESC, started_at DESC`
       )
-      .all(exam.id);
-    return NextResponse.json({ attempts: rows, is_owner: true, exam_title: exam.title, exam_code: exam.code });
+      .all(exam.id) as Record<string, unknown>[];
+
+    const attempts = rawRows.map((r) => {
+      let details: Record<string, unknown>[] = [];
+      try {
+        details = JSON.parse(String(r.detail_json || "[]"));
+      } catch {}
+      const essayCount = details.filter((d) => d.type === "essay").length;
+      const needsGrading =
+        essayCount > 0 &&
+        !r.graded_at &&
+        details.some((d) => d.type === "essay" && d.is_correct === null);
+      let violationLog: { at: string; reason: string }[] = [];
+      try {
+        violationLog = JSON.parse(String(r.violation_log_json || "[]"));
+      } catch {}
+
+      return {
+        id: r.id,
+        exam_id: r.exam_id,
+        user_id: r.user_id,
+        participant_name: r.participant_name,
+        participant_meta_json: r.participant_meta_json,
+        score: r.score,
+        max_score: r.max_score,
+        teacher_comment: String(r.teacher_comment || ""),
+        graded_at: r.graded_at || null,
+        essay_count: essayCount,
+        needs_grading: needsGrading,
+        violation_count: Number(r.violation_count || 0),
+        violation_log: violationLog,
+        started_at: r.started_at,
+        submitted_at: r.submitted_at,
+        status: r.status,
+      };
+    });
+
+    return NextResponse.json({
+      attempts,
+      is_owner: true,
+      exam_title: exam.title,
+      exam_code: exam.code,
+    });
   }
 
   if (!user) return NextResponse.json({ attempts: [], is_owner: false });
@@ -52,6 +94,17 @@ export async function POST(
   const isOwner = Boolean(user && user.id === exam.owner_id);
   if (exam.status !== "published" && !isOwner) {
     return NextResponse.json({ error: "Đề thi chưa xuất bản." }, { status: 403 });
+  }
+  if (!isOwner && exam.access_mode === "auth" && (exam.classroom_ids?.length || 0) > 0) {
+    if (!user) {
+      return NextResponse.json({ error: "Vui lòng đăng nhập để làm đề thi này." }, { status: 401 });
+    }
+    if (!isUserInAnyClassroom(user.id, user.display_name, exam.classroom_ids!)) {
+      return NextResponse.json(
+        { error: "Đề thi này chỉ dành cho học sinh thuộc lớp được giao." },
+        { status: 403 }
+      );
+    }
   }
 
   const nowMs = Date.now();

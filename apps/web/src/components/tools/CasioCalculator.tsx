@@ -4,27 +4,18 @@ import katex from "katex";
 import {
   BarChart3,
   Binary,
-  BookOpen,
   Calculator,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  ChevronsDown,
-  ChevronsUp,
   Copy,
-  Delete,
   History,
-  Home,
   Menu,
   Minus,
-  MoreHorizontal,
-  Power,
   Sigma,
-  SlidersHorizontal,
   Table2,
-  Undo2,
   Volume2,
   VolumeX,
   X,
@@ -122,7 +113,6 @@ export function CasioCalculator({
   const inputRef = useRef<HTMLInputElement>(null);
   const theme = resolveSkinTheme(model, themeId);
   const modelInfo = CALC_MODELS.find((m) => m.id === model) || CALC_MODELS[0];
-  const is880Family = model === "880plus";
 
   const [mode, setMode] = useState<CalcMode>("COMP");
   const [expr, setExpr] = useState("");
@@ -440,7 +430,6 @@ export function CasioCalculator({
 
   const sciBtnCls = "casio-sci-key w-full h-[34px] text-[12.5px] font-bold flex items-center justify-center";
   const numBtnCls = "casio-num-key w-full h-[44px] text-[19px] font-extrabold flex items-center justify-center";
-  const roundBtnCls = "casio-round-key w-full h-[38px] text-[17px] font-extrabold flex items-center justify-center";
 
   const shellContent = (
     <div
@@ -462,37 +451,20 @@ export function CasioCalculator({
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          {model === "799vn" ? (
-            <div className="flex items-baseline gap-1.5">
-              <span
-                className="text-[15px] font-black italic tracking-tight"
-                style={{ color: theme.textColor }}
-              >
-                FLEXIO
-              </span>
-              <span
-                className="text-[9.5px] font-bold"
-                style={{ color: theme.subTextColor }}
-              >
-                Fx799VN
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-baseline gap-1.5">
-              <span
-                className="text-[13.5px] font-black tracking-wider"
-                style={{ color: theme.textColor }}
-              >
-                {modelInfo.brandName}
-              </span>
-              <span
-                className="text-[9px] font-semibold opacity-80"
-                style={{ color: theme.subTextColor }}
-              >
-                {modelInfo.fullName}
-              </span>
-            </div>
-          )}
+          <div className="flex items-baseline gap-1.5">
+            <span
+              className="text-[13.5px] font-black tracking-wider"
+              style={{ color: theme.textColor }}
+            >
+              {modelInfo.brandName}
+            </span>
+            <span
+              className="text-[9px] font-semibold opacity-80"
+              style={{ color: theme.subTextColor }}
+            >
+              {modelInfo.fullName}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -873,144 +845,8 @@ export function CasioCalculator({
         </div>
       </div>
 
-      {/* Bottom model stamp (ClassWiz under LCD right on 880 / 880plus) */}
-      {modelInfo.stampPlacement === "bottom" && (
-        <div
-          className="casio-stamp text-right pr-2 mb-1.5"
-          style={{ color: themeId === "original" ? modelInfo.stampColor : theme.subTextColor }}
-        >
-          {modelInfo.stamp}
-        </div>
-      )}
-
-      {/* === 880 / 880 PLUS FAMILY LAYOUT === */}
-      {is880Family ? (
-        <div className="space-y-2 pt-0.5">
-          {/* Top utility cluster + cross OK + scroll pill */}
-          <div className="grid grid-cols-[68px_1fr_34px] items-center gap-2">
-            <div className="grid grid-cols-2 gap-1.5">
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>ON</span>
-                <button type="button" onClick={handleAllClear} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="ON">
-                  <Power className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>HOME</span>
-                <button type="button" onClick={() => { click(); setShowMenu(true); }} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="HOME">
-                  <Home className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-[5.5px] font-bold" style={{ color: theme.subTextColor }}>SETTINGS</span>
-                <button type="button" onClick={() => { click(); setShowMenu((v) => !v); }} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="SETTINGS">
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>BACK</span>
-                <button type="button" onClick={handleDelete} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="BACK">
-                  <Undo2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-0.5 w-[94px] mx-auto items-center justify-items-center">
-              <div />
-              <button type="button" onClick={() => handleCursor("up")} className="casio-round-key w-7 h-6 flex items-center justify-center" style={numStyle} aria-label="Lên"><ChevronUp className="w-3.5 h-3.5" /></button>
-              <div />
-              <button type="button" onClick={() => handleCursor("left")} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="Trái"><ChevronLeft className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={handleEvaluate} className="casio-round-key w-8 h-8 text-[10px] font-extrabold flex items-center justify-center" style={numStyle}>OK</button>
-              <button type="button" onClick={() => handleCursor("right")} className="casio-round-key w-7 h-7 flex items-center justify-center" style={numStyle} aria-label="Phải"><ChevronRight className="w-3.5 h-3.5" /></button>
-              <div />
-              <button type="button" onClick={() => handleCursor("down")} className="casio-round-key w-7 h-6 flex items-center justify-center" style={numStyle} aria-label="Xuống"><ChevronDown className="w-3.5 h-3.5" /></button>
-              <div />
-            </div>
-
-            <div className="casio-round-key w-7 h-[64px] flex flex-col items-center justify-between py-1.5 mx-auto" style={numStyle}>
-              <button type="button" onClick={() => handleCursor("up")} aria-label="Cuộn lên"><ChevronsUp className="w-3.5 h-3.5" /></button>
-              <button type="button" onClick={() => handleCursor("down")} aria-label="Cuộn xuống"><ChevronsDown className="w-3.5 h-3.5" /></button>
-            </div>
-          </div>
-
-          {/* 5-key bar with signature champagne-gold (880plus) or lavender (880) SHIFT */}
-          <div className="grid grid-cols-5 gap-1.5">
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[6.5px] font-bold" style={{ color: theme.shiftLabel }}>SHIFT</span>
-              <button
-                type="button"
-                onClick={() => { click(); setShift((s) => !s); setAlpha(false); }}
-                className={`casio-round-key w-full h-7 text-[11px] font-extrabold flex items-center justify-center ${shift ? "ring-2 ring-amber-300" : ""}`}
-                style={{ background: theme.shiftBtnBg, color: theme.shiftBtnText }}
-              >
-                ↑
-              </button>
-            </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>VARIABLE</span>
-              <button type="button" onClick={() => insertToken("x")} className="casio-round-key w-full h-7 text-[10px] font-bold flex items-center justify-center" style={numStyle}>x</button>
-            </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>FUNCTION</span>
-              <button type="button" onClick={() => { click(); setMode("TABLE"); setShowMenu(false); }} className="casio-round-key w-full h-7 text-[10px] font-bold flex items-center justify-center" style={numStyle}>f(x)</button>
-            </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>CATALOG</span>
-              <button type="button" onClick={() => { click(); setShowMenu(true); }} className="casio-round-key w-full h-7 flex items-center justify-center" style={numStyle}><BookOpen className="w-3.5 h-3.5" /></button>
-            </div>
-            <div className="flex flex-col items-center gap-0.5">
-              <span className="text-[6px] font-bold" style={{ color: theme.subTextColor }}>TOOLS</span>
-              <button type="button" onClick={() => { click(); setMode("EQN"); setShowMenu(false); }} className="casio-round-key w-full h-7 flex items-center justify-center" style={numStyle}><MoreHorizontal className="w-3.5 h-3.5" /></button>
-            </div>
-          </div>
-
-          {/* 2 rows x 6 round sci keys */}
-          <div className="grid grid-cols-6 gap-x-1 gap-y-1">
-            <div><SubLabels s="π" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("π", "e")}>π</button></div>
-            <div><SubLabels s="a/b" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("/")}><FracIcon /></button></div>
-            <div><SubLabels s="∛" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("√(", "∛(")}>√□</button></div>
-            <div><SubLabels s="x⁻¹" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("^", "x⁻¹")}>xⁿ</button></div>
-            <div><SubLabels s="x³" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("²", "³")}>x²</button></div>
-            <div><SubLabels s="ln" /><button type="button" className="casio-round-key w-full h-[32px] text-[11.5px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("log(", "ln(")}>log</button></div>
-
-            <div><SubLabels s="nCr" /><button type="button" className="casio-round-key w-full h-[32px] text-[11.5px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("Ans", "C")}>Ans</button></div>
-            <div><SubLabels s="sin⁻¹" /><button type="button" className="casio-round-key w-full h-[32px] text-[11.5px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("sin(", "asin(")}>sin</button></div>
-            <div><SubLabels s="cos⁻¹" /><button type="button" className="casio-round-key w-full h-[32px] text-[11.5px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("cos(", "acos(")}>cos</button></div>
-            <div><SubLabels s="tan⁻¹" /><button type="button" className="casio-round-key w-full h-[32px] text-[11.5px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("tan(", "atan(")}>tan</button></div>
-            <div><SubLabels s="abs" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken("(", "abs(")}>(</button></div>
-            <div><SubLabels s="!" /><button type="button" className="casio-round-key w-full h-[32px] text-[12px] font-bold flex items-center justify-center" style={sciStyle} onClick={() => insertToken(")", "!")}>)</button></div>
-          </div>
-
-          {/* 880 circular numeric pad */}
-          <div className="grid grid-cols-5 gap-1.5 pt-0.5">
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("7")}>7</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("8")}>8</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("9")}>9</button>
-            <button type="button" className={roundBtnCls} style={{ background: theme.delBg, color: theme.delText }} onClick={handleDelete} aria-label="DEL"><Delete className="w-4 h-4" /></button>
-            <button type="button" className={roundBtnCls} style={{ background: theme.acBg, color: theme.acText }} onClick={handleAllClear}>AC</button>
-
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("4")}>4</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("5")}>5</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("6")}>6</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("×")}>×</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("÷")}>÷</button>
-
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("1")}>1</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("2")}>2</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("3")}>3</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("+")}>+</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("-")}>-</button>
-
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken("0")}>0</button>
-            <button type="button" className={roundBtnCls} style={numStyle} onClick={() => insertToken(".")}>.</button>
-            <button type="button" className={`${roundBtnCls} text-[10px]`} style={numStyle} onClick={() => insertToken("×10^(", "π", "e")}>×10ˣ</button>
-            <button type="button" className={`${roundBtnCls} text-[8px]`} style={numStyle} onClick={handleToggleSD}>FORMAT</button>
-            <button type="button" className={`${roundBtnCls} text-[10px] font-extrabold`} style={numStyle} onClick={handleEvaluate}>EXE</button>
-          </div>
-        </div>
-      ) : (
-        /* === 580VNX / 799VN / 570VN LAYOUTS === */
-        <div className="space-y-1.5 pt-0.5">
+      {/* === 580VNX / 570VN LAYOUTS === */}
+      <div className="space-y-1.5 pt-0.5">
           {/* Brushed metallic buttons + model-specific D-pad */}
           <div className="grid grid-cols-[1fr_90px_1fr] items-center gap-1 mb-0.5">
             <div className="grid grid-cols-2 gap-1.5">
@@ -1036,14 +872,7 @@ export function CasioCalculator({
               </div>
             </div>
 
-            {model === "799vn" ? (
-              <div className="casio-dpad-799 mx-auto">
-                <button type="button" onClick={() => handleCursor("up")} style={{ top: 0, left: "22%", width: "56%", height: "38%", clipPath: "polygon(0 0, 100% 0, 70% 100%, 30% 100%)" }} aria-label="Lên"><ChevronUp className="w-3.5 h-3.5 -mt-1" /></button>
-                <button type="button" onClick={() => handleCursor("down")} style={{ bottom: 0, left: "22%", width: "56%", height: "38%", clipPath: "polygon(30% 0, 70% 0, 100% 100%, 0 100%)" }} aria-label="Xuống"><ChevronDown className="w-3.5 h-3.5 mt-1" /></button>
-                <button type="button" onClick={() => handleCursor("left")} style={{ left: 0, top: "14%", width: "36%", height: "72%", clipPath: "polygon(0 0, 100% 30%, 100% 70%, 0 100%)" }} aria-label="Trái"><ChevronLeft className="w-3.5 h-3.5 -ml-1" /></button>
-                <button type="button" onClick={() => handleCursor("right")} style={{ right: 0, top: "14%", width: "36%", height: "72%", clipPath: "polygon(0 30%, 100% 0, 100% 100%, 0 70%)" }} aria-label="Phải"><ChevronRight className="w-3.5 h-3.5 ml-1" /></button>
-              </div>
-            ) : model === "570vn" ? (
+            {model === "570vn" ? (
               <div className="casio-dpad-570 mx-auto">
                 <div className="casio-dpad-570-center" />
                 <button type="button" onClick={() => handleCursor("up")} className="w-7 h-5 rounded-full top-0" aria-label="Lên"><ChevronUp className="w-3.5 h-3.5" /></button>
@@ -1076,15 +905,7 @@ export function CasioCalculator({
 
           {/* Scientific black keys 6 cols inside recessed key wells */}
           <div className="grid grid-cols-6 gap-x-1 gap-y-0.5">
-            {model === "799vn" ? (
-              <>
-                <div><SubLabels s="EQN" /><div className="casio-key-well"><button type="button" className={`${sciBtnCls} text-[9px]`} style={sciStyle} onClick={() => { click(); setMode("EQN"); }}>CALC</button></div></div>
-                <div><SubLabels s="d/dx" /><div className="casio-key-well"><button type="button" className={sciBtnCls} style={sciStyle} onClick={() => insertToken("abs(")}>|x|</button></div></div>
-                <div className="col-span-2" />
-                <div><SubLabels s="TBL" /><div className="casio-key-well"><button type="button" className={sciBtnCls} style={sciStyle} onClick={() => insertToken("x")}>x</button></div></div>
-                <div><SubLabels s="MENU" /><div className="casio-key-well"><button type="button" className={`${sciBtnCls} text-[9px]`} style={sciStyle} onClick={() => { click(); setShowMenu(true); }}>OPTN</button></div></div>
-              </>
-            ) : model === "570vn" ? (
+            {model === "570vn" ? (
               <>
                 <div><SubLabels s="EQN" /><div className="casio-key-well"><button type="button" className={`${sciBtnCls} text-[9px]`} style={sciStyle} onClick={() => { click(); setMode("EQN"); }}>CALC</button></div></div>
                 <div><SubLabels s="d/dx" /><div className="casio-key-well"><button type="button" className={sciBtnCls} style={sciStyle} onClick={() => insertToken("abs(")}>|x|</button></div></div>
@@ -1151,7 +972,6 @@ export function CasioCalculator({
             <div><SubLabels s="≈" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={handleEvaluate}>=</button></div></div>
           </div>
         </div>
-      )}
     </div>
   );
 

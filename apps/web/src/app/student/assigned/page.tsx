@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface ExamItem {
@@ -27,6 +28,8 @@ interface ExamItem {
   total_questions: number;
   updated_at: string;
   owner_name: string | null;
+  classroom_ids?: string[];
+  classroom_names?: string[];
 }
 
 interface AttemptItem {
@@ -41,21 +44,53 @@ interface AttemptItem {
   status: string;
 }
 
+interface AssignmentSummaryItem {
+  id: string;
+  code: string;
+  title: string;
+  subject: string;
+  grade_level: string;
+  due_at: string | null;
+  updated_at: string;
+  owner_name: string;
+  classroom_ids?: string[];
+  classroom_names?: string[];
+  submission: {
+    id: string;
+    status: string;
+    score: number | null;
+    max_score: number;
+    submitted_at: string;
+  } | null;
+}
+
+interface EnrolledClassItem {
+  id: string;
+  name: string;
+  grade: string;
+}
+
 type StatusTab = "all" | "today" | "overdue" | "pending" | "done";
 
 interface UnifiedRow {
+  kind: "exam" | "assignment";
   id: string;
+  raw_id: string;
   code: string;
   title: string;
   subject: string;
   duration_min: number;
   total_questions: number;
   teacher_name: string;
+  classroom_ids: string[];
+  classroom_names: string[];
   updated_at: string;
+  due_at: string | null;
   status: "pending" | "done" | "overdue";
   score: number | null;
   max_score: number | null;
   latest_attempt_id: string | null;
+  submission_status?: string | null;
 }
 
 const ARCHIVE_STORAGE_KEY = "epio_student_archived_exams";
@@ -76,18 +111,17 @@ export default function StudentAssignedPage() {
   const [showFilter, setShowFilter] = useState(false);
   const [query, setQuery] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("Tất cả");
+  const [classFilter, setClassFilter] = useState("all");
   const [code, setCode] = useState("");
   const [allExams, setAllExams] = useState<ExamItem[]>([]);
+  const [allAssignments, setAllAssignments] = useState<AssignmentSummaryItem[]>([]);
+  const [enrolledClasses, setEnrolledClasses] = useState<EnrolledClassItem[]>([]);
   const [submittedAttempts, setSubmittedAttempts] = useState<AttemptItem[]>([]);
-  const [archivedIds, setArchivedIds] = useState<string[]>([]);
+  const [archivedKeys, setArchivedKeys] = useState<string[]>([]);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY) || "[]");
-      if (Array.isArray(saved)) setArchivedIds(saved.filter((x) => typeof x === "string"));
-    } catch {}
-
     const params = new URLSearchParams(window.location.search);
     const paramTab = params.get("tab");
     if (paramTab === "submitted" || paramTab === "done") {
@@ -96,28 +130,66 @@ export default function StudentAssignedPage() {
       setTab(paramTab);
     }
 
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setIsLoggedIn(Boolean(d.user)))
+      .catch(() => {});
+
     fetch("/api/student/dashboard")
       .then((r) => r.json())
       .then((d) => {
         setAllExams(d.all_exams || []);
+        setAllAssignments(d.assignments || []);
+        setEnrolledClasses(d.enrolled_classes || []);
         setSubmittedAttempts(d.submitted_attempts || []);
+        if (Array.isArray(d.archived_keys) && d.archived_keys.length > 0) {
+          setArchivedKeys(d.archived_keys);
+        } else if (Array.isArray(d.archived_keys) && d.user_role) {
+          setArchivedKeys([]);
+        } else {
+          try {
+            const saved = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY) || "[]");
+            if (Array.isArray(saved)) {
+              setArchivedKeys(saved.filter((x) => typeof x === "string").map((id) => (id.includes(":") ? id : `exam:${id}`)));
+            }
+          } catch {}
+        }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const persistArchived = (next: string[]) => {
-    setArchivedIds(next);
-    try {
-      localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(next));
-    } catch {}
-  };
+  const toggleArchive = async (row: UnifiedRow) => {
+    const key = `${row.kind}:${row.raw_id}`;
+    const nextArchived = !archivedKeys.includes(key);
+    const optimistic = nextArchived
+      ? [...archivedKeys, key]
+      : archivedKeys.filter((k) => k !== key);
+    setArchivedKeys(optimistic);
 
-  const toggleArchive = (examId: string) => {
-    if (archivedIds.includes(examId)) {
-      persistArchived(archivedIds.filter((id) => id !== examId));
+    if (isLoggedIn) {
+      try {
+        const res = await fetch("/api/student/archives", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            item_type: row.kind,
+            item_id: row.raw_id,
+            archived: nextArchived,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && Array.isArray(data.archived_keys)) {
+          setArchivedKeys(data.archived_keys);
+          toast.success(nextArchived ? "Đã lưu trữ bài." : "Đã khôi phục bài.");
+        }
+      } catch {
+        toast.error("Không thể cập nhật trạng thái lưu trữ.");
+      }
     } else {
-      persistArchived([...archivedIds, examId]);
+      try {
+        localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(optimistic));
+      } catch {}
     }
   };
 
@@ -130,24 +202,59 @@ export default function StudentAssignedPage() {
       }
     }
 
-    return allExams.map((e) => {
+    const examRows: UnifiedRow[] = allExams.map((e) => {
       const latest = attemptByExam.get(e.id);
       return {
-        id: e.id,
+        kind: "exam",
+        id: `exam:${e.id}`,
+        raw_id: e.id,
         code: e.code,
         title: e.title,
         subject: e.subject || "Tổng hợp",
         duration_min: e.duration_min,
         total_questions: e.total_questions,
         teacher_name: e.owner_name || "Giáo viên",
+        classroom_ids: e.classroom_ids || [],
+        classroom_names: e.classroom_names || [],
         updated_at: e.updated_at,
+        due_at: null,
         status: latest ? "done" : "pending",
         score: latest?.score ?? null,
         max_score: latest?.max_score ?? null,
         latest_attempt_id: latest?.id ?? null,
       };
     });
-  }, [allExams, submittedAttempts]);
+
+    const nowMs = Date.now();
+    const assignmentRows: UnifiedRow[] = allAssignments.map((a) => {
+      const isOverdue =
+        !a.submission && a.due_at ? new Date(a.due_at).getTime() < nowMs : false;
+      return {
+        kind: "assignment",
+        id: `assignment:${a.id}`,
+        raw_id: a.id,
+        code: a.code,
+        title: a.title,
+        subject: a.subject || "Tổng hợp",
+        duration_min: 0,
+        total_questions: 0,
+        teacher_name: a.owner_name || "Giáo viên",
+        classroom_ids: a.classroom_ids || [],
+        classroom_names: a.classroom_names || [],
+        updated_at: a.updated_at,
+        due_at: a.due_at,
+        status: a.submission ? "done" : isOverdue ? "overdue" : "pending",
+        score: a.submission?.score ?? null,
+        max_score: a.submission?.max_score ?? 10,
+        latest_attempt_id: null,
+        submission_status: a.submission?.status || null,
+      };
+    });
+
+    return [...assignmentRows, ...examRows].sort(
+      (x, y) => new Date(y.updated_at).getTime() - new Date(x.updated_at).getTime()
+    );
+  }, [allExams, allAssignments, submittedAttempts]);
 
   const subjects = useMemo(() => {
     const set = new Set<string>(["Tất cả"]);
@@ -158,8 +265,8 @@ export default function StudentAssignedPage() {
   }, [unifiedRows]);
 
   const archivedCount = useMemo(
-    () => unifiedRows.filter((r) => archivedIds.includes(r.id)).length,
-    [unifiedRows, archivedIds]
+    () => unifiedRows.filter((r) => archivedKeys.includes(r.id)).length,
+    [unifiedRows, archivedKeys]
   );
 
   const visibleRows = useMemo(() => {
@@ -167,7 +274,7 @@ export default function StudentAssignedPage() {
     const q = query.trim().toLowerCase();
 
     return unifiedRows.filter((row) => {
-      const isArchived = archivedIds.includes(row.id);
+      const isArchived = archivedKeys.includes(row.id);
       if (showArchived ? !isArchived : isArchived) return false;
 
       if (!showArchived) {
@@ -178,6 +285,7 @@ export default function StudentAssignedPage() {
       }
 
       if (subjectFilter !== "Tất cả" && row.subject !== subjectFilter) return false;
+      if (classFilter !== "all" && !row.classroom_ids.includes(classFilter)) return false;
 
       if (q) {
         const hay = `${row.title} ${row.subject} ${row.code} ${row.teacher_name}`.toLowerCase();
@@ -185,13 +293,14 @@ export default function StudentAssignedPage() {
       }
       return true;
     });
-  }, [unifiedRows, archivedIds, showArchived, tab, subjectFilter, query]);
+  }, [unifiedRows, archivedKeys, showArchived, tab, subjectFilter, classFilter, query]);
 
   const activeTotalCount = showArchived
     ? archivedCount
-    : unifiedRows.filter((r) => !archivedIds.includes(r.id)).length;
+    : unifiedRows.filter((r) => !archivedKeys.includes(r.id)).length;
 
-  const hasActiveFilter = query.trim().length > 0 || subjectFilter !== "Tất cả";
+  const hasActiveFilter =
+    query.trim().length > 0 || subjectFilter !== "Tất cả" || classFilter !== "all";
 
   const handleJoinCode = (e: React.FormEvent) => {
     e.preventDefault();
@@ -336,6 +445,24 @@ export default function StudentAssignedPage() {
                     </select>
                   </div>
 
+                  {enrolledClasses.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-semibold text-azota-muted">Lớp học</label>
+                      <select
+                        value={classFilter}
+                        onChange={(e) => setClassFilter(e.target.value)}
+                        className="w-full h-9 px-3 rounded-xl bg-azota-canvas border border-azota-border text-xs text-azota-text focus:outline-none focus:border-azota-purple"
+                      >
+                        <option value="all">Tất cả lớp</option>
+                        {enrolledClasses.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   <form
                     onSubmit={(e) => {
                       setShowFilter(false);
@@ -370,6 +497,7 @@ export default function StudentAssignedPage() {
                       onClick={() => {
                         setQuery("");
                         setSubjectFilter("Tất cả");
+                        setClassFilter("all");
                       }}
                       className="w-full h-8 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-[11px] font-semibold text-azota-text"
                     >
@@ -439,22 +567,52 @@ export default function StudentAssignedPage() {
                       <td className="py-3.5 px-5">
                         <div className="space-y-0.5 min-w-0">
                           <Link
-                            href={`/exam/${encodeURIComponent(row.code)}`}
+                            href={
+                              row.kind === "assignment"
+                                ? `/assignment/${encodeURIComponent(row.code)}`
+                                : `/exam/${encodeURIComponent(row.code)}`
+                            }
                             className="text-sm font-semibold text-azota-text hover:text-azota-purple transition block truncate"
                           >
                             {row.title}
                           </Link>
-                          <div className="text-[11px] text-azota-muted flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                            <span>{row.subject}</span>
-                            <span>·</span>
-                            <span>{row.total_questions} câu</span>
-                            <span>·</span>
-                            <span className="inline-flex items-center gap-0.5">
-                              <Clock className="w-3 h-3" />
-                              {row.duration_min}p
+                          <div className="text-[11px] text-azota-muted flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                row.kind === "assignment"
+                                  ? "bg-blue-500/15 text-blue-400"
+                                  : "bg-azota-purple/15 text-azota-purple"
+                              }`}
+                            >
+                              {row.kind === "assignment" ? "Bài tập" : "Đề thi"}
                             </span>
+                            <span>{row.subject}</span>
+                            {row.kind === "exam" ? (
+                              <>
+                                <span>·</span>
+                                <span>{row.total_questions} câu</span>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Clock className="w-3 h-3" />
+                                  {row.duration_min}p
+                                </span>
+                              </>
+                            ) : row.due_at ? (
+                              <>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Clock className="w-3 h-3" />
+                                  Hạn: {new Date(row.due_at).toLocaleDateString("vi-VN")}
+                                </span>
+                              </>
+                            ) : null}
                             <span>·</span>
                             <span className="font-mono">Mã: {row.code}</span>
+                            {row.classroom_names.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-azota-pill border border-azota-borderSubtle text-[10px] font-medium text-azota-text">
+                                {row.classroom_names.join(", ")}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -463,7 +621,13 @@ export default function StudentAssignedPage() {
                         {row.status === "done" ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-500">
                             <CheckCircle2 className="w-3 h-3" />
-                            Đã xong
+                            {row.kind === "assignment" && row.submission_status !== "graded"
+                              ? "Đã nộp"
+                              : "Đã xong"}
+                          </span>
+                        ) : row.status === "overdue" ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] font-semibold text-rose-400">
+                            Quá hạn
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] font-semibold text-amber-500">
@@ -478,7 +642,19 @@ export default function StudentAssignedPage() {
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center justify-end gap-1.5">
-                          {row.status === "done" && row.latest_attempt_id ? (
+                          {row.kind === "assignment" ? (
+                            <Link
+                              href={`/assignment/${encodeURIComponent(row.code)}`}
+                              className={`h-7 px-3 rounded-lg text-[11px] font-semibold inline-flex items-center shrink-0 ${
+                                row.status === "done"
+                                  ? "bg-azota-pill hover:bg-azota-canvas border border-azota-border text-azota-text"
+                                  : "bg-azota-purple hover:bg-azota-purpleHover"
+                              }`}
+                              style={row.status === "done" ? undefined : { color: "#ffffff" }}
+                            >
+                              {row.status === "done" ? "Xem bài" : "Nộp bài"}
+                            </Link>
+                          ) : row.status === "done" && row.latest_attempt_id ? (
                             <>
                               <Link
                                 href={`/exam/${encodeURIComponent(row.code)}/result/${encodeURIComponent(row.latest_attempt_id)}`}
@@ -508,7 +684,7 @@ export default function StudentAssignedPage() {
                           )}
                           <button
                             type="button"
-                            onClick={() => toggleArchive(row.id)}
+                            onClick={() => void toggleArchive(row)}
                             title={showArchived ? "Khôi phục" : "Lưu trữ"}
                             className="h-7 w-7 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill flex items-center justify-center transition"
                           >

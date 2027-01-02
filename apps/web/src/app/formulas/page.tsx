@@ -6,6 +6,7 @@ import {
   FlaskConical,
   History,
   ImagePlus,
+  Lock,
   Plus,
   RotateCcw,
   Trash2,
@@ -17,10 +18,10 @@ import {
   type CalcHistoryEntry,
 } from "@/components/tools/CasioCalculator";
 import { CasioFrame } from "@/components/tools/CasioFrame";
-import { RealFaceplateCalculator } from "@/components/tools/RealFaceplateCalculator";
 import {
   CALC_MODELS,
   CALC_SKIN_THEMES,
+  LOCKED_CALC_MODELS,
   normalizeModelId,
   type CalcModelId,
 } from "@/components/tools/casioThemes";
@@ -162,9 +163,8 @@ function PeriodicTablePanel() {
 export default function FormulasPage() {
   const [subjectId, setSubjectId] = useState(FORMULA_SUBJECTS[0].id);
   const [primaryModel, setPrimaryModel] = useState<CalcModelId>("580vnx");
-  const [secondaryModel, setSecondaryModel] = useState<CalcModelId>("880plus");
+  const [secondaryModel, setSecondaryModel] = useState<CalcModelId>("570vn");
   const [emuModels, setEmuModels] = useState<Partial<Record<CalcModelId, string | null>>>({});
-  const [faceplates, setFaceplates] = useState<Partial<Record<CalcModelId, "880" | "799" | null>>>({});
   const [showSecond, setShowSecond] = useState(false);
   const [themeId, setThemeId] = useState("original");
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -190,7 +190,6 @@ export default function FormulasPage() {
       .then((r) => r.json())
       .then((d) => {
         if (d?.models) setEmuModels(d.models);
-        if (d?.faceplates) setFaceplates(d.faceplates);
       })
       .catch(() => {});
   }, []);
@@ -254,7 +253,7 @@ export default function FormulasPage() {
           <div>
             <h1 className="text-xl font-bold text-azota-text">Công thức &amp; Máy tính Casio</h1>
             <p className="text-xs text-azota-muted mt-0.5">
-              Giả lập 4 dòng máy tính thật (580VNX, 799VN, 880 PLUS, 570VN), sổ tay công thức đa môn và công cụ Hóa học.
+              Giả lập 2 dòng máy tính ROM thật (fx-580VN X, fx-570VN PLUS), sổ tay công thức đa môn và công cụ Hóa học.
             </p>
           </div>
           <nav className="flex flex-wrap gap-2">
@@ -313,6 +312,18 @@ export default function FormulasPage() {
                       </button>
                     );
                   })}
+                  {LOCKED_CALC_MODELS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled
+                      title={m.reason}
+                      className="h-8 px-3 rounded-full text-xs font-extrabold inline-flex items-center gap-1 text-azota-muted opacity-55 cursor-not-allowed"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>{m.shortLabel}</span>
+                    </button>
+                  ))}
                 </div>
 
                 {/* Add side-by-side calculator */}
@@ -394,44 +405,6 @@ export default function FormulasPage() {
                       height={678}
                     />
                   </div>
-                ) : faceplates[primaryModel] ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-[10px] font-bold text-blue-600 dark:text-blue-300">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                        Mặt máy gốc · {faceplates[primaryModel] === "880" ? "fx-880BTG PLUS" : "Flexio Fx799VN"} (mathjs 6 mode)
-                      </span>
-                      {primaryModel === "880plus" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            window.open(
-                              "https://fx880btgplus.bitexedu.com/",
-                              "fx880btgplus",
-                              "width=460,height=780,noopener,noreferrer"
-                            )
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-azota-card hover:bg-azota-cardHover border border-azota-border text-[10px] font-bold text-azota-text transition"
-                          title="Mở bản web chính chủ Bitex trong cửa sổ riêng"
-                        >
-                          <span>Bản Bitex</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </button>
-                      )}
-                    </div>
-                    <RealFaceplateCalculator
-                      variant={faceplates[primaryModel]!}
-                      themeColor={
-                        themeId === "original"
-                          ? "original"
-                          : CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original"
-                      }
-                      customImage={skinImage || null}
-                      soundEnabled={soundEnabled}
-                      width={350}
-                      onHistoryChange={setHistory}
-                    />
-                  </div>
                 ) : (
                   <CasioCalculator
                     model={primaryModel}
@@ -461,6 +434,18 @@ export default function FormulasPage() {
                           {m.shortLabel}
                         </button>
                       ))}
+                      {LOCKED_CALC_MODELS.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled
+                          title={m.reason}
+                          className="px-2.5 py-1 rounded-full text-[10px] font-bold inline-flex items-center gap-1 text-azota-muted opacity-55 cursor-not-allowed"
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>{m.shortLabel}</span>
+                        </button>
+                      ))}
                     </div>
                     {emuModels[secondaryModel] ? (
                       <div className="flex flex-col items-center gap-1.5">
@@ -479,25 +464,6 @@ export default function FormulasPage() {
                           customImage={skinImage || null}
                           width={350}
                           height={678}
-                        />
-                      </div>
-                    ) : faceplates[secondaryModel] ? (
-                      <div className="flex flex-col items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-500/15 text-[10px] font-bold text-blue-600 dark:text-blue-300">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                          Mặt máy gốc · {faceplates[secondaryModel] === "880" ? "880BTG+" : "799VN"}
-                        </span>
-                        <RealFaceplateCalculator
-                          variant={faceplates[secondaryModel]!}
-                          themeColor={
-                            themeId === "original"
-                              ? "original"
-                              : CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original"
-                          }
-                          customImage={skinImage || null}
-                          soundEnabled={soundEnabled}
-                          width={350}
-                          onHistoryChange={setHistory}
                         />
                       </div>
                     ) : (
@@ -569,8 +535,7 @@ export default function FormulasPage() {
                   <div className="flex flex-col gap-1.5">
                     {[
                       ["Casio fx-580VN X", "https://maytinhcasiocu.com/may-tinh-casio-online"],
-                      ["Casio fx-880BTG", "https://maytinhcasiocu.com/may-tinh-casio-online/880btg"],
-                      ["Flexio FX799VN", "https://maytinhcasiocu.com/may-tinh-casio-online/799vn"],
+                      ["Casio fx-570VN PLUS", "https://maytinhcasiocu.com/may-tinh-casio-online/570vn-plus"],
                     ].map(([label, href]) => (
                       <a
                         key={href}

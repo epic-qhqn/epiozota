@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
-import { loadExamByIdOrCode } from "@/lib/exam/exams";
+import { loadExamByIdOrCode, isUserInAnyClassroom } from "@/lib/exam/exams";
 import {
   DEFAULT_EXAM_CONFIG,
   DEFAULT_GRADING_CONFIG,
@@ -36,6 +36,18 @@ export async function GET(
   if (preview.access_mode === "auth" && !user && !isOwner) {
     return NextResponse.json({ error: "Vui lòng đăng nhập để xem đề thi này." }, { status: 401 });
   }
+  if (
+    !isOwner &&
+    preview.access_mode === "auth" &&
+    user &&
+    (preview.classroom_ids?.length || 0) > 0 &&
+    !isUserInAnyClassroom(user.id, user.display_name, preview.classroom_ids!)
+  ) {
+    return NextResponse.json(
+      { error: "Đề thi này chỉ dành cho học sinh thuộc lớp được giao." },
+      { status: 403 }
+    );
+  }
   if (forEdit && !isOwner) {
     return NextResponse.json({ error: "Bạn không có quyền chỉnh sửa đề này." }, { status: 403 });
   }
@@ -59,7 +71,9 @@ interface UpdateExamBody {
   dsl_text?: string;
   media_manifest?: Record<string, string>;
   tables_manifest?: Record<string, RichTable>;
+  source_file_url?: string | null;
   folder_id?: string | null;
+  classroom_ids?: string[];
   groups?: GroupDTO[];
 }
 
@@ -126,6 +140,8 @@ export async function PATCH(
   const dslText = body.dsl_text !== undefined ? body.dsl_text : existing.dsl_text || "";
   const mediaManifest = body.media_manifest !== undefined ? body.media_manifest : existing.media_manifest || {};
   const tablesManifest = body.tables_manifest !== undefined ? body.tables_manifest : existing.tables_manifest || {};
+  const sourceFileUrl =
+    body.source_file_url !== undefined ? body.source_file_url || null : existing.source_file_url ?? null;
 
   // Optional folder_id update (null/"" moves exam back to root)
   let updateFolder = false;
@@ -212,12 +228,30 @@ export async function PATCH(
       );
     }
 
+    if (Array.isArray(body.classroom_ids)) {
+      db.prepare("DELETE FROM exam_classrooms WHERE exam_id = ?").run(existing.id);
+      if (body.classroom_ids.length > 0) {
+        const ownedRows = db
+          .prepare("SELECT id FROM classrooms WHERE owner_id = ?")
+          .all(user.id) as { id: string }[];
+        const ownedSet = new Set(ownedRows.map((c) => c.id));
+        const insLink = db.prepare(
+          "INSERT OR IGNORE INTO exam_classrooms (exam_id, classroom_id) VALUES (?, ?)"
+        );
+        for (const cid of body.classroom_ids) {
+          if (typeof cid === "string" && ownedSet.has(cid)) {
+            insLink.run(existing.id, cid);
+          }
+        }
+      }
+    }
+
     if (updatePw) {
       db.prepare(
         `UPDATE exams
          SET title = ?, subject = ?, duration_min = ?, status = ?, access_mode = ?,
              grading_config_json = ?, config_json = ?, password_hash = ?, dsl_text = ?,
-             media_manifest_json = ?, tables_manifest_json = ?, total_questions = ?, updated_at = ?
+             media_manifest_json = ?, tables_manifest_json = ?, source_file_url = ?, total_questions = ?, updated_at = ?
          WHERE id = ?`
       ).run(
         title,
@@ -231,6 +265,7 @@ export async function PATCH(
         dslText,
         JSON.stringify(mediaManifest),
         JSON.stringify(tablesManifest),
+        sourceFileUrl,
         totalQ,
         now,
         existing.id
@@ -240,7 +275,7 @@ export async function PATCH(
         `UPDATE exams
          SET title = ?, subject = ?, duration_min = ?, status = ?, access_mode = ?,
              grading_config_json = ?, config_json = ?, dsl_text = ?,
-             media_manifest_json = ?, tables_manifest_json = ?, total_questions = ?, updated_at = ?
+             media_manifest_json = ?, tables_manifest_json = ?, source_file_url = ?, total_questions = ?, updated_at = ?
          WHERE id = ?`
       ).run(
         title,
@@ -253,6 +288,7 @@ export async function PATCH(
         dslText,
         JSON.stringify(mediaManifest),
         JSON.stringify(tablesManifest),
+        sourceFileUrl,
         totalQ,
         now,
         existing.id

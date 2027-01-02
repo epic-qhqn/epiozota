@@ -15,6 +15,7 @@ import {
   Table2,
   UploadCloud,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -59,6 +60,7 @@ export default function NewExamPage() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<ParseResult | null>(null);
   const [uploadToken, setUploadToken] = useState<string>("");
+  const [sourceFileUrl, setSourceFileUrl] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [aiModel, setAiModel] = useState<string | null>(null);
@@ -84,6 +86,7 @@ export default function NewExamPage() {
   const handleFile = async (file: File) => {
     setError("");
     setResult(null);
+    setSourceFileUrl(null);
     setUploading(true);
     try {
       const fd = new FormData();
@@ -95,6 +98,7 @@ export default function NewExamPage() {
         return;
       }
       setUploadToken(data.upload_token || "");
+      setSourceFileUrl(data.source_file_url || null);
       setResult(data.result);
       setSelectedIdx(0);
     } catch {
@@ -120,6 +124,7 @@ export default function NewExamPage() {
           status: "draft",
           access_mode: "link",
           source_filename: result.filename,
+          source_file_url: sourceFileUrl,
           dsl_text: picked.dsl_text || "",
           media_manifest: mediaManifest,
           tables_manifest: picked.tables_manifest || {},
@@ -168,6 +173,7 @@ export default function NewExamPage() {
             status: "draft",
             access_mode: "link",
             source_filename: result.filename,
+            source_file_url: sourceFileUrl,
             dsl_text: picked.dsl_text || "",
             media_manifest: mediaManifest,
             tables_manifest: picked.tables_manifest || {},
@@ -541,15 +547,18 @@ export default function NewExamPage() {
                 />
               </label>
 
-              <div className="flex items-center gap-3 px-2.5 py-2.5 rounded-xl opacity-55">
+              <Link
+                href="/bank"
+                className="flex items-center gap-3 px-2.5 py-2.5 rounded-xl hover:bg-azota-cardHover transition"
+              >
                 <span className="w-8 h-8 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
                   <Table2 className="w-4 h-4" />
                 </span>
                 <div>
-                  <div className="text-sm font-medium text-white">Từ Ma trận đề</div>
-                  <div className="text-[10px] text-azota-muted">Sắp ra mắt</div>
+                  <div className="text-sm font-medium text-azota-text">Từ Ma trận đề</div>
+                  <div className="text-[10px] text-azota-muted">Sinh đề từ Ngân hàng câu hỏi</div>
                 </div>
-              </div>
+              </Link>
             </div>
 
             <div className="border-t border-azota-borderSubtle pt-4 space-y-1.5">

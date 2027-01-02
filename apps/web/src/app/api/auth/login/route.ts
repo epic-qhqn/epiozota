@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createSession, getSessionCookieName, getSessionCookieOptions, verifyPassword } from "@/lib/auth/session";
+import {
+  createSession,
+  getBanStatus,
+  getSessionCookieName,
+  getSessionCookieOptions,
+  verifyPassword,
+} from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 
 const LoginSchema = z.object({
@@ -13,18 +19,44 @@ export async function POST(req: Request) {
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Vui lòng nhập đúng email và mật khẩu." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Vui lòng nhập đúng email và mật khẩu." },
+        { status: 400 }
+      );
     }
 
     const db = getDb();
     const row = db
-      .prepare("SELECT id, email, password_hash, display_name, created_at FROM users WHERE email = ?")
-      .get(parsed.data.email.toLowerCase()) as
-      | { id: string; email: string; password_hash: string; display_name: string; created_at: string }
+      .prepare(
+        `SELECT id, email, password_hash, display_name, role, can_teach, is_admin,
+                banned_until, ban_reason, avatar_url, created_at
+         FROM users WHERE lower(email) = ?`
+      )
+      .get(parsed.data.email.trim().toLowerCase()) as
+      | {
+          id: string;
+          email: string;
+          password_hash: string;
+          display_name: string;
+          role: string;
+          can_teach: number;
+          is_admin: number;
+          banned_until: string | null;
+          ban_reason: string | null;
+          avatar_url: string | null;
+          created_at: string;
+        }
       | undefined;
 
     if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
       return NextResponse.json({ error: "Email hoặc mật khẩu không đúng." }, { status: 401 });
+    }
+
+    if (!row.is_admin) {
+      const ban = getBanStatus(row.banned_until, row.ban_reason);
+      if (ban.isBanned) {
+        return NextResponse.json({ error: ban.message }, { status: 403 });
+      }
     }
 
     const { token, expiresAt } = createSession(row.id);
@@ -33,6 +65,10 @@ export async function POST(req: Request) {
         id: row.id,
         email: row.email,
         display_name: row.display_name,
+        role: row.role === "student" ? "student" : "teacher",
+        can_teach: Boolean(row.can_teach || row.role === "teacher" || row.is_admin),
+        is_admin: Boolean(row.is_admin),
+        avatar_url: row.avatar_url || null,
         created_at: row.created_at,
       },
     });

@@ -13,13 +13,14 @@ import {
   HelpCircle,
   Lock,
   RotateCcw,
+  Save,
   User,
   X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import React, { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { AppShell } from "@/components/layout/AppShell";
 import type { GroupDTO, QuestionDTO } from "@/lib/types";
@@ -35,6 +36,7 @@ interface GradeDetail {
   user_answer?: unknown;
   expected?: unknown;
   explanation_text?: string;
+  teacher_note?: string;
   answer_hidden_for_retry?: boolean;
 }
 
@@ -53,6 +55,9 @@ interface AttemptData {
   reset_numbering_per_group: boolean;
   groups: GroupDTO[];
   violation_count: number;
+  teacher_comment?: string;
+  graded_at?: string | null;
+  has_ungraded_essay?: boolean;
   submitted_at: string;
   details: GradeDetail[];
   is_owner: boolean;
@@ -99,8 +104,9 @@ function isDetailUnanswered(d?: GradeDetail): boolean {
   return !(typeof d.user_answer === "string" && d.user_answer.trim().length > 0);
 }
 
-export default function ResultPage() {
+function ResultPageInner() {
   const params = useParams<{ code: string; attemptId: string }>();
+  const searchParams = useSearchParams();
   const [attempt, setAttempt] = useState<AttemptData | null>(null);
   const [error, setError] = useState("");
   const [viewMode, setViewMode] = useState<"summary" | "answers">("summary");
@@ -108,15 +114,75 @@ export default function ResultPage() {
   const [activeGroupIdx, setActiveGroupIdx] = useState(0);
   const [expandedGroupBanner, setExpandedGroupBanner] = useState(false);
 
+  // Teacher manual grading state
+  const [gradeInputs, setGradeInputs] = useState<Record<string, string>>({});
+  const [noteInputs, setNoteInputs] = useState<Record<string, string>>({});
+  const [teacherComment, setTeacherComment] = useState("");
+  const [savingGrade, setSavingGrade] = useState(false);
+  const [gradeToast, setGradeToast] = useState("");
+
   useEffect(() => {
     fetch(`/api/attempts/${params.attemptId}`)
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Không tải được kết quả.");
-        setAttempt(d.attempt);
+        const att = d.attempt as AttemptData;
+        setAttempt(att);
+        setTeacherComment(att.teacher_comment || "");
+        const gInit: Record<string, string> = {};
+        const nInit: Record<string, string> = {};
+        for (const det of att.details || []) {
+          gInit[det.question_id] = String(det.earned ?? 0);
+          nInit[det.question_id] = det.teacher_note || "";
+        }
+        setGradeInputs(gInit);
+        setNoteInputs(nInit);
+        if (att.is_owner && searchParams.get("grade") === "1") {
+          setViewMode("answers");
+        }
       })
       .catch((e) => setError(e.message));
-  }, [params.attemptId]);
+  }, [params.attemptId, searchParams]);
+
+  const handleSaveGrades = async () => {
+    if (!attempt || !attempt.is_owner) return;
+    setSavingGrade(true);
+    setGradeToast("");
+    setError("");
+    try {
+      const grades = attempt.details.map((d) => ({
+        question_id: d.question_id,
+        earned: Number(gradeInputs[d.question_id] ?? d.earned ?? 0),
+        teacher_note: noteInputs[d.question_id] ?? "",
+      }));
+      const res = await fetch(`/api/attempts/${attempt.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grades, teacher_comment: teacherComment }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Không lưu được điểm chấm.");
+        return;
+      }
+      setAttempt((prev) =>
+        prev
+          ? {
+              ...prev,
+              score: data.score,
+              teacher_comment: data.teacher_comment,
+              graded_at: data.graded_at,
+              has_ungraded_essay: false,
+              details: data.details,
+            }
+          : prev
+      );
+      setGradeToast("Đã lưu điểm chấm và nhận xét thành công.");
+      setTimeout(() => setGradeToast(""), 3000);
+    } finally {
+      setSavingGrade(false);
+    }
+  };
 
   const detailById = useMemo(() => {
     const map = new Map<string, GradeDetail>();
@@ -421,6 +487,15 @@ export default function ResultPage() {
                   </div>
                 </div>
 
+                {attempt.teacher_comment && (
+                  <div className="rounded-xl bg-blue-500/10 border border-blue-500/25 p-3.5 text-xs text-azota-text space-y-1">
+                    <div className="font-bold text-blue-600 dark:text-blue-300">
+                      Nhận xét của giáo viên
+                    </div>
+                    <p className="whitespace-pre-wrap">{attempt.teacher_comment}</p>
+                  </div>
+                )}
+
                 {attempt.can_show_answers ? (
                   <button
                     type="button"
@@ -615,6 +690,41 @@ export default function ResultPage() {
                               {d.explanation_text}
                             </div>
                           )}
+
+                          {!attempt.is_owner && d?.teacher_note && (
+                            <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-azota-text">
+                              <strong className="text-amber-600 dark:text-amber-300">Nhận xét GV: </strong>
+                              {d.teacher_note}
+                            </div>
+                          )}
+
+                          {attempt.is_owner && d && (
+                            <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 flex flex-wrap items-center gap-3">
+                              <label className="inline-flex items-center gap-2 text-xs font-semibold text-azota-text">
+                                <span>Điểm:</span>
+                                <input
+                                  type="number"
+                                  step={0.25}
+                                  min={0}
+                                  max={d.max_points}
+                                  value={gradeInputs[q.id] ?? String(d.earned ?? 0)}
+                                  onChange={(e) =>
+                                    setGradeInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                  }
+                                  className="w-20 h-8 rounded-lg bg-azota-card border border-azota-border px-2 text-xs text-azota-text focus:outline-none focus:border-azota-purple"
+                                />
+                                <span className="text-azota-muted font-normal">/ {d.max_points}đ</span>
+                              </label>
+                              <input
+                                value={noteInputs[q.id] ?? ""}
+                                onChange={(e) =>
+                                  setNoteInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                }
+                                placeholder="Nhận xét riêng cho câu này..."
+                                className="flex-1 min-w-[200px] h-8 rounded-lg bg-azota-card border border-azota-border px-3 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                              />
+                            </div>
+                          )}
                         </article>
                       ))}
                     </div>
@@ -657,9 +767,62 @@ export default function ResultPage() {
                 </div>
               </div>
             )}
+
+            {attempt.is_owner && (
+              <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-azota-text">
+                    Chấm điểm &amp; Nhận xét chung của giáo viên
+                  </h2>
+                  {attempt.graded_at && (
+                    <span className="text-[11px] text-azota-muted">
+                      Cập nhật lần cuối: {new Date(attempt.graded_at).toLocaleString("vi-VN")}
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  value={teacherComment}
+                  onChange={(e) => setTeacherComment(e.target.value)}
+                  placeholder="Nhập lời phê hoặc nhận xét chung cho bài làm của thí sinh..."
+                  className="w-full rounded-xl bg-azota-canvas border border-azota-border px-3 py-2 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                />
+                {gradeToast && (
+                  <div className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-3 py-2 text-xs text-emerald-500 font-medium">
+                    {gradeToast}
+                  </div>
+                )}
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    disabled={savingGrade}
+                    onClick={() => void handleSaveGrades()}
+                    className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover disabled:opacity-60 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+                    style={{ color: "#ffffff" }}
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingGrade ? "Đang lưu..." : "Lưu điểm chấm"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function ResultPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-sm text-azota-muted">
+          Đang tải kết quả...
+        </div>
+      }
+    >
+      <ResultPageInner />
+    </Suspense>
   );
 }

@@ -9,13 +9,20 @@ import {
   ExternalLink,
   Search,
   Settings2,
+  Trash2,
   Trophy,
   Users,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+
+interface ViolationEntry {
+  at: string;
+  reason: string;
+}
 
 interface AttemptRow {
   id: string;
@@ -23,6 +30,10 @@ interface AttemptRow {
   score: number | null;
   max_score: number;
   violation_count: number;
+  violation_log?: ViolationEntry[];
+  essay_count?: number;
+  needs_grading?: boolean;
+  graded_at?: string | null;
   submitted_at: string;
 }
 
@@ -34,6 +45,9 @@ export default function ExamAttemptsPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<"list" | "leaderboard" | "distribution">("list");
+  const [onlyNeedsGrading, setOnlyNeedsGrading] = useState(false);
+  const [violationModal, setViolationModal] = useState<AttemptRow | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -107,11 +121,19 @@ export default function ExamAttemptsPage() {
     };
   }, [attempts]);
 
+  const needsGradingCount = useMemo(
+    () => attempts.filter((a) => a.needs_grading).length,
+    [attempts]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const base = q
+    let base = q
       ? attempts.filter((a) => a.participant_name.toLowerCase().includes(q))
       : attempts;
+    if (onlyNeedsGrading) {
+      base = base.filter((a) => a.needs_grading);
+    }
     if (tab === "leaderboard") {
       return [...base].sort((a, b) => {
         const diff = Number(b.score ?? 0) - Number(a.score ?? 0);
@@ -120,7 +142,23 @@ export default function ExamAttemptsPage() {
       });
     }
     return base;
-  }, [attempts, query, tab]);
+  }, [attempts, query, tab, onlyNeedsGrading]);
+
+  const handleDeleteAttempt = async (attempt: AttemptRow) => {
+    const ok = window.confirm(
+      `Xóa bài làm của "${attempt.participant_name}" để cho thí sinh thi lại?`
+    );
+    if (!ok) return;
+    setDeletingId(attempt.id);
+    try {
+      const res = await fetch(`/api/attempts/${attempt.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setAttempts((prev) => prev.filter((x) => x.id !== attempt.id));
+      }
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const copyShareLink = () => {
     if (!examCode) return;
@@ -262,14 +300,29 @@ export default function ExamAttemptsPage() {
           </div>
 
           {tab !== "distribution" && (
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-azota-muted absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm theo tên thí sinh..."
-                className="w-full h-9 rounded-xl bg-azota-card border border-azota-border pl-9 pr-3 text-xs text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
-              />
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {needsGradingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOnlyNeedsGrading((v) => !v)}
+                  className={`h-9 px-3 rounded-xl border text-xs font-semibold transition ${
+                    onlyNeedsGrading
+                      ? "bg-amber-500/20 border-amber-400/60 text-amber-300"
+                      : "bg-azota-card border-azota-border text-azota-muted hover:text-azota-text"
+                  }`}
+                >
+                  Chờ chấm tự luận ({needsGradingCount})
+                </button>
+              )}
+              <div className="relative flex-1 sm:w-72">
+                <Search className="w-4 h-4 text-azota-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Tìm theo tên thí sinh..."
+                  className="w-full h-9 rounded-xl bg-azota-card border border-azota-border pl-9 pr-3 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -384,9 +437,10 @@ export default function ExamAttemptsPage() {
                   </th>
                   <th className="text-left px-4 py-3">Thí sinh</th>
                   <th className="text-center px-3 py-3">Điểm</th>
+                  <th className="text-center px-3 py-3">Trạng thái</th>
                   <th className="text-center px-3 py-3">Thoát màn hình</th>
                   <th className="text-left px-4 py-3">Nộp lúc</th>
-                  <th className="text-right px-4 py-3">Chi tiết</th>
+                  <th className="text-right px-4 py-3">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-azota-borderSubtle">
@@ -408,15 +462,30 @@ export default function ExamAttemptsPage() {
                           {idx + 1}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-medium text-white">{a.participant_name}</td>
-                      <td className="px-3 py-3 text-center font-bold text-amber-300">
+                      <td className="px-4 py-3 font-medium text-azota-text">{a.participant_name}</td>
+                      <td className="px-3 py-3 text-center font-bold text-amber-400">
                         {a.score ?? 0} / {a.max_score}
                       </td>
                       <td className="px-3 py-3 text-center">
-                        {a.violation_count > 0 ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs">
-                            <AlertTriangle className="w-3 h-3" /> {a.violation_count} lần
+                        {a.needs_grading ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-[11px] font-semibold">
+                            Chờ chấm TL
                           </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold">
+                            Đã chấm
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {a.violation_count > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => setViolationModal(a)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 text-xs transition"
+                          >
+                            <AlertTriangle className="w-3 h-3" /> {a.violation_count} lần
+                          </button>
                         ) : (
                           <span className="text-xs text-emerald-400">0</span>
                         )}
@@ -425,18 +494,70 @@ export default function ExamAttemptsPage() {
                         {a.submitted_at ? new Date(a.submitted_at).toLocaleString("vi-VN") : "-"}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link
-                          href={`/exam/${examCode}/result/${a.id}`}
-                          className="inline-flex items-center gap-1 text-xs text-purple-300 hover:underline"
-                        >
-                          Xem <ExternalLink className="w-3 h-3" />
-                        </Link>
+                        <div className="inline-flex items-center gap-2.5">
+                          <Link
+                            href={`/exam/${examCode}/result/${a.id}?grade=1`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-azota-purple hover:underline"
+                          >
+                            {a.needs_grading ? "Chấm bài" : "Xem"} <ExternalLink className="w-3 h-3" />
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={deletingId === a.id}
+                            onClick={() => void handleDeleteAttempt(a)}
+                            title="Xóa lượt làm bài"
+                            className="p-1 rounded-lg text-azota-muted hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-40"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {violationModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+            <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-5 shadow-2xl space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-azota-text">
+                    Nhật ký thoát màn hình ({violationModal.violation_count} lần)
+                  </h3>
+                  <p className="text-xs text-azota-muted">{violationModal.participant_name}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViolationModal(null)}
+                  className="p-1.5 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="max-h-64 overflow-y-auto space-y-2">
+                {violationModal.violation_log && violationModal.violation_log.length > 0 ? (
+                  violationModal.violation_log.map((v, i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2 text-xs flex items-center justify-between gap-3"
+                    >
+                      <span className="text-azota-text">{v.reason || "Rời khỏi màn hình thi"}</span>
+                      <span className="text-azota-muted shrink-0">
+                        {v.at ? new Date(v.at).toLocaleTimeString("vi-VN") : "-"}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-xs text-azota-muted py-4 text-center">
+                    Không có chi tiết log.
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
