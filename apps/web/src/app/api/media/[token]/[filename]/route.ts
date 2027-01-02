@@ -27,7 +27,7 @@ export async function GET(
   const filePath = path.join(getUploadsDir(), token, "media", filename);
   const resolvedRoot = path.resolve(getUploadsDir());
   const resolvedFile = path.resolve(filePath);
-  if (!resolvedFile.startsWith(resolvedRoot) || !fs.existsSync(resolvedFile)) {
+  if (!resolvedFile.startsWith(resolvedRoot + path.sep) || !fs.existsSync(resolvedFile)) {
     return new NextResponse("Not found", { status: 404 });
   }
 
@@ -36,7 +36,11 @@ export async function GET(
   const headers: Record<string, string> = {
     "Content-Type": MIME_MAP[ext] || "application/octet-stream",
     "Cache-Control": "public, max-age=31536000, immutable",
+    "X-Content-Type-Options": "nosniff",
   };
+  if (ext === ".svg") {
+    headers["Content-Security-Policy"] = "sandbox";
+  }
   if (ext === ".pdf") {
     headers["Content-Disposition"] = `inline; filename="${filename}"`;
   }

@@ -210,15 +210,15 @@ export default function ClassesPage() {
 
   return (
     <AppShell backHref="/" backLabel="Quay lại">
-      <div className="max-w-5xl mx-auto px-6 py-7 space-y-5">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         {/* Top bar mirroring Azota manage-classroom/0 */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-azota-text">Danh sách lớp</h1>
             <p className="text-xs text-azota-muted mt-0.5">{classes.length} lớp</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-56">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-56">
               <Search className="w-4 h-4 text-azota-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={query}
@@ -246,7 +246,7 @@ export default function ClassesPage() {
               <School className="w-7 h-7" />
             </div>
             <div className="space-y-1">
-              <div className="text-base font-semibold text-white">
+              <div className="text-base font-semibold text-azota-text">
                 {classes.length === 0 ? "Chưa có lớp học nào" : "Không tìm thấy lớp học khớp từ khóa"}
               </div>
               <p className="text-xs text-azota-muted">
@@ -365,10 +365,10 @@ export default function ClassesPage() {
             className="w-full max-w-sm rounded-3xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-white">
+              <h3 className="text-base font-bold text-azota-text">
                 {editingClass ? "Sửa lớp học" : "Tạo lớp học mới"}
               </h3>
-              <button type="button" onClick={() => setShowForm(false)} className="text-azota-muted hover:text-white">
+              <button type="button" onClick={() => setShowForm(false)} className="text-azota-muted hover:text-azota-text">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -386,7 +386,7 @@ export default function ClassesPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="VD: 12A1"
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-purple"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text focus:outline-none focus:border-azota-purple"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5">
@@ -396,7 +396,7 @@ export default function ClassesPage() {
                     value={grade}
                     onChange={(e) => setGrade(e.target.value)}
                     placeholder="VD: 12"
-                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                   />
                 </div>
                 <div>
@@ -405,7 +405,7 @@ export default function ClassesPage() {
                     value={schoolYear}
                     onChange={(e) => setSchoolYear(e.target.value)}
                     placeholder="2026 - 2027"
-                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                   />
                 </div>
               </div>
@@ -414,7 +414,7 @@ export default function ClassesPage() {
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="h-9 px-4 rounded-xl bg-azota-pill text-xs text-white"
+                className="h-9 px-4 rounded-xl bg-azota-pill text-xs text-azota-text"
               >
                 Hủy
               </button>
@@ -442,13 +442,13 @@ export default function ClassesPage() {
           >
             <div className="px-6 py-4 border-b border-azota-borderSubtle flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">Học sinh lớp {rosterClass.name}</h3>
+                <h3 className="text-base font-bold text-azota-text">Học sinh lớp {rosterClass.name}</h3>
                 <p className="text-xs text-azota-muted">{students.length} học sinh</p>
               </div>
               <button
                 type="button"
                 onClick={() => setRosterClass(null)}
-                className="p-1.5 rounded-xl text-azota-muted hover:text-white"
+                className="p-1.5 rounded-xl text-azota-muted hover:text-azota-text"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -464,7 +464,7 @@ export default function ClassesPage() {
                   value={bulkNames}
                   onChange={(e) => setBulkNames(e.target.value)}
                   placeholder={"Nguyễn Văn An\nTrần Thị Bình\nLê Minh Cường"}
-                  className="w-full rounded-xl bg-azota-canvas border border-azota-border px-3 py-2 text-xs text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                  className="w-full rounded-xl bg-azota-canvas border border-azota-border px-3 py-2 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
                 />
                 <div className="flex justify-end">
                   <button

@@ -216,7 +216,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
   const currentIq = IQ_QUESTIONS[iqIndex];
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-7 space-y-6">
+    <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
       {/* Greeting Header matching Azota Student Home */}
       <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-azota-text">
@@ -241,7 +241,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <h2 className="text-[15px] font-bold text-azota-text truncate">
+                    <h2 className="text-[15px] font-bold text-azota-text whitespace-nowrap shrink-0">
                       Hôm nay cần làm
                     </h2>
                     {!loading && pendingCount === 0 ? (

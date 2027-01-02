@@ -200,6 +200,7 @@ export interface ExamDTO {
   } | null;
   total_questions: number;
   attempt_count?: number;
+  my_attempt_count?: number;
   classroom_ids?: string[];
   created_at: string;
   updated_at: string;
@@ -406,4 +407,14 @@ export interface AttemptAnswerMap {
 export interface ViolationLogEntry {
   at: string;
   reason: string;
+}
+
+export interface NotificationDTO {
+  id: string;
+  type: "exam" | "grade" | "assignment" | "class" | "info";
+  title: string;
+  body: string;
+  link: string;
+  is_read: boolean;
+  created_at: string;
 }

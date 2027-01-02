@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import unicodedata
 import zipfile
 import xml.etree.ElementTree as ET
 from typing import Optional
@@ -84,7 +85,7 @@ def _read_xlsx_rows(data: bytes) -> list[list[str]]:
                             val = shared[si_idx] if 0 <= si_idx < len(shared) else v_el.text
                         else:
                             val = v_el.text
-                cells[col_idx] = val.strip()
+                cells[col_idx] = unicodedata.normalize("NFC", val.strip())
 
             if max_col >= 0:
                 rows_out.append([cells.get(i, "") for i in range(max_col + 1)])
@@ -257,7 +258,6 @@ def parse_xlsx_exam(data: bytes, filename: str) -> ParseResult:
             groups=[
                 ParsedGroup(
                     id="g_1",
-                    order_index=1,
                     title=f"Bảng đáp án Excel - Mã đề {exam_code}",
                     questions=qs,
                 )
@@ -265,7 +265,7 @@ def parse_xlsx_exam(data: bytes, filename: str) -> ParseResult:
             question_count=len(qs),
             answered_count=len(qs),
         )
-        sec.dsl_text = serialize_exam_to_dsl(sec)
+        sec.dsl_text, sec.tables_manifest = serialize_exam_to_dsl(sec)
         exams.append(sec)
         total_q += len(qs)
         total_ans += len(qs)

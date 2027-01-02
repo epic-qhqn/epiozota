@@ -22,7 +22,7 @@ def _parse_fixture(name: str):
 
 
 def test_history_de1():
-    res = _parse_fixture("ĐỀ 1 - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
+    res = _parse_fixture("de_cua_toi/ĐỀ 1 - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
     assert res.total_questions >= 40
     assert res.detected_answer_mode == "highlight:yellow"
     assert res.table_stats.get("OPTION_TABLE", 0) >= 15
@@ -33,7 +33,7 @@ def test_history_de1():
 
 
 def test_history_de2():
-    res = _parse_fixture("ĐỀ 2 - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
+    res = _parse_fixture("de_cua_toi/ĐỀ 2 - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
     assert res.total_questions >= 40
     assert res.detected_answer_mode == "highlight:yellow"
     assert res.table_stats.get("OPTION_TABLE", 0) >= 14
@@ -41,7 +41,7 @@ def test_history_de2():
 
 
 def test_english_ck1():
-    res = _parse_fixture("[Ôn tập 12] Tổng hợp đề cương CK1 - SẠCH CHUẨN.docx")
+    res = _parse_fixture("de_cua_toi/[Ôn tập 12] Tổng hợp đề cương CK1 - SẠCH CHUẨN.docx")
     assert res.skipped_preamble_blocks > 50  # skipped vocabulary/grammar theory
     assert res.total_questions >= 80
     assert res.detected_answer_mode == "highlight:yellow"
@@ -50,7 +50,7 @@ def test_english_ck1():
 
 
 def test_it_ck1_with_vml_images_and_inline_tf():
-    res = _parse_fixture("ÔN TẬP TIN CK1 LOP 12NEW - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
+    res = _parse_fixture("de_cua_toi/ÔN TẬP TIN CK1 LOP 12NEW - ĐÃ HIGHLIGHT ĐÁP ÁN.docx")
     assert len(res.media) >= 20  # VML w:pict images extracted!
     assert res.total_questions == 134
     assert res.total_answered == 134, f"Expected 134/134 answered, got {res.total_answered}/134"
@@ -87,7 +87,7 @@ def test_it_ck1_with_vml_images_and_inline_tf():
 
 
 def test_physics_multi_exam_tables():
-    res = _parse_fixture("De_KTTX_Vat_li_12A5.docx")
+    res = _parse_fixture("de_cua_toi/De_KTTX_Vat_li_12A5.docx")
     assert len(res.exams) == 5  # 5 exam codes separated by HẾT
     assert len(res.media) >= 15
     assert res.table_stats.get("TF_TABLE", 0) >= 15
@@ -98,7 +98,7 @@ def test_physics_multi_exam_tables():
 
 
 def test_chemistry_het_answer_section_and_ole():
-    res = _parse_fixture("Hướng dẫn ôn tập Kiểm tra cuối kỳ I, Môn Hóa học lớp 12 - Năm học 2026 - 2027.docx")
+    res = _parse_fixture("de_cua_toi/Hướng dẫn ôn tập Kiểm tra cuối kỳ I, Môn Hóa học lớp 12 - Năm học 2026 - 2027.docx")
     assert res.has_het_marker is True
     assert res.has_answer_section is True
     assert res.ole_summary.get("Equation.DSMT4", 0) >= 15
@@ -137,7 +137,7 @@ def test_inline_answers_and_latex_dsl():
 
 
 def test_azota_official_online_dung_sai():
-    res = _parse_fixture("Phiếu tô Azota/File de online dung sai Azota.docx")
+    res = _parse_fixture("de_chuan_azota/docx/File de online dung sai Azota.docx")
     assert res.total_questions == 22
     assert res.total_answered == 22
     assert res.detected_answer_mode == "answer_table"
@@ -151,7 +151,7 @@ def test_azota_official_online_dung_sai():
 
 
 def test_azota_official_bgd_ignores_explanation_clobber():
-    res = _parse_fixture("Phiếu tô Azota/mau_de_dung_sai_azota_bgd.docx")
+    res = _parse_fixture("de_chuan_azota/docx/mau_de_dung_sai_azota_bgd.docx")
     assert res.total_questions == 22
     assert res.total_answered == 22
     all_qs = [q for ex in res.exams for g in ex.groups for q in g.questions]
@@ -160,7 +160,7 @@ def test_azota_official_bgd_ignores_explanation_clobber():
 
 
 def test_azota_official_rut_gon():
-    res = _parse_fixture("Phiếu tô Azota/mau_de_dung_sai_azota_rut_gon.docx")
+    res = _parse_fixture("de_chuan_azota/docx/mau_de_dung_sai_azota_rut_gon.docx")
     assert res.total_questions == 9
     assert res.total_answered == 9
     all_qs = [q for ex in res.exams for g in ex.groups for q in g.questions]
@@ -171,7 +171,7 @@ def test_azota_official_rut_gon():
 def test_azota_excel_v2_7_and_legacy():
     from app.extractors.xlsx_extractor import parse_xlsx_exam
 
-    p_new = FIXTURES_DIR / "de_mau_azota_excel_v2_7.xlsx"
+    p_new = FIXTURES_DIR / "de_chuan_azota/excel/de_mau_azota_excel_v2_7.xlsx"
     res_new = parse_xlsx_exam(p_new.read_bytes(), p_new.name)
     assert res_new.file_type == "xlsx"
     assert len(res_new.exams) == 9
@@ -179,7 +179,7 @@ def test_azota_excel_v2_7_and_legacy():
     assert res_new.total_answered == 513
     assert res_new.exams[0].exam_code == "0001"
 
-    p_old = FIXTURES_DIR / "Phiếu tô Azota/File mẫu bảng đáp án excel.xlsx"
+    p_old = FIXTURES_DIR / "de_chuan_azota/excel/File mẫu bảng đáp án excel.xlsx"
     res_old = parse_xlsx_exam(p_old.read_bytes(), p_old.name)
     assert res_old.file_type == "xlsx"
     assert len(res_old.exams) == 9

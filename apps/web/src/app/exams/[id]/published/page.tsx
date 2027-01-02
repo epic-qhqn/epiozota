@@ -55,7 +55,7 @@ export default function ExamPublishedPage() {
           {exam && (
             <>
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4">
-                <div className="font-semibold text-white text-sm uppercase">{exam.title}</div>
+                <div className="font-semibold text-azota-text text-sm uppercase">{exam.title}</div>
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                   <div className="flex-1 min-w-0 h-11 rounded-xl bg-azota-canvas border border-azota-border px-3 flex items-center gap-2 text-xs text-slate-200">
                     <Link2 className="w-4 h-4 text-azota-muted shrink-0" />
@@ -63,7 +63,7 @@ export default function ExamPublishedPage() {
                   </div>
                   <button
                     onClick={() => copyText(shareUrl, "link")}
-                    className="h-11 px-4 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0"
+                    className="h-11 px-4 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-azota-text inline-flex items-center gap-1.5 shrink-0"
                   >
                     {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     <span>{copiedLink ? "Đã chép" : "Sao chép"}</span>
@@ -76,7 +76,7 @@ export default function ExamPublishedPage() {
                   </div>
                   <div className="text-xs text-azota-muted space-y-1">
                     <div>
-                      Mã đề thi: <strong className="font-mono text-white text-sm">{exam.code}</strong>
+                      Mã đề thi: <strong className="font-mono text-azota-text text-sm">{exam.code}</strong>
                     </div>
                     <div>Chế độ: {exam.config.mode === "practice" ? "Luyện tập" : "Kiểm tra"}</div>
                     <div>Thời gian: {exam.duration_min === 0 ? "Không giới hạn" : `${exam.duration_min} phút`}</div>
@@ -92,7 +92,7 @@ export default function ExamPublishedPage() {
 
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-3">
                 <div>
-                  <div className="text-sm font-semibold text-white">Nhúng vào website khác?</div>
+                  <div className="text-sm font-semibold text-azota-text">Nhúng vào website khác?</div>
                   <div className="text-xs text-azota-muted">
                     Sử dụng mã iframe bên dưới để nhúng đề thi vào trang web của bạn.
                   </div>
@@ -103,7 +103,7 @@ export default function ExamPublishedPage() {
                 <div className="flex justify-end">
                   <button
                     onClick={() => copyText(iframeCode, "embed")}
-                    className="h-9 px-3.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+                    className="h-9 px-3.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
                   >
                     {copiedEmbed ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Code2 className="w-3.5 h-3.5" />}
                     <span>{copiedEmbed ? "Đã chép mã" : "Sao chép mã nhúng"}</span>
@@ -114,12 +114,12 @@ export default function ExamPublishedPage() {
               <div className="flex flex-wrap justify-center gap-6 pt-2 text-xs text-slate-300">
                 <Link
                   href={`/exams/${exam.id}/attempts`}
-                  className="inline-flex items-center gap-1.5 hover:text-white"
+                  className="inline-flex items-center gap-1.5 hover:text-azota-text"
                 >
                   <ClipboardList className="w-4 h-4 text-azota-muted" />
                   Quản lý danh sách đã thi
                 </Link>
-                <Link href="/exams" className="inline-flex items-center gap-1.5 hover:text-white">
+                <Link href="/exams" className="inline-flex items-center gap-1.5 hover:text-azota-text">
                   <FolderOpen className="w-4 h-4 text-azota-muted" />
                   Về trang quản lý file
                 </Link>

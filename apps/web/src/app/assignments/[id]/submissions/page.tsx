@@ -171,7 +171,7 @@ export default function AssignmentSubmissionsPage() {
 
   return (
     <AppShell backHref="/assignments" backLabel="Bài tập">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-5">
+      <div className="max-w-6xl mx-auto px-4 sm:px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-azota-text">

@@ -15,8 +15,20 @@ function hasRequiredFiles(dirPath: string): boolean {
   return hasCore && hasKeylog && hasFace;
 }
 
+function resolveDataRoot(): string {
+  const candidates = [
+    path.join(process.cwd(), "public", "calc-emu", "data"),
+    path.join(process.cwd(), "apps", "web", "public", "calc-emu", "data"),
+    path.resolve(process.cwd(), "..", "apps", "web", "public", "calc-emu", "data"),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(dir)) return dir;
+  }
+  return candidates[0];
+}
+
 export async function GET() {
-  const dataRoot = path.join(process.cwd(), "public", "calc-emu", "data");
+  const dataRoot = resolveDataRoot();
   const availableIds: string[] = [];
 
   try {

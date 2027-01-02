@@ -186,9 +186,9 @@ export default function ShuffleExamPage() {
 
   return (
     <AppShell backHref={`/exams/${params.id}/actions`} backLabel="Quay lại">
-      <div className="max-w-6xl mx-auto px-6 py-7 space-y-6 print:p-0">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-6 print:p-0">
         <div className="print:hidden">
-          <h1 className="text-xl font-bold text-white">Trộn đề và tải xuống</h1>
+          <h1 className="text-xl font-bold text-azota-text">Trộn đề và tải xuống</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
               Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề gốc:{" "}
@@ -201,7 +201,7 @@ export default function ShuffleExamPage() {
           <div className="space-y-5">
             {/* Config card */}
             <section className="print:hidden rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Cấu hình chung</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Cấu hình chung</h2>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <span className="text-xs text-slate-300">Số lượng đề đảo</span>
                 <input
@@ -211,7 +211,7 @@ export default function ShuffleExamPage() {
                   value={count}
                   onChange={(e) => setCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
                   disabled={useCustomCodes}
-                  className="w-28 h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white disabled:opacity-50"
+                  className="w-28 h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text disabled:opacity-50"
                 />
               </div>
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
@@ -235,7 +235,7 @@ export default function ShuffleExamPage() {
                   value={customCodesText}
                   onChange={(e) => setCustomCodesText(e.target.value)}
                   placeholder="VD: 101, 102, 201, 202"
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white font-mono"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text font-mono"
                 />
               )}
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
@@ -309,7 +309,7 @@ export default function ShuffleExamPage() {
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
                         idx === activeIdx
                           ? "bg-azota-purple text-white border-azota-purple"
-                          : "bg-azota-canvas text-slate-300 border-azota-border hover:text-white"
+                          : "bg-azota-canvas text-slate-300 border-azota-border hover:text-azota-text"
                       }`}
                     >
                       Mã đề {p.code}
@@ -413,7 +413,7 @@ export default function ShuffleExamPage() {
               type="button"
               onClick={() => window.print()}
               disabled={!papers.length}
-              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-white inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Printer className="w-4 h-4 text-blue-300" /> In mã đề đang xem
             </button>

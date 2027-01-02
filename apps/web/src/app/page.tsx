@@ -61,7 +61,17 @@ export default function HomePage() {
     router.push(`/exam/${encodeURIComponent(code.trim())}`);
   };
 
-  if (authLoaded && user?.role === "student") {
+  if (!authLoaded) {
+    return (
+      <AppShell>
+        <div className="min-h-[60vh] flex items-center justify-center text-xs text-azota-muted">
+          Đang tải trang chủ...
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (user?.role === "student") {
     return (
       <AppShell>
         <StudentHomeDashboard user={user} />
@@ -71,7 +81,7 @@ export default function HomePage() {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-6 py-7 space-y-7">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-7">
         {/* Welcome gradient banner dynamically themed by selected color palette */}
         <section className="epio-hero-banner rounded-2xl px-7 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-glowPurple border border-white/15">
           <div className="space-y-1.5">
@@ -88,7 +98,7 @@ export default function HomePage() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="Nhập mã đề thi..."
-                className="h-10 w-36 rounded-xl bg-black/25 border border-white/25 px-3 text-xs placeholder:text-white/70 focus:outline-none focus:border-white/60"
+                className="h-10 w-36 sm:w-44 rounded-xl bg-black/25 border border-white/25 px-3 text-xs placeholder:text-white/80 focus:outline-none focus:border-white/60"
                 style={{ color: "#ffffff" }}
               />
               <button
@@ -113,7 +123,7 @@ export default function HomePage() {
 
         {/* Bắt đầu ngay section matching Azota teacher dashboard */}
         <section className="space-y-3.5">
-          <h2 className="text-sm font-semibold text-white">Bắt đầu ngay</h2>
+          <h2 className="text-sm font-semibold text-azota-text">Bắt đầu ngay</h2>
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-stretch">
             {/* Left 2x2 action cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -126,7 +136,7 @@ export default function HomePage() {
                     <FilePlus2 className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white group-hover:text-purple-200 transition">
+                    <div className="text-sm font-semibold text-azota-text group-hover:text-purple-200 transition">
                       Tạo bài tập hoặc đề thi
                     </div>
                     <div className="text-xs text-azota-muted truncate">
@@ -134,7 +144,7 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-azota-text shrink-0" />
               </Link>
 
               <Link
@@ -146,7 +156,7 @@ export default function HomePage() {
                     <Landmark className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white group-hover:text-indigo-200 transition">
+                    <div className="text-sm font-semibold text-azota-text group-hover:text-indigo-200 transition">
                       Ngân hàng câu hỏi
                     </div>
                     <div className="text-xs text-azota-muted truncate">
@@ -154,7 +164,7 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-azota-text shrink-0" />
               </Link>
 
               <Link
@@ -166,7 +176,7 @@ export default function HomePage() {
                     <FolderDown className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white group-hover:text-emerald-200 transition">
+                    <div className="text-sm font-semibold text-azota-text group-hover:text-emerald-200 transition">
                       Kho đề thi của tôi
                     </div>
                     <div className="text-xs text-azota-muted truncate">
@@ -174,7 +184,7 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-azota-text shrink-0" />
               </Link>
 
               <Link
@@ -186,7 +196,7 @@ export default function HomePage() {
                     <ListChecks className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white group-hover:text-amber-200 transition">
+                    <div className="text-sm font-semibold text-azota-text group-hover:text-amber-200 transition">
                       Bài tập &amp; Luyện tập
                     </div>
                     <div className="text-xs text-azota-muted truncate">
@@ -194,7 +204,7 @@ export default function HomePage() {
                     </div>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-azota-text shrink-0" />
               </Link>
             </div>
 
@@ -206,7 +216,7 @@ export default function HomePage() {
                     <BookOpen className="w-5 h-5" />
                   </span>
                   <div>
-                    <div className="text-sm font-bold text-white">Khóa học trực tuyến</div>
+                    <div className="text-sm font-bold text-azota-text">Khóa học trực tuyến</div>
                     <p className="text-xs text-azota-muted mt-0.5 leading-relaxed">
                       Gom bài giảng, tài liệu và đề kiểm tra thành lộ trình học tập rõ ràng.
                     </p>
@@ -241,7 +251,7 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/courses"
-                  className="h-9 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center justify-center transition"
+                  className="h-9 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center transition"
                 >
                   Khóa học của tôi
                 </Link>
@@ -252,7 +262,7 @@ export default function HomePage() {
 
         {/* Hỗ trợ section matching Azota teacher dashboard */}
         <section className="space-y-3.5">
-          <h2 className="text-sm font-semibold text-white">Hỗ trợ</h2>
+          <h2 className="text-sm font-semibold text-azota-text">Hỗ trợ</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { href: "/exams/new", icon: HelpCircle, color: "bg-purple-500/20 text-purple-300", title: "Hướng dẫn", desc: "Quy chuẩn file đề .docx / .pdf", ext: false },
@@ -272,7 +282,7 @@ export default function HomePage() {
                       <Icon className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white truncate">{item.title}</div>
+                      <div className="text-sm font-semibold text-azota-text truncate">{item.title}</div>
                       <div className="text-[11px] text-azota-muted truncate">{item.desc}</div>
                     </div>
                   </div>
@@ -286,7 +296,7 @@ export default function HomePage() {
         {/* Published community exams */}
         {publicExams.length > 0 && (
           <section className="space-y-3.5">
-            <h2 className="text-sm font-semibold text-white">Đề thi đã xuất bản gần đây</h2>
+            <h2 className="text-sm font-semibold text-azota-text">Đề thi đã xuất bản gần đây</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {publicExams.map((ex) => (
                 <Link
@@ -295,7 +305,7 @@ export default function HomePage() {
                   className="rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-4 space-y-2.5 transition"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="font-semibold text-sm text-white line-clamp-2">{ex.title}</div>
+                    <div className="font-semibold text-sm text-azota-text line-clamp-2">{ex.title}</div>
                     <span className="shrink-0 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 text-[11px] font-mono">
                       {ex.code}
                     </span>

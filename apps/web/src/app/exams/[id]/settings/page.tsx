@@ -158,9 +158,9 @@ export default function ExamSettingsPage() {
 
   return (
     <AppShell backHref={`/exams/${params.id}/actions`} backLabel="Quay lại">
-      <div className="max-w-6xl mx-auto px-6 py-7 space-y-5">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         <div>
-          <h1 className="text-xl font-bold text-white">Cấu hình đề thi Online</h1>
+          <h1 className="text-xl font-bold text-azota-text">Cấu hình đề thi Online</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
               Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề:{" "}
@@ -187,7 +187,7 @@ export default function ExamSettingsPage() {
             {/* 1. Loại cấu hình */}
             <section id="sec-mode" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-sm font-semibold text-white">Loại cấu hình</h2>
+                <h2 className="text-sm font-semibold text-azota-text">Loại cấu hình</h2>
                 <div className="inline-flex rounded-xl bg-azota-canvas border border-azota-border p-1">
                   <button
                     type="button"
@@ -231,14 +231,14 @@ export default function ExamSettingsPage() {
 
             {/* 2. Cấu hình chung */}
             <section id="sec-general" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Cấu hình chung</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Cấu hình chung</h2>
 
               <div>
                 <label className="block text-xs text-azota-muted mb-1">Tên đề thi</label>
                 <input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                 />
               </div>
 
@@ -248,7 +248,7 @@ export default function ExamSettingsPage() {
                   <select
                     value={cfg.grade_level}
                     onChange={(e) => setCfg({ ...cfg, grade_level: e.target.value })}
-                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                   >
                     {["Khối 6", "Khối 7", "Khối 8", "Khối 9", "Khối 10", "Khối 11", "Khối 12", "Đại học / Khác"].map((g) => (
                       <option key={g} value={g}>{g}</option>
@@ -260,7 +260,7 @@ export default function ExamSettingsPage() {
                   <select
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                   >
                     {["Tổng hợp", "Toán", "Vật lí", "Hóa học", "Sinh học", "Tiếng Anh", "Tin học", "Lịch sử", "Địa lí", "Ngữ văn", "GDCD / KTPL"].map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -274,7 +274,7 @@ export default function ExamSettingsPage() {
                 <select
                   value={cfg.purpose}
                   onChange={(e) => setCfg({ ...cfg, purpose: e.target.value })}
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                 >
                   {["Ôn tập theo chương bài", "Kiểm tra thường xuyên", "Kiểm tra giữa kì", "Kiểm tra cuối kì", "Thi thử THPT"].map((p) => (
                     <option key={p} value={p}>{p}</option>
@@ -290,7 +290,7 @@ export default function ExamSettingsPage() {
                   max={300}
                   value={durationMin}
                   onChange={(e) => setDurationMin(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                 />
                 <p className="text-[11px] text-azota-muted mt-1">Nhập 0 để không giới hạn thời gian.</p>
               </div>
@@ -304,7 +304,7 @@ export default function ExamSettingsPage() {
                     onChange={(e) =>
                       setCfg({ ...cfg, open_at: e.target.value ? new Date(e.target.value).toISOString() : null })
                     }
-                    className="h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-xs text-white"
+                    className="h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-xs text-azota-text"
                   />
                   <input
                     type="datetime-local"
@@ -312,12 +312,12 @@ export default function ExamSettingsPage() {
                     onChange={(e) =>
                       setCfg({ ...cfg, close_at: e.target.value ? new Date(e.target.value).toISOString() : null })
                     }
-                    className="h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-xs text-white"
+                    className="h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-xs text-azota-text"
                   />
                   <button
                     type="button"
                     onClick={() => setCfg({ ...cfg, open_at: null, close_at: null })}
-                    className="h-10 px-4 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-white"
+                    className="h-10 px-4 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
                   >
                     Đặt lại
                   </button>
@@ -400,7 +400,7 @@ export default function ExamSettingsPage() {
 
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
                 <div>
-                  <div className="text-sm font-medium text-white">Thi tại phòng máy</div>
+                  <div className="text-sm font-medium text-azota-text">Thi tại phòng máy</div>
                   <div className="text-[11px] text-azota-muted">
                     Tự động đăng xuất sau khi nộp bài để người sau không bị nhầm tài khoản.
                   </div>
@@ -411,7 +411,7 @@ export default function ExamSettingsPage() {
 
             {/* 3. Bảo mật */}
             <section id="sec-security" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Bảo mật</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Bảo mật</h2>
 
               <div>
                 <label className="block text-xs text-azota-muted mb-1">Số lượt làm</label>
@@ -420,7 +420,7 @@ export default function ExamSettingsPage() {
                   min={0}
                   value={cfg.max_attempts}
                   onChange={(e) => setCfg({ ...cfg, max_attempts: Math.max(0, Number(e.target.value) || 0) })}
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                 />
                 <p className="text-[11px] text-azota-muted mt-1">*Nhập 0 để không giới hạn số lượt làm.</p>
               </div>
@@ -446,13 +446,13 @@ export default function ExamSettingsPage() {
                   disabled={clearPassword}
                   onChange={(e) => setPasswordInput(e.target.value)}
                   placeholder={cfg.has_password ? "Để trống nếu giữ nguyên mật khẩu cũ..." : "Nhập mật khẩu ..."}
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white disabled:opacity-40"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text disabled:opacity-40"
                 />
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-1">
                 <div>
-                  <div className="text-sm font-medium text-white">Giám sát thoát màn hình</div>
+                  <div className="text-sm font-medium text-azota-text">Giám sát thoát màn hình</div>
                   <div className="text-[11px] text-azota-muted">
                     Ghi nhận vào nhật ký khi thí sinh chuyển tab, mất focus hoặc thoát toàn màn hình.
                   </div>
@@ -465,7 +465,7 @@ export default function ExamSettingsPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-white">Xác thực thông tin thí sinh</div>
+                  <div className="text-sm font-medium text-azota-text">Xác thực thông tin thí sinh</div>
                   <div className="text-[11px] text-azota-muted">
                     Yêu cầu nhập họ tên / lớp trước khi bắt đầu làm bài.
                   </div>
@@ -479,11 +479,11 @@ export default function ExamSettingsPage() {
 
             {/* 4. Đảo câu hỏi và đáp án */}
             <section id="sec-shuffle" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Đảo câu hỏi và đáp án</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Đảo câu hỏi và đáp án</h2>
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-white">Đảo thứ tự câu hỏi</div>
+                  <div className="text-sm font-medium text-azota-text">Đảo thứ tự câu hỏi</div>
                   <div className="text-[11px] text-azota-muted">Tự động đảo câu hỏi trong phạm vi từng nhóm.</div>
                 </div>
                 <Toggle
@@ -494,7 +494,7 @@ export default function ExamSettingsPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-white">Đảo thứ tự đáp án (A, B, C, D)</div>
+                  <div className="text-sm font-medium text-azota-text">Đảo thứ tự đáp án (A, B, C, D)</div>
                   <div className="text-[11px] text-azota-muted">Chấm điểm vẫn khớp chính xác theo nội dung gốc.</div>
                 </div>
                 <Toggle
@@ -504,7 +504,7 @@ export default function ExamSettingsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-sm font-medium text-white">Đảo vị trí nhóm</div>
+                <div className="text-sm font-medium text-azota-text">Đảo vị trí nhóm</div>
                 <div className="flex flex-wrap gap-4 text-xs">
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
@@ -531,7 +531,7 @@ export default function ExamSettingsPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-white">Ẩn tiêu đề nhóm</div>
+                  <div className="text-sm font-medium text-azota-text">Ẩn tiêu đề nhóm</div>
                   <div className="text-[11px] text-azota-muted">Ẩn tên các phần/nhóm khi thí sinh vào thi.</div>
                 </div>
                 <Toggle
@@ -542,7 +542,7 @@ export default function ExamSettingsPage() {
 
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-sm font-medium text-white">Các phần bắt đầu từ câu 1</div>
+                  <div className="text-sm font-medium text-azota-text">Các phần bắt đầu từ câu 1</div>
                   <div className="text-[11px] text-azota-muted">Đánh số lại từ Câu 1 ở đầu mỗi nhóm.</div>
                 </div>
                 <Toggle
@@ -554,7 +554,7 @@ export default function ExamSettingsPage() {
 
             {/* 5. Bàn phím nhập liệu */}
             <section id="sec-keyboard" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-white">Cấu hình bàn phím nhập liệu</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Cấu hình bàn phím nhập liệu</h2>
               <p className="text-xs text-azota-muted">
                 Chọn loại bàn phím hiển thị cho câu trả lời ngắn và tự luận (chọn được nhiều cái).
               </p>
@@ -588,7 +588,7 @@ export default function ExamSettingsPage() {
 
             {/* 6. Thang điểm Đúng/Sai */}
             <section id="sec-scale" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
-              <h2 className="text-sm font-semibold text-white">Cấu hình thang điểm câu hỏi Đúng / Sai</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Cấu hình thang điểm câu hỏi Đúng / Sai</h2>
               <p className="text-xs text-azota-muted">
                 Cấu hình % số điểm nhận được theo số ý trả lời đúng (mặc định theo chuẩn mới 10% - 25% - 50% - 100%).
               </p>
@@ -611,7 +611,7 @@ export default function ExamSettingsPage() {
                             },
                           })
                         }
-                        className="flex-1 h-9 bg-transparent px-3 text-sm text-white focus:outline-none"
+                        className="flex-1 h-9 bg-transparent px-3 text-sm text-azota-text focus:outline-none"
                       />
                       <span className="px-3 text-xs text-azota-muted">%</span>
                     </div>
@@ -622,7 +622,7 @@ export default function ExamSettingsPage() {
 
             {/* 7. Điểm và đáp án khi làm xong */}
             <section id="sec-result" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Điểm và đáp án khi làm xong</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Điểm và đáp án khi làm xong</h2>
 
               <div className="space-y-1.5">
                 <div className="text-xs text-slate-300 font-medium">Cho xem điểm</div>
@@ -675,14 +675,14 @@ export default function ExamSettingsPage() {
                     value={cfg.min_score_to_show_answer}
                     onChange={(e) => setCfg({ ...cfg, min_score_to_show_answer: Number(e.target.value) || 0 })}
                     placeholder="Điểm tối thiểu"
-                    className="w-40 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-xs text-white"
+                    className="w-40 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-xs text-azota-text"
                   />
                 )}
               </div>
 
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
                 <div>
-                  <div className="text-sm font-medium text-white">Ẩn đáp án cho câu trả lời sai</div>
+                  <div className="text-sm font-medium text-azota-text">Ẩn đáp án cho câu trả lời sai</div>
                   <div className="text-[11px] text-azota-muted">
                     Chỉ báo đúng/sai chứ không lộ đáp án đúng ở câu làm sai - giúp tự luyện hiệu quả hơn.
                   </div>
@@ -696,13 +696,13 @@ export default function ExamSettingsPage() {
 
             {/* 8. Khác */}
             <section id="sec-other" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-              <h2 className="text-sm font-semibold text-white">Khác</h2>
+              <h2 className="text-sm font-semibold text-azota-text">Khác</h2>
               <div className="flex items-center justify-between gap-4">
-                <span className="text-sm text-white">Ẩn thống kê số lượt làm đề</span>
+                <span className="text-sm text-azota-text">Ẩn thống kê số lượt làm đề</span>
                 <Toggle checked={cfg.hide_attempt_count} onChange={(v) => setCfg({ ...cfg, hide_attempt_count: v })} />
               </div>
               <div className="flex items-center justify-between gap-4">
-                <span className="text-sm text-white">Ẩn bảng xếp hạng</span>
+                <span className="text-sm text-azota-text">Ẩn bảng xếp hạng</span>
                 <Toggle checked={cfg.hide_leaderboard} onChange={(v) => setCfg({ ...cfg, hide_leaderboard: v })} />
               </div>
               <div>
@@ -711,7 +711,7 @@ export default function ExamSettingsPage() {
                   value={cfg.header_note}
                   onChange={(e) => setCfg({ ...cfg, header_note: e.target.value })}
                   placeholder="VD: Kiểm tra nghiêm túc, không sử dụng tài liệu."
-                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                 />
               </div>
               <div>
@@ -721,7 +721,7 @@ export default function ExamSettingsPage() {
                   onChange={(e) => setCfg({ ...cfg, pre_exam_notice: e.target.value })}
                   rows={2}
                   placeholder="Nội dung hiển thị ở màn hình trước khi bấm Bắt đầu thi..."
-                  className="w-full rounded-xl bg-azota-canvas border border-azota-border px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl bg-azota-canvas border border-azota-border px-3 py-2 text-sm text-azota-text"
                 />
               </div>
             </section>
@@ -741,7 +741,7 @@ export default function ExamSettingsPage() {
                   className={`block px-3 py-2 rounded-lg text-xs font-medium transition ${
                     activeSec === item.id
                       ? "bg-azota-blue/20 text-blue-300"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
+                      : "text-slate-300 hover:bg-white/5 hover:text-azota-text"
                   }`}
                 >
                   {item.label}
@@ -753,7 +753,7 @@ export default function ExamSettingsPage() {
                 type="button"
                 disabled={saving}
                 onClick={() => save(false)}
-                className="flex-1 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white disabled:opacity-60"
+                className="flex-1 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text disabled:opacity-60"
               >
                 Lưu nháp
               </button>

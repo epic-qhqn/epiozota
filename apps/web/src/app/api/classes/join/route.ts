@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { createNotification } from "@/lib/notifications";
 
 const JoinSchema = z.object({
   code: z.string().trim().min(3, "Vui lòng nhập mã lớp hợp lệ.").max(16),
@@ -144,6 +145,16 @@ export async function POST(req: Request) {
       `INSERT INTO classroom_students (id, classroom_id, full_name, student_code, user_id, created_at)
        VALUES (?, ?, ?, '', ?, ?)`
     ).run(crypto.randomUUID(), cls.id, fullName, user.id, new Date().toISOString());
+  }
+
+  if (cls.owner_id !== user.id) {
+    createNotification({
+      userId: cls.owner_id,
+      type: "class",
+      title: `${user.display_name} đã tham gia lớp`,
+      body: cls.name,
+      link: "/classes",
+    });
   }
 
   return NextResponse.json({

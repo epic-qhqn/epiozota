@@ -59,13 +59,13 @@ export default function ExamActionsHubPage() {
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="font-semibold text-white text-sm">Đã tạo đề</div>
+                <div className="font-semibold text-azota-text text-sm">Đã tạo đề</div>
                 <div className="text-xs text-azota-muted">
                   {exam ? `${exam.title} · Mã đề ${exam.code} · ${exam.total_questions} câu` : "Chọn cách giao đề ở bên dưới."}
                 </div>
               </div>
             </div>
-            <button onClick={() => setBannerOpen(false)} className="text-azota-muted hover:text-white">
+            <button onClick={() => setBannerOpen(false)} className="text-azota-muted hover:text-azota-text">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -141,10 +141,10 @@ export default function ExamActionsHubPage() {
 
         {/* Footer links matching Azota actions hub */}
         <div className="pt-2 flex flex-wrap items-center justify-center gap-6 text-xs text-azota-muted">
-          <Link href={`/exams/${params.id}/attempts`} className="hover:text-white transition">
+          <Link href={`/exams/${params.id}/attempts`} className="hover:text-azota-text transition">
             Quản lý danh sách đã thi
           </Link>
-          <Link href="/exams" className="hover:text-white transition">
+          <Link href="/exams" className="hover:text-azota-text transition">
             Về trang quản lý file
           </Link>
         </div>
@@ -161,13 +161,13 @@ export default function ExamActionsHubPage() {
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-white">Phân tích cấu trúc đề thi</h3>
+                <h3 className="text-base font-bold text-azota-text">Phân tích cấu trúc đề thi</h3>
                 <p className="text-xs text-azota-muted mt-0.5">{exam?.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAnalyze(false)}
-                className="p-1.5 rounded-xl text-azota-muted hover:text-white"
+                className="p-1.5 rounded-xl text-azota-muted hover:text-azota-text"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -175,7 +175,7 @@ export default function ExamActionsHubPage() {
 
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="rounded-2xl bg-azota-canvas border border-azota-border p-3.5">
-                <div className="text-2xl font-bold text-white">{stats.total}</div>
+                <div className="text-2xl font-bold text-azota-text">{stats.total}</div>
                 <div className="text-[11px] text-azota-muted">Tổng số câu</div>
               </div>
               <div className="rounded-2xl bg-azota-canvas border border-emerald-500/30 p-3.5">
@@ -222,7 +222,7 @@ export default function ExamActionsHubPage() {
                     key={it.k}
                     className="rounded-xl bg-azota-canvas border border-azota-borderSubtle py-2"
                   >
-                    <div className="text-sm font-bold text-white">{stats.byLevel[it.k]}</div>
+                    <div className="text-sm font-bold text-azota-text">{stats.byLevel[it.k]}</div>
                     <div className="text-[10px] text-azota-muted">{it.l}</div>
                   </div>
                 ))}

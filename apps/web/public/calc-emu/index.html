@@ -2408,6 +2408,11 @@
       await _sleep(500)
     }
     ramLoaded = true;
+    if (isEmbed && window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'epiozota-calc-ready', model }, window.location.origin);
+      } catch {}
+    }
     await addRecent();
     document.title = modelName + ' - Calculator Emulator'
 
@@ -3832,11 +3837,37 @@
   // Epiozota embed mode + exact CY298A/CY860A faceplate alignment + postMessage theme bridge
   (() => {
     const cfg = model && emulatorList[model];
+    let epioSoundEnabled = true;
+    let epioAudioCtx = null;
+    const playEpioKeyClick = () => {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!epioAudioCtx) epioAudioCtx = new AudioCtx();
+        const ctxAudio = epioAudioCtx;
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(540, ctxAudio.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(150, ctxAudio.currentTime + 0.025);
+        gain.gain.setValueAtTime(0.035, ctxAudio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + 0.03);
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start();
+        osc.stop(ctxAudio.currentTime + 0.032);
+      } catch {}
+    };
+
     if (isEmbed) {
+      const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+      if (colorSchemeMeta) colorSchemeMeta.setAttribute('content', 'normal');
+      document.documentElement.style.colorScheme = 'normal';
       document.documentElement.style.background = 'transparent';
       document.body.style.background = 'transparent';
       const st = document.createElement('style');
       st.textContent = `
+        html, body { color-scheme: normal !important; }
         html, body, #container { background-color: transparent !important; overflow: hidden !important; }
         #hud, #modelList, #menu, #keylogPanel, #autoKeyPanel { display: none !important; }
       `;
@@ -3848,6 +3879,12 @@
       setTimeout(applyTransparent, 400);
       setTimeout(applyTransparent, 1200);
     }
+
+    keypad.addEventListener('pointerdown', (ev) => {
+      if (epioSoundEnabled && ev.target && ev.target.hasAttribute && ev.target.hasAttribute('data-ki')) {
+        playEpioKeyClick();
+      }
+    });
 
     if (cfg && cfg.screenWidth) {
       const st = document.createElement('style');
@@ -3892,6 +3929,8 @@
           epioOverlay.style.background = 'transparent';
           epioOverlay.style.opacity = '0';
         }
+      } else if (data.type === 'epiozota-calc-sound') {
+        epioSoundEnabled = Boolean(data.enabled);
       } else if (data.type === 'epiozota-calc-focus') {
         window.focus();
       }

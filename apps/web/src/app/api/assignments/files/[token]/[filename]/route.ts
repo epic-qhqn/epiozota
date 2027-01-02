@@ -45,14 +45,15 @@ export async function GET(
     return NextResponse.json({ error: "Tên tệp không hợp lệ." }, { status: 400 });
   }
 
-  const filePath = path.join(getUploadsDir(), "assignments", token, decodedName);
-  if (!fs.existsSync(filePath)) {
+  const assignmentsRoot = path.resolve(getUploadsDir(), "assignments");
+  const resolvedFile = path.resolve(assignmentsRoot, token, decodedName);
+  if (!resolvedFile.startsWith(assignmentsRoot + path.sep) || !fs.existsSync(resolvedFile)) {
     return NextResponse.json({ error: "Không tìm thấy tệp." }, { status: 404 });
   }
 
   const ext = path.extname(decodedName).toLowerCase();
   const info = MIME_MAP[ext] || { mime: "application/octet-stream", inline: false };
-  const data = fs.readFileSync(filePath);
+  const data = fs.readFileSync(resolvedFile);
 
   return new NextResponse(data, {
     status: 200,
@@ -60,6 +61,7 @@ export async function GET(
       "Content-Type": info.mime,
       "Content-Disposition": `${info.inline ? "inline" : "attachment"}; filename="${decodedName.replace(/"/g, "")}"`,
       "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

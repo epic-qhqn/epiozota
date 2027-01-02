@@ -193,11 +193,11 @@ export default function ExamAttemptsPage() {
 
   return (
     <AppShell backHref="/exams" backLabel="Đề thi của tôi">
-      <div className="max-w-6xl mx-auto px-6 py-7 space-y-5">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         {/* Header + quick action bar matching Azota exam-results-list */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-white">
+            <h1 className="text-xl font-bold text-azota-text">
               Danh sách đã thi ({attempts.length})
             </h1>
             {examTitle && (
@@ -213,7 +213,7 @@ export default function ExamAttemptsPage() {
               type="button"
               onClick={copyShareLink}
               disabled={!examCode}
-              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5 disabled:opacity-50"
             >
               {copied ? (
                 <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -224,7 +224,7 @@ export default function ExamAttemptsPage() {
             </button>
             <Link
               href={`/exams/${params.id}/settings`}
-              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
             >
               <Settings2 className="w-3.5 h-3.5 text-azota-muted" />
               <span>Cài đặt</span>
@@ -245,7 +245,7 @@ export default function ExamAttemptsPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
             <div className="text-xs text-azota-muted">Tổng lượt nộp</div>
-            <div className="text-2xl font-bold text-white mt-1">{stats.count}</div>
+            <div className="text-2xl font-bold text-azota-text mt-1">{stats.count}</div>
           </div>
           <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
             <div className="text-xs text-azota-muted">Điểm trung bình</div>
@@ -263,37 +263,40 @@ export default function ExamAttemptsPage() {
 
         {/* Tabs + Search */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl bg-azota-card border border-azota-border p-1">
+          <div className="inline-flex overflow-x-auto no-scrollbar max-w-full rounded-xl bg-azota-card border border-azota-border p-1">
             <button
               type="button"
               onClick={() => setTab("list")}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                 tab === "list"
-                  ? "bg-azota-purple text-white shadow-sm"
-                  : "text-azota-muted hover:text-white"
+                  ? "bg-azota-purple shadow-sm"
+                  : "text-azota-muted hover:text-azota-text"
               }`}
+              style={tab === "list" ? { color: "#ffffff" } : undefined}
             >
               <Users className="w-3.5 h-3.5" /> Danh sách bài làm
             </button>
             <button
               type="button"
               onClick={() => setTab("leaderboard")}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                 tab === "leaderboard"
-                  ? "bg-azota-purple text-white shadow-sm"
-                  : "text-azota-muted hover:text-white"
+                  ? "bg-azota-purple shadow-sm"
+                  : "text-azota-muted hover:text-azota-text"
               }`}
+              style={tab === "leaderboard" ? { color: "#ffffff" } : undefined}
             >
               <Trophy className="w-3.5 h-3.5" /> Bảng xếp hạng
             </button>
             <button
               type="button"
               onClick={() => setTab("distribution")}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                 tab === "distribution"
-                  ? "bg-azota-purple text-white shadow-sm"
-                  : "text-azota-muted hover:text-white"
+                  ? "bg-azota-purple shadow-sm"
+                  : "text-azota-muted hover:text-azota-text"
               }`}
+              style={tab === "distribution" ? { color: "#ffffff" } : undefined}
             >
               <BarChart3 className="w-3.5 h-3.5" /> Phổ điểm
             </button>
@@ -360,9 +363,9 @@ export default function ExamAttemptsPage() {
               {/* 10-bucket bar chart */}
               <div className="rounded-3xl bg-azota-card border border-azota-border p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-white">Phổ điểm (quy đổi thang 10)</h2>
+                  <h2 className="text-sm font-bold text-azota-text">Phổ điểm (quy đổi thang 10)</h2>
                   <span className="text-xs text-azota-muted">
-                    Điểm TB gốc: <strong className="text-white">{stats.avg}</strong>
+                    Điểm TB gốc: <strong className="text-azota-text">{stats.avg}</strong>
                   </span>
                 </div>
                 <div className="grid grid-cols-10 gap-2 sm:gap-3 items-end h-52 pt-6 pb-2 border-b border-azota-borderSubtle">
@@ -403,7 +406,7 @@ export default function ExamAttemptsPage() {
                   <tbody className="divide-y divide-azota-borderSubtle">
                     {distribution.buckets.map((b) => (
                       <tr key={`row-${b.label}`} className="hover:bg-azota-cardHover/40">
-                        <td className="px-4 py-2 font-medium text-white">{b.label}</td>
+                        <td className="px-4 py-2 font-medium text-azota-text">{b.label}</td>
                         <td className="px-3 py-2 text-center text-slate-200">{b.count}</td>
                         <td className="px-3 py-2 text-center text-purple-300">{b.pct}%</td>
                         <td className="px-4 py-2">
@@ -428,7 +431,72 @@ export default function ExamAttemptsPage() {
               : "Không tìm thấy thí sinh nào khớp từ khóa."}
           </div>
         ) : (
-          <div className="rounded-2xl bg-azota-card border border-azota-border overflow-x-auto shadow-card">
+          <div className="space-y-3">
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden space-y-2.5">
+              {filtered.map((a, idx) => (
+                <div
+                  key={`m-att-${a.id}`}
+                  className="rounded-2xl bg-azota-card border border-azota-border p-4 space-y-2.5 shadow-card"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg bg-azota-canvas border border-azota-borderSubtle text-xs font-bold text-azota-muted shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span className="text-sm font-semibold text-azota-text truncate">
+                        {a.participant_name}
+                      </span>
+                    </div>
+                    <span className="text-sm font-bold text-amber-500 shrink-0">
+                      {a.score ?? 0}/{a.max_score}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    {a.needs_grading ? (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500 font-semibold">
+                        Chờ chấm TL
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 font-semibold">
+                        Đã chấm
+                      </span>
+                    )}
+                    {a.violation_count > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setViolationModal(a)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-500"
+                      >
+                        <AlertTriangle className="w-3 h-3" /> {a.violation_count} lần
+                      </button>
+                    )}
+                    <span className="text-azota-muted">
+                      {a.submitted_at ? new Date(a.submitted_at).toLocaleString("vi-VN") : "-"}
+                    </span>
+                  </div>
+                  <div className="pt-1 flex items-center justify-end gap-2">
+                    <Link
+                      href={`/exam/${examCode}/result/${a.id}?grade=1`}
+                      className="h-8 px-3 rounded-lg bg-azota-purple/15 text-azota-purple text-xs font-semibold inline-flex items-center gap-1"
+                    >
+                      {a.needs_grading ? "Chấm bài" : "Xem"} <ExternalLink className="w-3 h-3" />
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={deletingId === a.id}
+                      onClick={() => void handleDeleteAttempt(a)}
+                      className="h-8 w-8 rounded-lg border border-azota-border text-azota-muted hover:text-rose-500 inline-flex items-center justify-center disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block rounded-2xl bg-azota-card border border-azota-border overflow-x-auto shadow-card">
             <table className="w-full text-sm min-w-[680px]">
               <thead className="bg-azota-rail/60 text-xs uppercase text-azota-muted">
                 <tr>
@@ -517,6 +585,7 @@ export default function ExamAttemptsPage() {
                 })}
               </tbody>
             </table>
+          </div>
           </div>
         )}
 

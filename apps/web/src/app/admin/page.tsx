@@ -232,7 +232,7 @@ export default function AdminDashboardPage() {
 
   return (
     <AppShell backHref="/" backLabel="Trang chủ">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-3.5 sm:px-6 py-5 sm:py-7 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-azota-purple/15 text-azota-purple flex items-center justify-center">

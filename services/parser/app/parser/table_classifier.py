@@ -9,7 +9,7 @@ _OPT_CELL_RE = re.compile(r"^\*?\s*([A-Ha-h])[\.\)]\s*(.*)$", re.DOTALL)
 _QUESTION_START_RE = re.compile(r"^(Câu|Bài|Question)\s*\d+", re.IGNORECASE)
 _TF_HEADER_RE = re.compile(r"(phát\s*biểu|mệnh\s*đề|nội\s*dung|ý\s*kiến)", re.IGNORECASE)
 _TF_DS_RE = re.compile(r"^(đúng|sai|đ|s|true|false)$", re.IGNORECASE)
-_TF_SUBITEM_RE = re.compile(r"^[a-d]\)\s*", re.IGNORECASE)
+_TF_SUBITEM_RE = re.compile(r"^[a-h]\)\s*", re.IGNORECASE)
 _ANS_HEADER_RE = re.compile(r"^(?:câu\s*(?:hỏi|\d*)|stt|question)\s*$", re.IGNORECASE)
 _MATRIX_HEADER_RE = re.compile(r"(cấp\s*độ\s*tư\s*duy|yêu\s*cầu\s*cần\s*đạt|mức\s*độ\s*nhận\s*thức|nội\s*dung\s*/\s*đơn\s*vị)", re.IGNORECASE)
 

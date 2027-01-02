@@ -15,10 +15,32 @@ export interface QuestionGradeDetail {
 
 export function normalizeShortAnswer(input: string): string {
   return input
+    .normalize("NFC")
+    .replace(/[\u2212\u2013\u2014]/g, "-")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ")
     .replace(/,/g, ".");
+}
+
+const NUMERIC_SHORT_RE = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+export function isShortAnswerMatch(userRaw: string, acceptedRaw: string): boolean {
+  const a = normalizeShortAnswer(userRaw);
+  const b = normalizeShortAnswer(acceptedRaw);
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  const numStrA = a.replace(/^([+-])\s+/, "$1");
+  const numStrB = b.replace(/^([+-])\s+/, "$1");
+  if (NUMERIC_SHORT_RE.test(numStrA) && NUMERIC_SHORT_RE.test(numStrB)) {
+    const na = Number(numStrA);
+    const nb = Number(numStrB);
+    if (Number.isFinite(na) && Number.isFinite(nb)) {
+      return Math.abs(na - nb) < 1e-9;
+    }
+  }
+  return false;
 }
 
 export function gradeAttempt(
@@ -32,8 +54,17 @@ export function gradeAttempt(
   const details: QuestionGradeDetail[] = [];
 
   const tfPct = onlineCfg?.tf_scale_percent;
+  const clampRatio = (v: number, fallback: number): number => {
+    const r = Number.isFinite(v) ? v / 100 : fallback;
+    return Math.max(0, Math.min(1, r));
+  };
   const tfScale = tfPct
-    ? { 1: tfPct[1] / 100, 2: tfPct[2] / 100, 3: tfPct[3] / 100, 4: tfPct[4] / 100 }
+    ? {
+        1: clampRatio(tfPct[1], cfg.tf_scale[1]),
+        2: clampRatio(tfPct[2], cfg.tf_scale[2]),
+        3: clampRatio(tfPct[3], cfg.tf_scale[3]),
+        4: clampRatio(tfPct[4], cfg.tf_scale[4]),
+      }
     : cfg.tf_scale;
 
   for (const q of questions) {
@@ -58,17 +89,17 @@ export function gradeAttempt(
         explanation_text: q.explanation_text || "",
       });
     } else if (q.type === "true_false") {
-      const totalSub = q.sub_items.length || 4;
+      const totalSub = q.sub_items.length;
       const qMax = q.points ?? 1.0;
       const userChoices = ans && ans.type === "true_false" ? ans.choices : {};
       let correctSub = 0;
-      let hasAnyKey = false;
+      let keyedSub = 0;
       const expectedMap: Record<string, boolean | null> = {};
 
       for (const si of q.sub_items) {
         expectedMap[si.key] = si.answer;
         if (si.answer !== null && si.answer !== undefined) {
-          hasAnyKey = true;
+          keyedSub += 1;
           if (userChoices[si.key] === si.answer) {
             correctSub += 1;
           }
@@ -76,8 +107,8 @@ export function gradeAttempt(
       }
 
       let earned = 0;
-      if (hasAnyKey) {
-        if (cfg.tf_mode === "vn_2025" && totalSub === 4) {
+      if (keyedSub > 0) {
+        if (cfg.tf_mode === "vn_2025" && totalSub === 4 && keyedSub === 4) {
           const table: Record<number, number> = {
             0: 0,
             1: tfScale[1],
@@ -87,7 +118,7 @@ export function gradeAttempt(
           };
           earned = (table[correctSub] ?? 0) * qMax;
         } else {
-          earned = (correctSub / Math.max(1, totalSub)) * qMax;
+          earned = (correctSub / keyedSub) * qMax;
         }
       }
 
@@ -98,7 +129,7 @@ export function gradeAttempt(
         type: q.type,
         earned: round2(earned),
         max_points: round2(qMax),
-        is_correct: hasAnyKey ? correctSub === totalSub : null,
+        is_correct: keyedSub > 0 ? correctSub === keyedSub : null,
         correct_sub_count: correctSub,
         total_sub_count: totalSub,
         user_answer: userChoices,
@@ -108,12 +139,10 @@ export function gradeAttempt(
     } else if (q.type === "short_answer") {
       const qMax = q.points ?? cfg.short_answer_points;
       const rawVal = ans && ans.type === "short_answer" ? ans.value : "";
-      const normUser = normalizeShortAnswer(rawVal);
       const hasKey = q.accepted_answers.length > 0;
       const isRight =
         hasKey &&
-        Boolean(normUser) &&
-        q.accepted_answers.some((acc) => normalizeShortAnswer(acc) === normUser);
+        q.accepted_answers.some((acc) => isShortAnswerMatch(rawVal, acc));
       const earned = isRight ? qMax : 0;
       score += earned;
       maxScore += qMax;

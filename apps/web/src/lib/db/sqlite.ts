@@ -23,6 +23,17 @@ export function getUploadsDir(): string {
   return dir;
 }
 
+export function resetDbForTesting() {
+  if (_db) {
+    try {
+      _db.close();
+    } catch {
+      // ignore close errors during test teardown
+    }
+    _db = null;
+  }
+}
+
 export function getDb(): DatabaseSync {
   if (_db) return _db;
   const dbPath = process.env.DATABASE_PATH
@@ -351,6 +362,17 @@ function initSchema(db: DatabaseSync) {
       graded_at TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type TEXT NOT NULL DEFAULT 'info',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      link TEXT NOT NULL DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_exams_owner ON exams(owner_id);
     CREATE INDEX IF NOT EXISTS idx_exams_code ON exams(code);
     CREATE INDEX IF NOT EXISTS idx_groups_exam ON exam_groups(exam_id);
@@ -373,6 +395,7 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_cprog_user ON course_progress(user_id);
     CREATE INDEX IF NOT EXISTS idx_tgroups_owner ON teacher_groups(owner_id);
     CREATE INDEX IF NOT EXISTS idx_tgm_user ON teacher_group_members(user_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read, created_at);
   `);
 }
 
@@ -448,6 +471,8 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "exam_attempts", "violation_log_json", "TEXT");
   addColumnIfMissing(db, "exam_attempts", "teacher_comment", "TEXT");
   addColumnIfMissing(db, "exam_attempts", "graded_at", "TEXT");
+  addColumnIfMissing(db, "exam_attempts", "guest_token", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_attempts_guest ON exam_attempts(exam_id, guest_token);");
 
   addColumnIfMissing(db, "classrooms", "join_code", "TEXT");
   addColumnIfMissing(

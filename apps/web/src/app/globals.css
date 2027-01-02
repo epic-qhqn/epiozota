@@ -60,6 +60,9 @@ html[data-theme="light"] {
   );
   color: #ffffff;
 }
+.epio-hero-banner input::placeholder {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
 
 /* Global accent synchronization: any Tailwind purple-* utility automatically tracks the chosen swatch */
 html[data-accent-custom="1"] .text-purple-200,
@@ -76,6 +79,40 @@ html[data-accent-custom="1"] .border-purple-400\/30,
 html[data-accent-custom="1"] .border-purple-400\/40,
 html[data-accent-custom="1"] .border-purple-500\/40 {
   border-color: rgb(var(--az-purple) / 0.42) !important;
+}
+
+/* High-contrast soft accent inks in Light Mode */
+html[data-theme="light"] .text-purple-200,
+html[data-theme="light"] .text-purple-300 {
+  color: #6d28d9;
+}
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300 {
+  color: #047857;
+}
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300 {
+  color: #b45309;
+}
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300 {
+  color: #be123c;
+}
+html[data-theme="light"] .text-blue-200,
+html[data-theme="light"] .text-blue-300 {
+  color: #1d4ed8;
+}
+html[data-theme="light"] .text-cyan-200,
+html[data-theme="light"] .text-cyan-300 {
+  color: #0e7490;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Auto-adapt text-white and light slate inks in Light Mode while preserving white text on solid accent buttons */

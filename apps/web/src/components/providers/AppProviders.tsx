@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { Toaster } from "sonner";
+import { AuthGate } from "../auth/AuthGate";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -20,7 +21,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <AuthGate>{children}</AuthGate>
       <Toaster position="top-right" richColors closeButton />
     </QueryClientProvider>
   );

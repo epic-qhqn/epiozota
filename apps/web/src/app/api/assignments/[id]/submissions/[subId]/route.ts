@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { createNotification } from "@/lib/notifications";
 
 const GradeSchema = z.object({
   score: z.number().min(0).max(100),
@@ -20,12 +21,21 @@ export async function PATCH(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT s.id, s.assignment_id, a.owner_id
+      `SELECT s.id, s.assignment_id, s.user_id, a.owner_id, a.title, a.code
        FROM assignment_submissions s
        JOIN assignments a ON a.id = s.assignment_id
        WHERE s.id = ? AND (a.id = ? OR LOWER(a.code) = LOWER(?))`
     )
-    .get(subId, id, id) as { id: string; assignment_id: string; owner_id: string } | undefined;
+    .get(subId, id, id) as
+    | {
+        id: string;
+        assignment_id: string;
+        user_id: string | null;
+        owner_id: string;
+        title: string;
+        code: string;
+      }
+    | undefined;
 
   if (!row) return NextResponse.json({ error: "Không tìm thấy bài nộp." }, { status: 404 });
   if (row.owner_id !== user.id) {
@@ -50,6 +60,16 @@ export async function PATCH(
      SET score = ?, max_score = ?, teacher_comment = ?, status = 'graded', graded_at = ?
      WHERE id = ?`
   ).run(clampedScore, d.max_score, d.teacher_comment, now, row.id);
+
+  if (row.user_id && row.user_id !== user.id) {
+    createNotification({
+      userId: row.user_id,
+      type: "grade",
+      title: "Giáo viên đã chấm bài tập",
+      body: `${row.title} - Điểm: ${clampedScore}/${d.max_score}`,
+      link: `/assignment/${row.code}`,
+    });
+  }
 
   return NextResponse.json({
     ok: true,

@@ -15,6 +15,7 @@ import hashlib
 import mimetypes
 import os
 import posixpath
+import unicodedata
 import zipfile
 from collections import Counter
 from typing import Optional
@@ -333,7 +334,7 @@ class DocxExtractor:
                 if ctag == "rPr":
                     continue
                 elif ctag == "t" and child.text:
-                    segs.append(ContentSegment(kind="text", text=child.text, **style))
+                    segs.append(ContentSegment(kind="text", text=unicodedata.normalize("NFC", child.text), **style))
                 elif ctag == "tab":
                     segs.append(ContentSegment(kind="tab", text="\t", **style))
                 elif ctag in ("br", "cr"):

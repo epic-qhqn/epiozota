@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { generateExamCode, getDb } from "@/lib/db/sqlite";
+import { createBulkNotifications, getClassroomStudentUserIds } from "@/lib/notifications";
 import type { AssignmentAttachment } from "@/lib/types";
 
 const AttachmentSchema = z.object({
@@ -214,6 +215,20 @@ export async function POST(req: Request) {
     now,
     now
   );
+
+  if (d.status === "published" && d.classroom_ids.length > 0) {
+    const studentIds = getClassroomStudentUserIds(d.classroom_ids).filter(
+      (uid) => uid !== user.id
+    );
+    if (studentIds.length > 0) {
+      createBulkNotifications(studentIds, {
+        type: "assignment",
+        title: "Bài tập mới được giao",
+        body: d.title,
+        link: `/assignment/${code}`,
+      });
+    }
+  }
 
   return NextResponse.json({
     assignment: {

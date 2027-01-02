@@ -1,10 +1,19 @@
 import crypto from "node:crypto";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getCurrentUser, verifyPassword } from "@/lib/auth/session";
+import {
+  destroySession,
+  getCurrentUser,
+  getSessionCookieName,
+  verifyPassword,
+} from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 import { getExamPasswordHash, isUserInAnyClassroom, loadExamByIdOrCode } from "@/lib/exam/exams";
 import { gradeAttempt } from "@/lib/exam/grading";
+import { createNotification } from "@/lib/notifications";
 import type { AttemptAnswerMap, ViolationLogEntry } from "@/lib/types";
+
+const GUEST_COOKIE = "epiozota_guest_id";
 
 export async function GET(
   _req: Request,
@@ -134,12 +143,42 @@ export async function POST(
     }
   }
 
+  const cookieJar = await cookies();
+  const existingGuestToken = cookieJar.get(GUEST_COOKIE)?.value || "";
+  const participantName = (body.participant_name || user?.display_name || "Thí sinh tự do")
+    .trim()
+    .slice(0, 80);
+
   const db = getDb();
-  if (!isOwner && user && exam.config.max_attempts > 0) {
-    const cnt = db
-      .prepare("SELECT COUNT(*) AS c FROM exam_attempts WHERE exam_id = ? AND user_id = ? AND status = 'submitted'")
-      .get(exam.id, user.id) as { c: number };
-    if (cnt.c >= exam.config.max_attempts) {
+  if (!isOwner && exam.config.max_attempts > 0) {
+    let usedCount = 0;
+    if (user) {
+      const cnt = db
+        .prepare(
+          "SELECT COUNT(*) AS c FROM exam_attempts WHERE exam_id = ? AND user_id = ? AND status = 'submitted'"
+        )
+        .get(exam.id, user.id) as { c: number };
+      usedCount = Number(cnt?.c || 0);
+    } else if (existingGuestToken) {
+      const cnt = db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM exam_attempts
+           WHERE exam_id = ? AND user_id IS NULL AND status = 'submitted'
+             AND (guest_token = ? OR (guest_token IS NULL AND lower(trim(participant_name)) = lower(trim(?))))`
+        )
+        .get(exam.id, existingGuestToken, participantName) as { c: number };
+      usedCount = Number(cnt?.c || 0);
+    } else {
+      const cnt = db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM exam_attempts
+           WHERE exam_id = ? AND user_id IS NULL AND status = 'submitted'
+             AND lower(trim(participant_name)) = lower(trim(?))`
+        )
+        .get(exam.id, participantName) as { c: number };
+      usedCount = Number(cnt?.c || 0);
+    }
+    if (usedCount >= exam.config.max_attempts) {
       return NextResponse.json(
         { error: `Bạn đã hết ${exam.config.max_attempts} lượt làm đề này.` },
         { status: 403 }
@@ -147,9 +186,17 @@ export async function POST(
     }
   }
 
-  const participantName = (body.participant_name || user?.display_name || "Thí sinh tự do").trim().slice(0, 80);
+  const guestTokenToStore = user
+    ? null
+    : existingGuestToken || crypto.randomBytes(16).toString("hex");
+
   const allQuestions = exam.groups.flatMap((g) => g.questions);
-  const { score, maxScore, details } = gradeAttempt(allQuestions, body.answers || {}, exam.grading_config, exam.config);
+  const { score, maxScore, details } = gradeAttempt(
+    allQuestions,
+    body.answers || {},
+    exam.grading_config,
+    exam.config
+  );
 
   const attemptId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -157,14 +204,15 @@ export async function POST(
   const violations = Array.isArray(body.violations) ? body.violations.slice(0, 100) : [];
 
   db.prepare(
-    `INSERT INTO exam_attempts (id, exam_id, user_id, participant_name, participant_meta_json,
+    `INSERT INTO exam_attempts (id, exam_id, user_id, guest_token, participant_name, participant_meta_json,
                                 answers_json, score, max_score, detail_json, seed,
                                 violation_count, violation_log_json, started_at, submitted_at, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted')`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted')`
   ).run(
     attemptId,
     exam.id,
     user?.id || null,
+    guestTokenToStore,
     participantName,
     body.participant_meta ? JSON.stringify(body.participant_meta) : null,
     JSON.stringify(body.answers || {}),
@@ -178,10 +226,58 @@ export async function POST(
     now
   );
 
-  return NextResponse.json({
+  if (!isOwner && exam.owner_id) {
+    createNotification({
+      userId: exam.owner_id,
+      type: "exam",
+      title: `${participantName} vừa nộp bài thi`,
+      body: `${exam.title} - Điểm: ${score}/${maxScore}`,
+      link: `/exam/${exam.code}/result/${attemptId}?grade=1`,
+    });
+  }
+
+  const isClosed = exam.config.close_at
+    ? new Date(exam.config.close_at).getTime() <= nowMs
+    : false;
+  const canShowScoreNow =
+    isOwner ||
+    exam.config.show_score_policy === "after_submit" ||
+    (exam.config.show_score_policy === "after_close" && isClosed);
+
+  let labLoggedOut = false;
+  if (exam.config.lab_mode && !isOwner && user) {
+    const sessionToken = cookieJar.get(getSessionCookieName())?.value;
+    if (sessionToken) {
+      destroySession(sessionToken);
+    }
+    labLoggedOut = true;
+  }
+
+  const res = NextResponse.json({
     attempt_id: attemptId,
     exam_code: exam.code,
-    score: exam.config.show_score_policy === "never" && !isOwner ? null : score,
+    score: canShowScoreNow ? score : null,
     max_score: maxScore,
+    lab_logged_out: labLoggedOut,
   });
+
+  if (labLoggedOut) {
+    res.cookies.set(getSessionCookieName(), "", {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+
+  if (!user && guestTokenToStore) {
+    res.cookies.set(GUEST_COOKIE, guestTokenToStore, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+
+  return res;
 }

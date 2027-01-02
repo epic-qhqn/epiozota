@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 import { loadExamByIdOrCode, isUserInAnyClassroom } from "@/lib/exam/exams";
+import { createBulkNotifications, getClassroomStudentUserIds } from "@/lib/notifications";
 import {
   DEFAULT_EXAM_CONFIG,
   DEFAULT_GRADING_CONFIG,
@@ -53,8 +55,29 @@ export async function GET(
   }
 
   const exam = loadExamByIdOrCode(id, isOwner && forEdit);
-  if (exam && !isOwner && exam.config.hide_attempt_count) {
-    exam.attempt_count = undefined;
+  if (exam) {
+    if (!isOwner && exam.config.hide_attempt_count) {
+      exam.attempt_count = undefined;
+    }
+    const db = getDb();
+    const guestToken = (await cookies()).get("epiozota_guest_id")?.value || "";
+    let myAttemptCount = 0;
+    if (user) {
+      const cnt = db
+        .prepare(
+          "SELECT COUNT(*) AS c FROM exam_attempts WHERE exam_id = ? AND user_id = ? AND status = 'submitted'"
+        )
+        .get(exam.id, user.id) as { c: number };
+      myAttemptCount = Number(cnt?.c || 0);
+    } else if (guestToken) {
+      const cnt = db
+        .prepare(
+          "SELECT COUNT(*) AS c FROM exam_attempts WHERE exam_id = ? AND user_id IS NULL AND guest_token = ? AND status = 'submitted'"
+        )
+        .get(exam.id, guestToken) as { c: number };
+      myAttemptCount = Number(cnt?.c || 0);
+    }
+    exam.my_attempt_count = myAttemptCount;
   }
   return NextResponse.json({ exam, is_owner: isOwner });
 }
@@ -85,6 +108,12 @@ export async function PATCH(
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+  }
+  if (user.role === "student") {
+    return NextResponse.json(
+      { error: "Tài khoản học sinh không có quyền chỉnh sửa đề thi." },
+      { status: 403 }
+    );
   }
 
   const existing = loadExamByIdOrCode(id, true);
@@ -302,6 +331,25 @@ export async function PATCH(
     return NextResponse.json({ error: "Không thể cập nhật đề thi." }, { status: 500 });
   }
 
+  if (existing.status !== "published" && status === "published") {
+    const targetClassIds = Array.isArray(body.classroom_ids)
+      ? body.classroom_ids
+      : existing.classroom_ids || [];
+    if (targetClassIds.length > 0) {
+      const studentIds = getClassroomStudentUserIds(targetClassIds).filter(
+        (uid) => uid !== user.id
+      );
+      if (studentIds.length > 0) {
+        createBulkNotifications(studentIds, {
+          type: "exam",
+          title: "Đề thi mới được giao",
+          body: title,
+          link: `/exam/${existing.code}`,
+        });
+      }
+    }
+  }
+
   return NextResponse.json({ exam: loadExamByIdOrCode(existing.id, true) });
 }
 
@@ -312,6 +360,12 @@ export async function DELETE(
   const { id } = await context.params;
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Vui lòng đăng nhập." }, { status: 401 });
+  if (user.role === "student") {
+    return NextResponse.json(
+      { error: "Tài khoản học sinh không có quyền chỉnh sửa đề thi." },
+      { status: 403 }
+    );
+  }
   const db = getDb();
   const row = db
     .prepare("SELECT id, owner_id FROM exams WHERE id = ? OR LOWER(code) = LOWER(?)")

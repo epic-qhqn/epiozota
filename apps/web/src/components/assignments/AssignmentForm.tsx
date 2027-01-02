@@ -181,7 +181,7 @@ export function AssignmentForm({ initial }: { initial?: AssignmentDTO }) {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-5">
+    <div className="max-w-6xl mx-auto px-4 sm:px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-azota-text">

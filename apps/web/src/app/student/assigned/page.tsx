@@ -319,7 +319,7 @@ export default function StudentAssignedPage() {
 
   return (
     <AppShell backHref="/" backLabel="Quay lại">
-      <div className="max-w-5xl mx-auto px-6 py-7 space-y-5">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         {/* Heading matching Azota /student/assignments */}
         <div className="space-y-0.5">
           <h1 className="text-xl font-bold text-azota-text">
@@ -342,7 +342,7 @@ export default function StudentAssignedPage() {
             <div
               role="tablist"
               aria-label="Trạng thái"
-              className="inline-flex flex-wrap items-center gap-0.5 rounded-full bg-azota-card border border-azota-border p-1 shadow-card"
+              className="inline-flex flex-nowrap overflow-x-auto no-scrollbar max-w-full items-center gap-0.5 rounded-full bg-azota-card border border-azota-border p-1 shadow-card"
             >
               {tabs.map((t) => {
                 const active = tab === t.id;
@@ -353,7 +353,7 @@ export default function StudentAssignedPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setTab(t.id)}
-                    className={`h-8 px-4 rounded-full text-xs font-semibold transition ${
+                    className={`h-8 px-3.5 sm:px-4 rounded-full text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                       active
                         ? "bg-azota-purple shadow-sm"
                         : "text-azota-muted hover:text-azota-text"
@@ -405,7 +405,7 @@ export default function StudentAssignedPage() {
             {showFilter && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setShowFilter(false)} />
-                <div className="absolute right-0 top-11 z-40 w-80 rounded-2xl bg-azota-card border border-azota-border p-4 shadow-2xl space-y-4">
+                <div className="absolute right-0 top-11 z-40 w-[min(320px,calc(100vw-28px))] rounded-2xl bg-azota-card border border-azota-border p-4 shadow-2xl space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-azota-text">Bộ lọc & Nhập mã đề</span>
                     <button
@@ -510,9 +510,161 @@ export default function StudentAssignedPage() {
           </div>
         </div>
 
-        {/* Clean 4-column table matching Azota /student/assignments */}
+        {/* Mobile Card List (< md) + Desktop 4-column table (>= md) */}
         <section className="rounded-2xl bg-azota-card border border-azota-border overflow-hidden shadow-card">
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-azota-borderSubtle">
+            {loading ? (
+              <div className="py-14 text-center text-sm text-azota-muted">
+                Đang tải danh sách bài...
+              </div>
+            ) : visibleRows.length === 0 ? (
+              <div className="py-14 px-4 text-center space-y-2">
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center mx-auto"
+                  style={{
+                    backgroundColor: "rgb(var(--az-purple) / 0.12)",
+                    color: "rgb(var(--az-purple))",
+                  }}
+                >
+                  <Inbox className="w-6 h-6" strokeWidth={1.8} />
+                </div>
+                <div className="text-sm font-bold text-azota-text">
+                  {showArchived ? "Chưa có bài nào được lưu trữ" : "Chưa có đề thi, bài tập nào"}
+                </div>
+                <p className="text-xs text-azota-muted">
+                  {showArchived
+                    ? "Các bài bạn tạm lưu trữ sẽ xuất hiện ở đây."
+                    : "Bài mới giáo viên giao sẽ hiện ở đây."}
+                </p>
+              </div>
+            ) : (
+              visibleRows.map((row) => (
+                <div key={`m-${row.id}`} className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          row.kind === "assignment"
+                            ? "bg-blue-500/15 text-blue-500"
+                            : "bg-azota-purple/15 text-azota-purple"
+                        }`}
+                      >
+                        {row.kind === "assignment" ? "Bài tập" : "Đề thi"}
+                      </span>
+                      {row.status === "done" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-500">
+                          <CheckCircle2 className="w-3 h-3" />
+                          {row.kind === "assignment" && row.submission_status !== "graded"
+                            ? "Đã nộp"
+                            : "Đã xong"}
+                        </span>
+                      ) : row.status === "overdue" ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-[10px] font-semibold text-rose-500">
+                          Quá hạn
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-semibold text-amber-500">
+                          Cần làm
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void toggleArchive(row)}
+                      title={showArchived ? "Khôi phục" : "Lưu trữ"}
+                      className="h-7 w-7 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill flex items-center justify-center shrink-0"
+                    >
+                      {showArchived ? (
+                        <ArchiveRestore className="w-3.5 h-3.5" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+
+                  <Link
+                    href={
+                      row.kind === "assignment"
+                        ? `/assignment/${encodeURIComponent(row.code)}`
+                        : `/exam/${encodeURIComponent(row.code)}`
+                    }
+                    className="block text-sm font-semibold text-azota-text leading-snug"
+                  >
+                    {row.title}
+                  </Link>
+
+                  <div className="text-[11px] text-azota-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>GV: {row.teacher_name}</span>
+                    <span>·</span>
+                    <span>{row.subject}</span>
+                    {row.kind === "exam" ? (
+                      <>
+                        <span>·</span>
+                        <span>{row.total_questions} câu</span>
+                        <span>·</span>
+                        <span>{row.duration_min}p</span>
+                      </>
+                    ) : row.due_at ? (
+                      <>
+                        <span>·</span>
+                        <span>Hạn: {new Date(row.due_at).toLocaleDateString("vi-VN")}</span>
+                      </>
+                    ) : null}
+                  </div>
+
+                  <div className="pt-1 flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-azota-orange">
+                      {row.status === "done" && row.score !== null
+                        ? `${row.score} / ${row.max_score ?? 10} điểm`
+                        : `Mã: ${row.code}`}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {row.kind === "assignment" ? (
+                        <Link
+                          href={`/assignment/${encodeURIComponent(row.code)}`}
+                          className={`h-8 px-3.5 rounded-lg text-xs font-semibold inline-flex items-center ${
+                            row.status === "done"
+                              ? "bg-azota-pill border border-azota-border text-azota-text"
+                              : "bg-azota-purple"
+                          }`}
+                          style={row.status === "done" ? undefined : { color: "#ffffff" }}
+                        >
+                          {row.status === "done" ? "Xem bài" : "Nộp bài"}
+                        </Link>
+                      ) : row.status === "done" && row.latest_attempt_id ? (
+                        <>
+                          <Link
+                            href={`/exam/${encodeURIComponent(row.code)}/result/${encodeURIComponent(row.latest_attempt_id)}`}
+                            className="h-8 px-3 rounded-lg bg-azota-pill border border-azota-border text-xs font-semibold text-azota-text inline-flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Xem</span>
+                          </Link>
+                          <Link
+                            href={`/exam/${encodeURIComponent(row.code)}`}
+                            className="h-8 w-8 rounded-lg bg-azota-purple flex items-center justify-center"
+                            style={{ color: "#ffffff" }}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          </Link>
+                        </>
+                      ) : (
+                        <Link
+                          href={`/exam/${encodeURIComponent(row.code)}`}
+                          className="h-8 px-3.5 rounded-lg bg-azota-purple text-xs font-semibold inline-flex items-center"
+                          style={{ color: "#ffffff" }}
+                        >
+                          Làm bài
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[640px]">
               <thead>
                 <tr className="border-b border-azota-borderSubtle text-[12px] font-semibold text-azota-muted">

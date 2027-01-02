@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Calculator,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
 import { useParams } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { FloatingCasioWidget } from "@/components/tools/FloatingCasioWidget";
 import type {
   AssignmentAttachment,
   AssignmentDTO,
@@ -38,6 +40,7 @@ export default function StudentAssignmentSubmitPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [showCalc, setShowCalc] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -121,7 +124,7 @@ export default function StudentAssignmentSubmitPage() {
 
   return (
     <AppShell backHref="/student/assigned" backLabel="Được giao">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-7 space-y-5">
+      <div className="max-w-4xl mx-auto px-4 sm:px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         {loading ? (
           <div className="text-center text-sm text-azota-muted py-12">Đang tải bài tập...</div>
         ) : !assignment ? (
@@ -132,31 +135,47 @@ export default function StudentAssignmentSubmitPage() {
           <>
             {/* Prompt card */}
             <section className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-card">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="px-2 py-0.5 rounded-full bg-azota-purple/15 text-azota-purple font-bold">
-                    Bài tập
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-azota-pill text-azota-muted">
-                    {assignment.subject || "Tổng hợp"}
-                  </span>
-                  {assignment.grade_level && (
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-full bg-azota-purple/15 text-azota-purple font-bold">
+                      Bài tập
+                    </span>
                     <span className="px-2 py-0.5 rounded-full bg-azota-pill text-azota-muted">
-                      {assignment.grade_level}
+                      {assignment.subject || "Tổng hợp"}
                     </span>
-                  )}
-                  {assignment.due_at && (
-                    <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
-                      <Clock className="w-3.5 h-3.5" />
-                      Hạn nộp: {new Date(assignment.due_at).toLocaleString("vi-VN")}
-                    </span>
-                  )}
+                    {assignment.grade_level && (
+                      <span className="px-2 py-0.5 rounded-full bg-azota-pill text-azota-muted">
+                        {assignment.grade_level}
+                      </span>
+                    )}
+                    {assignment.due_at && (
+                      <span className="inline-flex items-center gap-1 text-amber-400 font-medium">
+                        <Clock className="w-3.5 h-3.5" />
+                        Hạn nộp: {new Date(assignment.due_at).toLocaleString("vi-VN")}
+                      </span>
+                    )}
+                  </div>
+                  <h1 className="text-xl font-bold text-azota-text">{assignment.title}</h1>
+                  <p className="text-xs text-azota-muted">
+                    Giáo viên giao: {assignment.owner_name || "Giáo viên"} · Mã:{" "}
+                    <span className="font-mono">{assignment.code}</span>
+                  </p>
                 </div>
-                <h1 className="text-xl font-bold text-azota-text">{assignment.title}</h1>
-                <p className="text-xs text-azota-muted">
-                  Giáo viên giao: {assignment.owner_name || "Giáo viên"} · Mã:{" "}
-                  <span className="font-mono">{assignment.code}</span>
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowCalc((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold shrink-0 transition ${
+                    showCalc
+                      ? "bg-azota-purple border-azota-purple"
+                      : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
+                  }`}
+                  style={showCalc ? { color: "#ffffff" } : undefined}
+                  title="Mở máy tính Casio online"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span>Máy tính Casio</span>
+                </button>
               </div>
 
               {assignment.description && (
@@ -360,6 +379,7 @@ export default function StudentAssignmentSubmitPage() {
           </>
         )}
       </div>
+      {showCalc && <FloatingCasioWidget onClose={() => setShowCalc(false)} />}
     </AppShell>
   );
 }

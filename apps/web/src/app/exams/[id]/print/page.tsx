@@ -63,9 +63,9 @@ export default function PrintOmrPage() {
 
   return (
     <AppShell backHref={`/exams/${params.id}/actions`} backLabel="Quay lại">
-      <div className="max-w-6xl mx-auto px-6 py-7 space-y-6 print:p-0">
+      <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-6 print:p-0">
         <div className="print:hidden">
-          <h1 className="text-xl font-bold text-white">In đề - Có phiếu trả lời riêng</h1>
+          <h1 className="text-xl font-bold text-azota-text">In đề - Có phiếu trả lời riêng</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
               Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề:{" "}
@@ -79,7 +79,7 @@ export default function PrintOmrPage() {
             <section className="rounded-3xl bg-azota-card border border-azota-border p-5 grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 print:border-0 print:bg-white print:p-0 print:block">
               {/* Template selector */}
               <div className="print:hidden space-y-3">
-                <h2 className="text-sm font-semibold text-white">Chọn mẫu phiếu trả lời</h2>
+                <h2 className="text-sm font-semibold text-azota-text">Chọn mẫu phiếu trả lời</h2>
                 <div className="space-y-2">
                   {TEMPLATES.map((t) => (
                     <label
@@ -145,7 +145,7 @@ export default function PrintOmrPage() {
             <button
               type="button"
               onClick={openEdit}
-              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-white inline-flex items-center justify-center gap-2"
+              className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2"
             >
               <Pencil className="w-4 h-4 text-purple-300" /> Chỉnh sửa nội dung
             </button>
@@ -164,11 +164,11 @@ export default function PrintOmrPage() {
             className="w-full max-w-5xl max-h-[90vh] rounded-3xl bg-azota-card border border-azota-border shadow-2xl flex flex-col overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-azota-borderSubtle flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Chỉnh sửa nội dung phiếu trả lời</h2>
+              <h2 className="text-base font-bold text-azota-text">Chỉnh sửa nội dung phiếu trả lời</h2>
               <button
                 type="button"
                 onClick={() => setShowEditModal(false)}
-                className="p-1.5 rounded-xl text-azota-muted hover:text-white"
+                className="p-1.5 rounded-xl text-azota-muted hover:text-azota-text"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -181,7 +181,7 @@ export default function PrintOmrPage() {
                     key={k}
                     value={draftFields[k]}
                     onChange={(e) => setDraftFields((prev) => ({ ...prev, [k]: e.target.value }))}
-                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3.5 text-xs text-white focus:outline-none focus:border-azota-purple"
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3.5 text-xs text-azota-text focus:outline-none focus:border-azota-purple"
                   />
                 ))}
               </div>
@@ -200,7 +200,7 @@ export default function PrintOmrPage() {
               <button
                 type="button"
                 onClick={() => setDraftFields(DEFAULT_OMR_FIELDS)}
-                className="inline-flex items-center gap-1.5 text-xs text-azota-muted hover:text-white"
+                className="inline-flex items-center gap-1.5 text-xs text-azota-muted hover:text-azota-text"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Đặt lại nội dung
               </button>
@@ -208,7 +208,7 @@ export default function PrintOmrPage() {
                 <button
                   type="button"
                   onClick={() => setShowEditModal(false)}
-                  className="h-9 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-white"
+                  className="h-9 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text"
                 >
                   Hủy
                 </button>

@@ -192,7 +192,7 @@ export default function AccountPage() {
 
   return (
     <AppShell backHref="/" backLabel="Quay lại">
-      <div className="max-w-5xl mx-auto px-6 py-7">
+      <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7">
         <div className="grid grid-cols-1 md:grid-cols-[230px_1fr] gap-6 items-start">
           {/* Left sub-sidebar matching Azota account / student profile */}
           <aside className="rounded-2xl bg-azota-card border border-azota-border p-3 space-y-4 shadow-card">
@@ -476,7 +476,7 @@ export default function AccountPage() {
             ) : tab === "general" ? (
               <div className="space-y-5">
                 <div>
-                  <h1 className="text-lg font-bold text-white">Chung</h1>
+                  <h1 className="text-lg font-bold text-azota-text">Chung</h1>
                   <p className="text-xs text-azota-muted">
                     Cập nhật thông tin cá nhân, liên hệ và trường học.
                   </p>
@@ -489,7 +489,7 @@ export default function AccountPage() {
                       {profile.display_name.slice(0, 1).toUpperCase()}
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-white">Ảnh đại diện</div>
+                      <div className="text-sm font-semibold text-azota-text">Ảnh đại diện</div>
                       <div className="text-xs text-azota-muted">
                         Dùng chữ cái đầu tên hiển thị (tối giản cho bản local).
                       </div>
@@ -508,7 +508,7 @@ export default function AccountPage() {
                       <input
                         value={profile.display_name}
                         onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
-                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                       />
                     </div>
                     <div>
@@ -526,7 +526,7 @@ export default function AccountPage() {
                         type="date"
                         value={profile.birth_date || ""}
                         onChange={(e) => setProfile({ ...profile, birth_date: e.target.value || null })}
-                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                       />
                     </div>
                     <div>
@@ -543,7 +543,7 @@ export default function AccountPage() {
                             className={`h-10 rounded-xl border text-sm font-medium transition ${
                               profile.gender === g.v
                                 ? "bg-azota-purple/25 border-purple-400 text-white"
-                                : "bg-azota-canvas border-azota-border text-azota-muted hover:text-white"
+                                : "bg-azota-canvas border-azota-border text-azota-muted hover:text-azota-text"
                             }`}
                           >
                             {g.l}
@@ -576,7 +576,7 @@ export default function AccountPage() {
                         value={profile.phone || ""}
                         onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                         placeholder="Chưa thêm"
-                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -587,7 +587,7 @@ export default function AccountPage() {
                         value={profile.school || ""}
                         onChange={(e) => setProfile({ ...profile, school: e.target.value })}
                         placeholder="VD: THPT Quốc Học Quy Nhơn"
-                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                        className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                       />
                     </div>
                   </div>
@@ -614,7 +614,7 @@ export default function AccountPage() {
             ) : tab === "password" ? (
               <form onSubmit={changePassword} className="space-y-5">
                 <div>
-                  <h1 className="text-lg font-bold text-white">Đổi mật khẩu</h1>
+                  <h1 className="text-lg font-bold text-azota-text">Đổi mật khẩu</h1>
                   <p className="text-xs text-azota-muted">Nhập mật khẩu hiện tại và mật khẩu mới.</p>
                 </div>
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4 max-w-lg">
@@ -625,7 +625,7 @@ export default function AccountPage() {
                       required
                       value={curPw}
                       onChange={(e) => setCurPw(e.target.value)}
-                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                     />
                   </div>
                   <div>
@@ -636,7 +636,7 @@ export default function AccountPage() {
                       minLength={6}
                       value={newPw}
                       onChange={(e) => setNewPw(e.target.value)}
-                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                     />
                   </div>
                   <div>
@@ -647,7 +647,7 @@ export default function AccountPage() {
                       minLength={6}
                       value={cfmPw}
                       onChange={(e) => setCfmPw(e.target.value)}
-                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                      className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
                     />
                   </div>
                   <div className="flex justify-end">
@@ -664,7 +664,7 @@ export default function AccountPage() {
             ) : tab === "units" ? (
               <div className="space-y-5">
                 <div>
-                  <h1 className="text-lg font-bold text-white">Đơn vị đo</h1>
+                  <h1 className="text-lg font-bold text-azota-text">Đơn vị đo</h1>
                   <p className="text-xs text-azota-muted">Cách hiển thị ngày tháng trên Epiozota.</p>
                 </div>
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
@@ -714,7 +714,7 @@ export default function AccountPage() {
               </div>
             ) : tab === "privacy" ? (
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-2">
-                <h1 className="text-lg font-bold text-white">Quyền riêng tư</h1>
+                <h1 className="text-lg font-bold text-azota-text">Quyền riêng tư</h1>
                 <p className="text-sm text-azota-muted">
                   Dữ liệu hiện lưu hoàn toàn trên SQLite local (`data/epiozota.db`). Mọi đề thi mặc định chỉ hiện khi bạn chọn chế độ &quot;Công khai qua link&quot;.
                 </p>

@@ -7,7 +7,9 @@ import {
   FileText,
   HelpCircle,
   Lock,
+  Monitor,
   QrCode,
+  Trophy,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +17,22 @@ import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import type { ExamDTO } from "@/lib/types";
+
+interface LeaderboardEntry {
+  rank: number;
+  attempt_id: string;
+  participant_name: string;
+  score: number;
+  max_score: number;
+  duration_seconds: number | null;
+}
+
+function formatDurationShort(sec: number | null): string {
+  if (sec === null || !Number.isFinite(sec) || sec < 0) return "-";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m > 0 ? `${m}p ${s}s` : `${s}s`;
+}
 
 function getExamTypeLabel(exam: ExamDTO): string {
   const types = new Set(exam.groups.flatMap((g) => g.questions.map((q) => q.type)));
@@ -30,6 +48,8 @@ function getExamTypeLabel(exam: ExamDTO): string {
 export default function PreExamPage() {
   const params = useParams<{ code: string }>();
   const [exam, setExam] = useState<ExamDTO | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [error, setError] = useState("");
   const [showQr, setShowQr] = useState(false);
 
@@ -39,6 +59,16 @@ export default function PreExamPage() {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Không tìm thấy đề thi.");
         setExam(d.exam);
+        setIsOwner(Boolean(d.is_owner));
+        if (d.exam && (!d.exam.config.hide_leaderboard || d.is_owner)) {
+          fetch(`/api/exams/${d.exam.code}/leaderboard`)
+            .then(async (lr) => {
+              if (!lr.ok) return;
+              const ld = await lr.json();
+              setLeaderboard(Array.isArray(ld.leaderboard) ? ld.leaderboard.slice(0, 10) : []);
+            })
+            .catch(() => {});
+        }
       })
       .catch((e) => setError(e.message));
   }, [params.code]);
@@ -52,9 +82,27 @@ export default function PreExamPage() {
     return `Đóng lúc ${fmt(e.config.close_at!)}`;
   };
 
+  const nowMs = Date.now();
+  const isNotOpenYet = Boolean(
+    exam && !isOwner && exam.config.open_at && new Date(exam.config.open_at).getTime() > nowMs
+  );
+  const isClosed = Boolean(
+    exam && !isOwner && exam.config.close_at && new Date(exam.config.close_at).getTime() < nowMs
+  );
+  const usedAttempts = exam?.my_attempt_count ?? 0;
+  const maxAttempts = exam?.config.max_attempts ?? 0;
+  const isExhausted = Boolean(exam && !isOwner && maxAttempts > 0 && usedAttempts >= maxAttempts);
+  const lockedReason = isNotOpenYet
+    ? "Chưa đến giờ mở đề"
+    : isClosed
+    ? "Đề thi đã đóng"
+    : isExhausted
+    ? `Bạn đã hết ${maxAttempts} lượt làm bài`
+    : null;
+
   return (
     <AppShell backHref="/" backLabel="Quay lại">
-      <div className="min-h-[calc(100vh-60px)] flex flex-col items-center justify-center px-4 py-12">
+      <div className="min-h-[calc(100vh-60px)] flex flex-col items-center justify-center px-4 py-12 gap-5">
         {error ? (
           <div className="rounded-2xl bg-azota-card border border-azota-border p-8 text-center text-sm text-rose-500 max-w-md w-full shadow-sm">
             {error}
@@ -65,6 +113,22 @@ export default function PreExamPage() {
           <div className="w-full max-w-[480px] flex flex-col items-center gap-5">
             <div className="w-full rounded-2xl bg-azota-card border border-azota-borderSubtle p-7 shadow-md space-y-6">
               <div className="text-center space-y-2.5">
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      exam.config.mode === "practice"
+                        ? "bg-emerald-500/15 text-emerald-500"
+                        : "bg-blue-500/15 text-blue-500"
+                    }`}
+                  >
+                    {exam.config.mode === "practice" ? "Luyện tập" : "Thi thật"}
+                  </span>
+                  {exam.config.lab_mode && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[11px] font-semibold">
+                      <Monitor className="w-3 h-3" /> Phòng máy
+                    </span>
+                  )}
+                </div>
                 <h1 className="text-[18px] font-bold text-azota-text leading-snug tracking-tight">
                   {exam.title}
                 </h1>
@@ -128,6 +192,22 @@ export default function PreExamPage() {
                   <span className="font-semibold text-azota-text">{getExamTypeLabel(exam)}</span>
                 </div>
 
+                {maxAttempts > 0 && (
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="inline-flex items-center gap-2.5 text-azota-muted">
+                      <Lock className="w-4 h-4 text-azota-muted" />
+                      Lượt làm bài của bạn
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        isExhausted ? "text-rose-500" : "text-azota-text"
+                      }`}
+                    >
+                      {usedAttempts}/{maxAttempts} lượt
+                    </span>
+                  </div>
+                )}
+
                 {!exam.config.hide_attempt_count && exam.attempt_count !== undefined && (
                   <div className="flex items-center justify-between gap-4">
                     <span className="inline-flex items-center gap-2.5 text-azota-muted">
@@ -139,21 +219,82 @@ export default function PreExamPage() {
                 )}
               </div>
 
+              {exam.config.lab_mode && (
+                <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-amber-600 dark:text-amber-300">
+                  Chế độ phòng máy: hệ thống sẽ tự động đăng xuất tài khoản ngay sau khi bạn nộp bài.
+                </div>
+              )}
+
               {exam.config.pre_exam_notice && (
                 <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 text-xs text-azota-text whitespace-pre-wrap">
                   {exam.config.pre_exam_notice}
                 </div>
               )}
 
-              <Link
-                href={`/exam/${exam.code}/take`}
-                className="w-full h-11 rounded-lg bg-azota-orange hover:bg-azota-orangeHover font-semibold text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
-                style={{ color: "#ffffff" }}
-              >
-                <span style={{ color: "#ffffff" }}>Bắt đầu thi</span>
-                <ChevronRight className="w-4 h-4" style={{ color: "#ffffff" }} />
-              </Link>
+              {lockedReason ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full h-11 rounded-lg bg-azota-pill border border-azota-border text-azota-muted font-semibold text-sm flex items-center justify-center gap-1.5 cursor-not-allowed"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>{lockedReason}</span>
+                </button>
+              ) : (
+                <Link
+                  href={`/exam/${exam.code}/take`}
+                  className="w-full h-11 rounded-lg bg-azota-orange hover:bg-azota-orangeHover font-semibold text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
+                  style={{ color: "#ffffff" }}
+                >
+                  <span style={{ color: "#ffffff" }}>Bắt đầu thi</span>
+                  <ChevronRight className="w-4 h-4" style={{ color: "#ffffff" }} />
+                </Link>
+              )}
             </div>
+
+            {leaderboard.length > 0 && (
+              <div className="w-full rounded-2xl bg-azota-card border border-azota-borderSubtle p-5 shadow-sm space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-azota-text">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  <span>Bảng xếp hạng (Top 10)</span>
+                </div>
+                <div className="divide-y divide-azota-borderSubtle text-xs">
+                  {leaderboard.map((item) => (
+                    <div
+                      key={item.attempt_id}
+                      className="py-2 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center font-bold shrink-0 ${
+                            item.rank === 1
+                              ? "bg-amber-400/25 text-amber-500"
+                              : item.rank === 2
+                              ? "bg-slate-400/25 text-slate-300"
+                              : item.rank === 3
+                              ? "bg-orange-400/25 text-orange-400"
+                              : "bg-azota-canvas text-azota-muted"
+                          }`}
+                        >
+                          {item.rank}
+                        </span>
+                        <span className="font-medium text-azota-text truncate">
+                          {item.participant_name}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-azota-muted">
+                          {formatDurationShort(item.duration_seconds)}
+                        </span>
+                        <span className="font-bold text-azota-text">
+                          {item.score}/{item.max_score}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <Link
               href={`/history?exam=${exam.code}`}

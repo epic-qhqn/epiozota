@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { createNotification } from "@/lib/notifications";
 import type { AssignmentAttachment } from "@/lib/types";
 
 const AttachmentSchema = z.object({
@@ -179,6 +180,16 @@ export async function POST(
         existing.id
       );
 
+      if (String(aRow.owner_id) !== user.id) {
+        createNotification({
+          userId: String(aRow.owner_id),
+          type: "assignment",
+          title: `${studentName} vừa nộp lại bài tập`,
+          body: String(aRow.title),
+          link: `/assignments/${String(aRow.id)}/submissions`,
+        });
+      }
+
       return NextResponse.json({
         submission: {
           id: existing.id,
@@ -215,6 +226,16 @@ export async function POST(
     JSON.stringify(d.attachments),
     now
   );
+
+  if (!isOwner && aRow.owner_id) {
+    createNotification({
+      userId: String(aRow.owner_id),
+      type: "assignment",
+      title: `${studentName} vừa nộp bài tập`,
+      body: String(aRow.title),
+      link: `/assignments/${String(aRow.id)}/submissions`,
+    });
+  }
 
   return NextResponse.json({
     submission: {

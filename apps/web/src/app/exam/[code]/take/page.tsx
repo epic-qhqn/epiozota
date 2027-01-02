@@ -3,18 +3,24 @@
 import {
   AlertTriangle,
   ArrowUp,
+  Bold,
   Calculator,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
   Clock,
+  Eye,
   FileCheck2,
   Flag,
+  Italic,
   List,
+  ListOrdered,
   Lock,
   Maximize2,
   Minimize2,
+  Monitor,
   Send,
+  Sigma,
   X,
   ZoomIn,
   ZoomOut,
@@ -22,9 +28,11 @@ import {
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Drawer } from "vaul";
+import { MathFormulaModal } from "@/components/editor/MathFormulaModal";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { FloatingCasioWidget } from "@/components/tools/FloatingCasioWidget";
-import { seededShuffle } from "@/lib/exam/shuffle";
+import { buildShuffledExamGroups } from "@/lib/exam/shuffle";
 import type { AttemptAnswerMap, ExamDTO, GroupDTO, QuestionDTO, ViolationLogEntry } from "@/lib/types";
 
 const MATH_SYMBOLS = ["π", "√", "²", "³", "±", "×", "÷", "≤", "≥", "≠", "°", "→", "α", "β", "Δ"];
@@ -93,6 +101,7 @@ export default function ExamTakePage() {
   const [hasTimer, setHasTimer] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -100,8 +109,14 @@ export default function ExamTakePage() {
   const [error, setError] = useState("");
   const [violations, setViolations] = useState<ViolationLogEntry[]>([]);
   const [draftRestored, setDraftRestored] = useState(false);
-  const [attemptSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
+  const [formulaTargetQ, setFormulaTargetQ] = useState<{
+    id: string;
+    type: "short_answer" | "essay";
+  } | null>(null);
+  const [richPreviewIds, setRichPreviewIds] = useState<Set<string>>(new Set());
+  const [attemptSeed, setAttemptSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const startedAtRef = useRef<string>(new Date().toISOString());
+  const draftHydratedRef = useRef(false);
 
   const draftKey = exam ? `epiozota-draft-${exam.code}` : "";
 
@@ -118,6 +133,10 @@ export default function ExamTakePage() {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Không tải được đề thi.");
         const e: ExamDTO = d.exam;
+        const ownerFlag = Boolean(d.is_owner);
+        if (!ownerFlag && e.config.max_attempts > 0 && (e.my_attempt_count ?? 0) >= e.config.max_attempts) {
+          throw new Error(`Bạn đã hết ${e.config.max_attempts} lượt làm đề này.`);
+        }
         setExam(e);
         if (e.duration_min === 0) {
           setHasTimer(false);
@@ -132,14 +151,22 @@ export default function ExamTakePage() {
         const firstQ = e.groups?.[0]?.questions?.[0];
         if (firstQ) setActiveQId(firstQ.id);
 
-        // Restore saved draft if question IDs match
+        // Restore saved draft (including shuffle seed & start time) if available
         try {
           const raw = localStorage.getItem(`epiozota-draft-${e.code}`);
           if (raw) {
             const parsed = JSON.parse(raw) as {
+              seed?: number;
+              startedAt?: string;
               answers?: AttemptAnswerMap;
               flagged?: string[];
             };
+            if (typeof parsed.seed === "number" && Number.isFinite(parsed.seed)) {
+              setAttemptSeed(parsed.seed);
+            }
+            if (typeof parsed.startedAt === "string" && !Number.isNaN(Date.parse(parsed.startedAt))) {
+              startedAtRef.current = parsed.startedAt;
+            }
             const validIds = new Set(e.groups.flatMap((g) => g.questions.map((q) => q.id)));
             if (parsed.answers && typeof parsed.answers === "object") {
               const filtered: AttemptAnswerMap = {};
@@ -157,23 +184,22 @@ export default function ExamTakePage() {
           }
         } catch {
           // Ignore invalid localStorage draft
+        } finally {
+          draftHydratedRef.current = true;
         }
       })
       .catch((e) => setError(e.message));
   }, [params.code]);
 
-  // Persist draft automatically to localStorage
+  // Persist draft (and shuffle seed) automatically to localStorage so F5 keeps exact order
   useEffect(() => {
-    if (!draftKey || !exam) return;
+    if (!draftKey || !exam || !draftHydratedRef.current) return;
     try {
-      const hasAny = Object.keys(answers).length > 0 || flagged.size > 0;
-      if (!hasAny) {
-        localStorage.removeItem(draftKey);
-        return;
-      }
       localStorage.setItem(
         draftKey,
         JSON.stringify({
+          seed: attemptSeed,
+          startedAt: startedAtRef.current,
           answers,
           flagged: Array.from(flagged),
           updatedAt: Date.now(),
@@ -182,29 +208,12 @@ export default function ExamTakePage() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [draftKey, exam, answers, flagged]);
+  }, [draftKey, exam, attemptSeed, answers, flagged]);
 
   // Apply deterministic shuffle once per attempt
   const displayGroups: GroupDTO[] = useMemo(() => {
     if (!exam) return [];
-    const cfg = exam.config;
-    let groups = exam.groups.map((g, gi) => {
-      let qs = g.questions.map((q, qi) => ({
-        ...q,
-        options:
-          cfg.shuffle_options && q.type === "mcq"
-            ? seededShuffle(q.options, attemptSeed + gi * 1000 + qi * 37)
-            : q.options,
-      }));
-      if (cfg.shuffle_questions && !g.fixed_order) {
-        qs = seededShuffle(qs, attemptSeed + gi * 997);
-      }
-      return { ...g, questions: qs };
-    });
-    if (cfg.shuffle_groups_mode === "all") {
-      groups = seededShuffle(groups, attemptSeed + 7919);
-    }
-    return groups;
+    return buildShuffledExamGroups(exam.groups, exam.config, attemptSeed);
   }, [exam, attemptSeed]);
 
   // Compute display numbering & ranges for each group
@@ -367,7 +376,9 @@ export default function ExamTakePage() {
       if (exam.config.lab_mode) {
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       }
-      router.push(`/exam/${exam.code}/result/${data.attempt_id}`);
+      router.push(
+        `/exam/${exam.code}/result/${data.attempt_id}${data.lab_logged_out ? "?lab_logout=1" : ""}`
+      );
     } catch {
       setError("Lỗi kết nối khi nộp bài.");
       setSubmitting(false);
@@ -545,7 +556,7 @@ export default function ExamTakePage() {
 
   return (
     <div className="min-h-screen bg-azota-canvas text-azota-text flex flex-col">
-      <header className="h-[58px] shrink-0 px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header className="h-[58px] shrink-0 px-2.5 sm:px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-1.5 sm:gap-3 sticky top-0 z-30">
         <Link
           href={`/exam/${exam.code}`}
           onClick={(e) => {
@@ -554,10 +565,11 @@ export default function ExamTakePage() {
               if (!ok) e.preventDefault();
             }
           }}
-          className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text shrink-0"
+          className="inline-flex items-center justify-center gap-1 h-9 px-2 sm:px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text shrink-0"
+          title="Quay lại"
         >
           <ChevronLeft className="w-4 h-4" />
-          <span>Quay lại</span>
+          <span className="hidden sm:inline">Quay lại</span>
         </Link>
 
         <div className="hidden md:flex items-center gap-2 text-sm text-azota-muted truncate">
@@ -568,6 +580,11 @@ export default function ExamTakePage() {
               Đã khôi phục nháp
             </span>
           )}
+          {exam.config.lab_mode && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[11px] font-medium">
+              <Monitor className="w-3 h-3" /> Phòng máy
+            </span>
+          )}
           {violations.length > 0 && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[11px]">
               <AlertTriangle className="w-3 h-3" /> Rời màn hình: {violations.length}
@@ -575,13 +592,13 @@ export default function ExamTakePage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
-            className={`inline-flex items-center gap-1.5 px-2.5 h-9 text-sm font-mono font-semibold ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 h-9 text-xs sm:text-sm font-mono font-semibold whitespace-nowrap ${
               isTimeLow ? "text-rose-500" : "text-azota-text"
             }`}
           >
-            <Clock className={`w-4 h-4 ${isTimeLow ? "text-rose-500" : "text-azota-muted"}`} />
+            <Clock className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isTimeLow ? "text-rose-500" : "text-azota-muted"}`} />
             <span>{hasTimer ? formatTime(secondsLeft) : "Không giới hạn"}</span>
           </div>
 
@@ -605,7 +622,7 @@ export default function ExamTakePage() {
           <button
             type="button"
             onClick={() => setShowCalc((v) => !v)}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
+            className={`inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:px-3 rounded-lg border text-xs font-medium transition ${
               showCalc
                 ? "bg-azota-purple border-azota-purple"
                 : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
@@ -620,19 +637,25 @@ export default function ExamTakePage() {
           <button
             type="button"
             onClick={toggleFlagCurrent}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
+            className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
               activeQId && flagged.has(activeQId)
                 ? "bg-amber-400/25 border-amber-400 text-amber-700 dark:text-amber-200"
                 : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
             }`}
           >
             <Flag className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Đánh dấu</span>
+            <span>Đánh dấu</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setShowSidebar((v) => !v)}
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                setMobileSheetOpen(true);
+              } else {
+                setShowSidebar((v) => !v);
+              }
+            }}
             title="Ẩn/hiện danh sách câu hỏi"
             className="w-9 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
           >
@@ -653,10 +676,10 @@ export default function ExamTakePage() {
             type="button"
             onClick={() => setShowSubmitModal(true)}
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-xs font-semibold transition disabled:opacity-60"
+            className="inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-4 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-xs font-semibold transition disabled:opacity-60 whitespace-nowrap"
             style={{ color: "#ffffff" }}
           >
-            <Send className="w-3.5 h-3.5" style={{ color: "#ffffff" }} />
+            <Send className="w-3.5 h-3.5 shrink-0" style={{ color: "#ffffff" }} />
             <span style={{ color: "#ffffff" }}>{submitting ? "Đang nộp..." : "Nộp bài"}</span>
           </button>
         </div>
@@ -900,41 +923,145 @@ export default function ExamTakePage() {
                         </div>
                       )}
 
-                      {(q.type === "short_answer" || q.type === "essay") && (
-                        <div className="space-y-2">
-                          {showMathKb && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {MATH_SYMBOLS.map((sym) => (
-                                <button
-                                  key={sym}
-                                  type="button"
-                                  onClick={() => {
-                                    const prevVal =
-                                      ans && (ans.type === "short_answer" || ans.type === "essay")
-                                        ? ans.value
-                                        : "";
-                                    setTextAns(q.id, q.type as "short_answer" | "essay", prevVal + sym);
-                                  }}
-                                  className="w-8 h-7 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
-                                >
-                                  {sym}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          <textarea
-                            value={
-                              ans && (ans.type === "short_answer" || ans.type === "essay")
-                                ? ans.value
-                                : ""
-                            }
-                            onChange={(e) => setTextAns(q.id, q.type as "short_answer" | "essay", e.target.value)}
-                            rows={3}
-                            placeholder="Đáp án của bạn"
-                            className="w-full rounded-lg bg-azota-canvas border border-azota-borderSubtle px-3.5 py-2.5 text-[14px] text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-blue resize-y"
-                          />
-                        </div>
-                      )}
+                      {(q.type === "short_answer" || q.type === "essay") && (() => {
+                        const showRichKb = exam.config.input_keyboards.includes("rich_text");
+                        const currentVal =
+                          ans && (ans.type === "short_answer" || ans.type === "essay")
+                            ? ans.value
+                            : "";
+                        const appendText = (snippet: string) => {
+                          setTextAns(
+                            q.id,
+                            q.type as "short_answer" | "essay",
+                            currentVal + snippet
+                          );
+                        };
+                        const isPreviewing = richPreviewIds.has(q.id);
+                        return (
+                          <div className="space-y-2">
+                            {(showMathKb || showRichKb) && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {showRichKb && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("**chữ đậm**")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
+                                      title="Chữ đậm"
+                                    >
+                                      <Bold className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("*chữ nghiêng*")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
+                                      title="Chữ nghiêng"
+                                    >
+                                      <Italic className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("\n- ")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
+                                      title="Danh sách gạch đầu dòng"
+                                    >
+                                      <List className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("\n1. ")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
+                                      title="Danh sách đánh số"
+                                    >
+                                      <ListOrdered className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("$x^{2}$")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
+                                      title="Số mũ"
+                                    >
+                                      x²
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => appendText("$x_{1}$")}
+                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
+                                      title="Chỉ số dưới"
+                                    >
+                                      x₁
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setRichPreviewIds((prev) => {
+                                          const next = new Set(prev);
+                                          if (next.has(q.id)) next.delete(q.id);
+                                          else next.add(q.id);
+                                          return next;
+                                        })
+                                      }
+                                      className={`h-7 px-2.5 rounded border text-xs inline-flex items-center gap-1 ${
+                                        isPreviewing
+                                          ? "bg-azota-purple border-azota-purple text-white"
+                                          : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
+                                      }`}
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                      <span>Xem trước</span>
+                                    </button>
+                                  </>
+                                )}
+                                {showMathKb && (
+                                  <>
+                                    {MATH_SYMBOLS.map((sym) => (
+                                      <button
+                                        key={sym}
+                                        type="button"
+                                        onClick={() => appendText(sym)}
+                                        className="w-8 h-7 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
+                                      >
+                                        {sym}
+                                      </button>
+                                    ))}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFormulaTargetQ({
+                                          id: q.id,
+                                          type: q.type as "short_answer" | "essay",
+                                        })
+                                      }
+                                      className="h-7 px-2.5 rounded bg-azota-purple/15 hover:bg-azota-purple/25 border border-azota-purple/40 text-xs font-medium text-purple-300 inline-flex items-center gap-1"
+                                    >
+                                      <Sigma className="w-3 h-3" />
+                                      <span>Công thức</span>
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                            <textarea
+                              value={currentVal}
+                              onChange={(e) =>
+                                setTextAns(
+                                  q.id,
+                                  q.type as "short_answer" | "essay",
+                                  e.target.value
+                                )
+                              }
+                              rows={q.type === "essay" ? 4 : 3}
+                              placeholder="Đáp án của bạn"
+                              className="w-full rounded-lg bg-azota-canvas border border-azota-borderSubtle px-3.5 py-2.5 text-[14px] text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-blue resize-y"
+                            />
+                            {isPreviewing && currentVal.trim() && (
+                              <div className="rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-3 text-sm text-azota-text whitespace-pre-wrap">
+                                <RichSegments segments={[]} fallbackText={currentVal} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </article>
                   );
                 })}
@@ -944,7 +1071,7 @@ export default function ExamTakePage() {
         </div>
 
         {showSidebar && (
-          <aside className="lg:sticky lg:top-[74px] rounded-xl bg-azota-card border border-azota-borderSubtle p-4 space-y-4 shadow-sm">
+          <aside className="hidden lg:block lg:sticky lg:top-[74px] rounded-xl bg-azota-card border border-azota-borderSubtle p-4 space-y-4 shadow-sm">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold text-azota-text">Danh sách câu hỏi</h2>
@@ -1011,8 +1138,105 @@ export default function ExamTakePage() {
         )}
       </div>
 
+      {/* Mobile floating quick-open question sheet pill */}
+      {!showCalc && (
+        <button
+          type="button"
+          onClick={() => setMobileSheetOpen(true)}
+          className="lg:hidden fixed bottom-4 right-4 z-30 h-11 px-4 rounded-full bg-azota-blue shadow-xl inline-flex items-center gap-2 text-xs font-bold"
+          style={{ color: "#ffffff" }}
+        >
+          <List className="w-4 h-4" />
+          <span>
+            {progressStats.answeredCount}/{progressStats.totalCount} câu
+          </span>
+        </button>
+      )}
+
+      {/* Mobile Vaul Question Sheet Bottom Drawer */}
+      <Drawer.Root open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[78vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col outline-none shadow-2xl">
+            <div className="mx-auto mt-3 mb-1 h-1.5 w-12 rounded-full bg-azota-border" />
+            <div className="px-5 py-2.5 border-b border-azota-borderSubtle flex items-center justify-between">
+              <Drawer.Title className="text-sm font-bold text-azota-text">
+                Danh sách câu hỏi ({progressStats.answeredCount}/{progressStats.totalCount})
+              </Drawer.Title>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                className="p-1.5 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto px-5 py-4 space-y-4">
+              <div className="w-full h-2 rounded-full bg-azota-canvas overflow-hidden">
+                <div className="h-full bg-azota-blue transition-all" style={{ width: `${pct}%` }} />
+              </div>
+              {groupMeta.map(({ group: g, index: gIdx, numbers }) => (
+                <div key={`mob-g-${g.id}`} className="space-y-2">
+                  <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {g.questions.map((q, qi) => {
+                      const labelNum = numbers[qi];
+                      const state = getAnswerState(q, answers[q.id]);
+                      const isFlag = flagged.has(q.id);
+                      const isActive = activeQId === q.id;
+                      let cls =
+                        "bg-azota-canvas border-azota-borderSubtle text-azota-text";
+                      if (isFlag) {
+                        cls = "bg-amber-400/25 border-amber-400 text-amber-700 dark:text-amber-200 font-semibold";
+                      } else if (state === "done") {
+                        cls = "bg-blue-500/20 border-blue-400/60 text-blue-600 dark:text-blue-200 font-semibold";
+                      } else if (state === "partial") {
+                        cls = "bg-blue-500/10 border-dashed border-amber-400/80 text-azota-text font-semibold";
+                      } else if (isActive) {
+                        cls = "bg-azota-pill border-azota-blue text-azota-text font-semibold";
+                      }
+                      return (
+                        <button
+                          key={`mob-q-${q.id}`}
+                          type="button"
+                          onClick={() => {
+                            setMobileSheetOpen(false);
+                            setTimeout(() => scrollToQ(q), 80);
+                          }}
+                          className={`relative h-10 rounded-xl border text-xs transition ${cls}`}
+                        >
+                          {String(labelNum).padStart(2, "0")}
+                          {isFlag && (
+                            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA8C16]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
+
       {/* Floating draggable & minimizable Casio calculator */}
       {showCalc && <FloatingCasioWidget onClose={() => setShowCalc(false)} />}
+
+      {/* Math Formula modal when math_fx keyboard is enabled */}
+      {formulaTargetQ && (
+        <MathFormulaModal
+          initialValue=""
+          onClose={() => setFormulaTargetQ(null)}
+          onInsert={(tex) => {
+            const cur = answers[formulaTargetQ.id];
+            const prevVal =
+              cur && (cur.type === "short_answer" || cur.type === "essay") ? cur.value : "";
+            setTextAns(formulaTargetQ.id, formulaTargetQ.type, `${prevVal}$${tex}$`);
+            setFormulaTargetQ(null);
+          }}
+        />
+      )}
 
       {/* Azota-style Submit Confirmation Modal */}
       {showSubmitModal && (

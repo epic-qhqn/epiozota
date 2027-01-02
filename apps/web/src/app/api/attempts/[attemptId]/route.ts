@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 import { loadExamByIdOrCode } from "@/lib/exam/exams";
+import { createNotification } from "@/lib/notifications";
 import { DEFAULT_EXAM_CONFIG, type ExamOnlineConfig } from "@/lib/types";
 
 export async function GET(
@@ -95,8 +96,10 @@ export async function GET(
       can_show_score: canShowScore,
       can_show_answers: canShowAnswers,
       hide_answer_for_wrong: Boolean(cfg.hide_answer_for_wrong),
+      hide_leaderboard: Boolean(cfg.hide_leaderboard),
+      lab_mode: Boolean(cfg.lab_mode),
       duration_seconds: durationSeconds,
-      correct_count: correctCount,
+      correct_count: canShowScore || canShowAnswers ? correctCount : null,
       total_questions: totalQuestions,
       reset_numbering_per_group: Boolean(cfg.reset_numbering_per_group),
       groups: examData?.groups ?? [],
@@ -133,7 +136,7 @@ export async function PATCH(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT a.*, e.owner_id
+      `SELECT a.*, e.owner_id, e.title AS exam_title, e.code AS exam_code
        FROM exam_attempts a
        JOIN exams e ON e.id = a.exam_id
        WHERE a.id = ?`
@@ -214,6 +217,16 @@ export async function PATCH(
      SET score = ?, detail_json = ?, teacher_comment = ?, graded_at = ?
      WHERE id = ?`
   ).run(newScore, JSON.stringify(updatedDetails), teacherComment, gradedAt, attemptId);
+
+  if (row.user_id && String(row.user_id) !== user.id) {
+    createNotification({
+      userId: String(row.user_id),
+      type: "grade",
+      title: "Giáo viên đã chấm bài thi",
+      body: `${String(row.exam_title || "Đề thi")} - Điểm: ${newScore}/${Number(row.max_score || 0)}`,
+      link: `/exam/${String(row.exam_code)}/result/${attemptId}`,
+    });
+  }
 
   return NextResponse.json({
     ok: true,

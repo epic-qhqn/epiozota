@@ -14,6 +14,7 @@ Handles standard Azota conventions AND real-world messy Vietnamese exams:
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from typing import Any, Optional
 
@@ -49,6 +50,7 @@ _GROUP_HEADER_RE = re.compile(
     r"|PHẦN\s+(?:[IVX\d]+|TRẮC\s*NGHIỆM|TỰ\s*LUẬN)\s*$"
     r"|PART\s+\d+[\.:\s].*"
     r"|Read\s+the\s+following\s+(?:passage|leaflet|advertisement|announcement|text|article)\b.*"
+    r"|Mark\s+the\s+letter\s+A,\s*B,\s*C,?\s*(?:or\s+D\b).*"
     r"|Câu\s+hỏi\s+chùm\b.*"
     r")$",
     re.IGNORECASE,
@@ -74,9 +76,9 @@ _EXPLANATION_RE = re.compile(r"^(Lời\s*giải|Hướng\s*dẫn\s*giải|Giải
 _INLINE_ANS_MCQ_RE = re.compile(r"^(?:Đáp\s*án(?:\s*đúng)?\s*[:\.]?\s*|Chọn\s+(?:đáp\s*án\s*)?)([A-H])(?:\b|\.)", re.IGNORECASE)
 _INLINE_ANS_SHORT_RE = re.compile(r"^(?:Đáp\s*án|Đáp\s*số|Kết\s*quả)\s*[:\.]\s*(.+)$", re.IGNORECASE)
 _INLINE_OPT_SPLIT_RE = re.compile(r"(?:^|(?<=[\s\t\.\?\!,;:])|(?<=[a-zà-ỹ0-9\)]))\s*(\*?)\s*([A-H])([\.\)])\s*", re.DOTALL)
-_INLINE_TF_SPLIT_RE = re.compile(r"(?:^|(?<=[\s\t\.\?\!,;:])|(?<=[a-zà-ỹ0-9\)]))\s*(\*?)\s*([a-d])\)\s*", re.DOTALL)
+_INLINE_TF_SPLIT_RE = re.compile(r"(?:^|(?<=[\s\t\.\?\!,;:])|(?<=[a-zà-ỹ0-9\)]))\s*(\*?)\s*([a-h])\)\s*", re.DOTALL)
 _COG_LEVEL_RE = re.compile(r"\b(NB|TH|VD|VDC)\b", re.IGNORECASE)
-_POINTS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*điểm", re.IGNORECASE)
+_POINTS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:điểm|đ)\b", re.IGNORECASE)
 _INSTRUCTION_LINE_RE = re.compile(
     r"^(?:Học\s*sinh\s+trả\s*lời|Thí\s*sinh\s+trả\s*lời|Mỗi\s+câu\s+(?:\d+(?:[.,]\d+)?\s+điểm|hỏi)|Họ\s+và\s+tên\s*:|Chọn\s+đáp\s+án|Trong\s+mỗi\s+ý|Mark\s+the\s+letter|Listen\s+to)",
     re.IGNORECASE,
@@ -410,7 +412,7 @@ def _parse_options_from_table(tbl: TableIR) -> list[ParsedOption]:
 
 def _parse_tf_from_table(tbl: TableIR) -> list[ParsedSubItem]:
     items: list[ParsedSubItem] = []
-    pat = re.compile(r"^\s*([a-d])\)\s*(.*)$", re.DOTALL | re.IGNORECASE)
+    pat = re.compile(r"^\s*([a-h])\)\s*(.*)$", re.DOTALL | re.IGNORECASE)
     for r_idx, row in enumerate(tbl.rows):
         if r_idx == 0 and any(w in row[0].text.lower() for w in ("phát biểu", "mệnh đề", "nội dung")):
             continue
@@ -469,6 +471,7 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
     }
     cur_sec = "mcq"
     in_answer_expl = False
+    cur_expl_q: Optional[str] = None
     for b in blocks:
         if b.kind == "paragraph":
             t = b.text.strip()
@@ -488,11 +491,20 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
             if hint:
                 cur_sec = hint
                 in_answer_expl = False
+                cur_expl_q = None
                 continue
-            if _EXPLANATION_RE.match(t):
+            if _EXPLANATION_RE.match(t) or re.match(r"^HƯỚNG\s*DẪN\s*GIẢI\b", t, re.IGNORECASE):
                 in_answer_expl = True
+                cur_expl_q = None
                 continue
             if in_answer_expl:
+                mq = re.match(r"^(?:Câu\s*)?(\d+)\s*[:\.]", t, re.IGNORECASE)
+                if mq:
+                    cur_expl_q = mq.group(1)
+                if cur_expl_q:
+                    mc = re.search(r"(?:\u2192|=>)?\s*Chọn(?:\s+đáp\s+án)?\s+([A-H])\b", t, re.IGNORECASE)
+                    if mc:
+                        out["mcq"].setdefault(cur_expl_q, mc.group(1).upper())
                 continue
             if cur_sec == "mcq":
                 for m in re.finditer(r"(?:Câu\s*)?(\d+)\s*[-:\.\)]\s*([A-H])\b", t, re.IGNORECASE):
@@ -508,7 +520,7 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
                 if m:
                     qn, rest = m.group(1), m.group(2)
                     tf_map: dict[str, bool] = {}
-                    for sm in re.finditer(r"([a-d])[\)\-\:\s]+(đúng|sai|đ|s|d)\b", rest, re.IGNORECASE):
+                    for sm in re.finditer(r"([a-h])[\)\-\:\s]+(đúng|sai|đ|s|d)\b", rest, re.IGNORECASE):
                         tf_map[sm.group(1).lower()] = sm.group(2).lower() in ("đúng", "đ", "d")
                     if tf_map:
                         out["true_false"][qn] = tf_map
@@ -518,6 +530,17 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
             if not tbl.rows:
                 continue
             rows = [[c.text.strip() for c in r] for r in tbl.rows]
+            # Pattern 0: Grid answer table where cells are like "1-D", "2-C", "50-A"
+            grid_pairs: list[tuple[str, str]] = []
+            for r in rows:
+                for cell_t in r:
+                    gm = re.match(r"^(?:Câu\s*)?(\d+)\s*[-:\.\)]\s*([A-H])$", cell_t.strip(), re.I)
+                    if gm:
+                        grid_pairs.append((gm.group(1), gm.group(2).upper()))
+            if len(grid_pairs) >= 3:
+                for qn, val in grid_pairs:
+                    out["mcq"][qn] = val
+                continue
             # Pattern 1: Paired horizontal MCQ / Short-answer rows (supports 2 rows OR 4, 6, ... rows!)
             if len(rows) >= 2 and len(rows) % 2 == 0 and cur_sec == "mcq":
                 all_pair_rows = True
@@ -584,14 +607,14 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
                         for r in rows[1:]:
                             if col >= len(r):
                                 continue
-                            cm = re.match(r"^([a-d])[\)\.\-:\s]+(đúng|sai|đ|s|d)\b", r[col].strip(), re.I)
+                            cm = re.match(r"^([a-h])[\)\.\-:\s]+(đúng|sai|đ|s|d)\b", r[col].strip(), re.I)
                             if cm:
                                 tf_map[cm.group(1).lower()] = cm.group(2).lower() in ("đúng", "đ", "d")
                         if tf_map:
                             out["true_false"][qn] = tf_map
                     continue
                 if len(header) >= 2 and re.match(r"^câu\s*\d+\.?$", header[1], re.I):
-                    # Columns are questions, rows are a, b, c, d
+                    # Columns are questions, rows are a, b, c, d...
                     for col in range(1, len(header)):
                         qn = re.sub(r"\D+", "", header[col])
                         if not qn:
@@ -600,7 +623,7 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
                         for r in rows[1:]:
                             if col >= len(r) or not r:
                                 continue
-                            mk = re.match(r"^([a-d])", r[0].strip(), re.I)
+                            mk = re.match(r"^([a-h])", r[0].strip(), re.I)
                             val = r[col].strip().lower()
                             if mk and val in ("đúng", "sai", "đ", "s", "d"):
                                 tf_map[mk.group(1).lower()] = val in ("đúng", "đ", "d")
@@ -616,7 +639,7 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
                         tf_map = {}
                         for col in range(1, len(r)):
                             h_lbl = header[col].strip().lower() if col < len(header) else ""
-                            mk = re.match(r"^([a-d])", h_lbl) or None
+                            mk = re.match(r"^([a-h])", h_lbl) or None
                             key = mk.group(1) if mk else chr(ord("a") + col - 1)
                             val = r[col].strip().lower()
                             if val in ("đúng", "sai", "đ", "s", "d"):
@@ -637,6 +660,10 @@ def _parse_answer_section(blocks: list[BlockIR]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _norm_nfc(s: str) -> str:
+    return unicodedata.normalize("NFC", s) if s else ""
+
+
 def parse_blocks_to_result(
     blocks: list[BlockIR],
     filename: str,
@@ -645,6 +672,22 @@ def parse_blocks_to_result(
     media: list[MediaAsset],
     ole_summary: dict[str, int],
 ) -> ParseResult:
+    # Ensure NFC normalization across all block texts and text segments (handles combining Vietnamese Unicode)
+    for _blk in blocks:
+        if _blk.text:
+            _blk.text = _norm_nfc(_blk.text)
+        for _seg in _blk.segments:
+            if _seg.kind == "text" and _seg.text:
+                _seg.text = _norm_nfc(_seg.text)
+        if _blk.table:
+            for _row in _blk.table.rows:
+                for _cell in _row:
+                    if _cell.text:
+                        _cell.text = _norm_nfc(_cell.text)
+                    for _seg in _cell.segments:
+                        if _seg.kind == "text" and _seg.text:
+                            _seg.text = _norm_nfc(_seg.text)
+
     table_stats: Counter[str] = Counter()
     all_marker_reasons: Counter[str] = Counter()
 
@@ -663,6 +706,36 @@ def parse_blocks_to_result(
         if has_ans:
             answer_section_start = idx + 1
             break
+
+    # Fallback: detect standalone answer section header (ĐÁP ÁN / BẢNG ĐÁP ÁN) without HẾT marker
+    if answer_section_start is None:
+        saw_q_before = False
+        for idx, b in enumerate(blocks):
+            if b.kind != "paragraph":
+                continue
+            bt = b.text.strip()
+            if _QUESTION_START_RE.match(bt) or _QUESTION_START_ALT_RE.match(bt):
+                saw_q_before = True
+                continue
+            if saw_q_before and len(bt) <= 80 and _ANSWER_SECTION_START_RE.match(bt):
+                look = blocks[idx + 1 : idx + 9]
+                ans_hits = 0
+                for lb in look:
+                    if lb.kind == "table" and lb.table:
+                        cell_hits = sum(
+                            1
+                            for r in lb.table.rows
+                            for c in r
+                            if re.match(r"^(?:Câu\s*)?\d+\s*[-:\.\)]\s*[A-H]$", c.text.strip(), re.I)
+                        )
+                        if cell_hits >= 3 or classify_table(lb.table, after_het=True) == "ANSWER_TABLE":
+                            ans_hits = 3
+                            break
+                    elif lb.kind == "paragraph":
+                        ans_hits += len(re.findall(r"(?:Câu\s*)?\d+\s*[-:\.\)]\s*[A-H]\b", lb.text, re.I))
+                if ans_hits >= 3:
+                    answer_section_start = idx
+                    break
 
     content_blocks = blocks[: answer_section_start] if answer_section_start is not None else blocks
     answer_blocks = blocks[answer_section_start:] if answer_section_start is not None else []
@@ -735,7 +808,41 @@ def parse_blocks_to_result(
             elif len(cur_q.options) not in (4,):
                 cur_q.warnings.append(f"Số phương án bất thường: {len(cur_q.options)}.")
                 conf -= 0.1
+
+            # Guard against English pronunciation questions where every option has an underlined word letter
+            ul_opts = [o for o in cur_q.options if o.marker_reason == "underline"]
+            if len(ul_opts) >= 2:
+                letter_ul_opts = []
+                for o in ul_opts:
+                    # Option marker underline is valid only if the key letter itself is underlined in a unique option
+                    if o.marker_reason == "underline" and any(
+                        s.kind == "text" and s.underline and re.search(rf"\b{o.key}[\.\)]", s.text)
+                        for s in o.segments
+                    ):
+                        letter_ul_opts.append(o)
+                if len(letter_ul_opts) == 1:
+                    for o in ul_opts:
+                        if o is not letter_ul_opts[0]:
+                            o.is_correct = False
+                            o.marker_reason = None
+                else:
+                    for o in ul_opts:
+                        o.is_correct = False
+                        o.marker_reason = None
+
             correct_opts = [o for o in cur_q.options if o.is_correct]
+            # Conservative unique-bold fallback when no other marker or answer section exists
+            if not correct_opts and not has_answer_section and len(cur_q.options) >= 2:
+                bold_opts = []
+                for o in cur_q.options:
+                    body_segs = [s for s in o.segments if s.kind == "text" and s.text.strip()]
+                    if body_segs and all(s.bold for s in body_segs):
+                        bold_opts.append(o)
+                if len(bold_opts) == 1:
+                    bold_opts[0].is_correct = True
+                    bold_opts[0].marker_reason = "bold"
+                    correct_opts = bold_opts
+
             for o in correct_opts:
                 if o.marker_reason:
                     all_marker_reasons[o.marker_reason] += 1
@@ -802,15 +909,17 @@ def parse_blocks_to_result(
                 cur_q.sub_items.extend(sub_items)
                 cur_q.type = "true_false"
             else:
-                # Check if rest_segs has inline MCQ options
+                # Check if rest_segs has inline MCQ options (including single leading "A. foo" on Question N line)
                 opts = _extract_inline_options(rest_segs, "A")
-                if opts and len(opts) >= 2:
+                rest_trimmed = _segs_text(rest_segs).lstrip()
+                starts_with_opt_a = bool(re.match(r"^\*?A[\.\)]\s*", rest_trimmed))
+                if opts and (len(opts) >= 2 or (len(opts) == 1 and opts[0].key == "A" and starts_with_opt_a)):
                     cur_q.options.extend(opts)
                     cur_q.type = "mcq"
                 else:
-                    # Also strip leading "(0,25 điểm)" inside stem if present
+                    # Also strip leading "(0,25 điểm)" / "(4đ)" inside stem if present
                     rt = _segs_text(rest_segs).strip()
-                    pm2 = re.match(r"^\((\d+(?:[.,]\d+)?)\s*điểm\)\s*", rt, re.IGNORECASE)
+                    pm2 = re.match(r"^\((\d+(?:[.,]\d+)?)\s*(?:điểm|đ)\)\s*", rt, re.IGNORECASE)
                     if pm2 and cur_q.points is None:
                         cur_q.points = float(pm2.group(1).replace(",", "."))
                         rest_segs = _slice_segments_by_char_range(rest_segs, pm2.end(), len(_segs_text(rest_segs)))
@@ -1204,6 +1313,26 @@ def parse_blocks_to_result(
             suggestion="Xem nhanh trong Editor hoặc bấm 'Nhờ AI sửa riêng các câu lỗi' để tiết kiệm quota.",
             question_ids=low_conf_q_ids[:30],
         ))
+
+    if total_q == 0:
+        joined_upper = " ".join(b.text for b in blocks if b.kind == "paragraph" and b.text).upper()
+        omr_keywords = ("PHIẾU TRẢ LỜI", "PHIẾU TÔ", "SỐ BÁO DANH", "MÃ ĐỀ THI")
+        if any(kw in joined_upper for kw in omr_keywords) or "phiếu" in filename.lower() or "phieu" in filename.lower():
+            issues.append(PrecheckIssue(
+                severity="warning",
+                code="OMR_BUBBLE_SHEET_DETECTED",
+                message="File này là phiếu tô trắc nghiệm (OMR), không chứa nội dung câu hỏi.",
+                suggestion="Hãy tải lên file đề thi (.docx/.pdf) hoặc bảng đáp án Excel (.xlsx).",
+            ))
+            guidance.append("File này giống phiếu tô đáp án OMR - hãy dùng file đề thi hoặc bảng đáp án Excel.")
+        else:
+            issues.append(PrecheckIssue(
+                severity="warning",
+                code="NO_QUESTIONS_DETECTED",
+                message="Không tìm thấy câu hỏi nào trong file.",
+                suggestion="Kiểm tra định dạng Câu 1:, Câu 2: hoặc thử file gốc khác.",
+            ))
+            guidance.append("Không tìm thấy câu hỏi theo chuẩn Câu 1:, Câu 2: - hãy kiểm tra nội dung file.")
 
     overall_conf = round(sum(confs) / len(confs), 2) if confs else 0.0
 

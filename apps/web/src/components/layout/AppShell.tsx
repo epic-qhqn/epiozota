@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Bell,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -15,6 +14,7 @@ import {
   Landmark,
   Layers,
   LogOut,
+  Menu,
   MessageSquare,
   Palette,
   RefreshCw,
@@ -23,13 +23,16 @@ import {
   Shield,
   User as UserIcon,
   Users,
+  X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import { Drawer } from "vaul";
 import type { UserDTO } from "@/lib/types";
 import { AuthModal } from "../auth/AuthModal";
 import { BrandLogo } from "./BrandLogo";
+import { NotificationBell } from "./NotificationBell";
 import { QuickSearchModal } from "./QuickSearchModal";
 
 export function AppShell({
@@ -50,6 +53,8 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
+  const [showMobileTheme, setShowMobileTheme] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [uiScale, setUiScale] = useState<"md" | "lg">("md");
   const [uiBorder, setUiBorder] = useState<"soft" | "md" | "strong">("md");
   const [uiContrast, setUiContrast] = useState<"normal" | "high">("normal");
@@ -222,6 +227,7 @@ export function AppShell({
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     setMenuOpen(false);
+    window.dispatchEvent(new Event("epiozota:auth-change"));
     router.refresh();
   };
 
@@ -287,6 +293,19 @@ export function AppShell({
   };
 
   const isStudent = user?.role === "student";
+  const isTeacherOnlyPath =
+    pathname === "/exams" ||
+    pathname.startsWith("/exams/") ||
+    pathname === "/assignments" ||
+    pathname.startsWith("/assignments/") ||
+    pathname === "/classes" ||
+    pathname.startsWith("/classes/") ||
+    pathname === "/bank" ||
+    pathname.startsWith("/bank/") ||
+    pathname === "/teachers" ||
+    pathname.startsWith("/teachers/") ||
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/");
 
   const navItems = isStudent
     ? [
@@ -381,10 +400,212 @@ export function AppShell({
           : []),
       ];
 
+  const mobileBottomItems = isStudent
+    ? [
+        { href: "/", icon: Home, label: "Trang chủ", active: pathname === "/" },
+        {
+          href: "/student/assigned",
+          icon: ClipboardList,
+          label: "Được giao",
+          active:
+            pathname.startsWith("/student/assigned") ||
+            pathname.startsWith("/history") ||
+            pathname.startsWith("/exam/"),
+        },
+        {
+          href: "/courses",
+          icon: BookOpen,
+          label: "Khóa học",
+          active: pathname.startsWith("/courses"),
+        },
+        {
+          href: "/student/feed",
+          icon: MessageSquare,
+          label: "Bảng tin",
+          active: pathname.startsWith("/student/feed"),
+        },
+        {
+          href: "/formulas",
+          icon: Calculator,
+          label: "Casio",
+          active: pathname.startsWith("/formulas"),
+        },
+      ]
+    : [
+        { href: "/", icon: Home, label: "Trang chủ", active: pathname === "/" },
+        {
+          href: "/assignments",
+          icon: FileText,
+          label: "Bài tập",
+          active: pathname.startsWith("/assignments"),
+        },
+        {
+          href: "/exams",
+          icon: FolderOpen,
+          label: "Đề thi",
+          active: pathname.startsWith("/exams") || pathname.startsWith("/exam/"),
+        },
+        {
+          href: "/classes",
+          icon: Layers,
+          label: "Lớp học",
+          active: pathname.startsWith("/classes"),
+        },
+      ];
+
+  const renderThemeControls = () => (
+    <div className="space-y-4">
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-xs font-semibold text-azota-text">
+          <span className="inline-flex items-center gap-1.5">
+            <Palette className="w-3.5 h-3.5 text-azota-purple" /> Màu chủ đạo
+          </span>
+          <span className="text-[11px] font-normal text-azota-muted">
+            {uiTheme === "light" ? "Sáng" : uiTheme === "system" ? "Hệ thống" : "Tối"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2.5">
+          {THEME_PALETTES.map((sw) => (
+            <button
+              key={sw.hex}
+              type="button"
+              title={sw.label}
+              onClick={() => applyAccent(sw.hex)}
+              style={{ backgroundColor: sw.hex }}
+              className={`w-8 h-8 rounded-full transition flex items-center justify-center ${
+                accentHex === sw.hex
+                  ? "ring-2 ring-azota-text ring-offset-2 ring-offset-azota-card scale-105"
+                  : "opacity-85 hover:opacity-100"
+              }`}
+            >
+              {accentHex === sw.hex && <span className="w-2 h-2 rounded-full bg-white" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-azota-borderSubtle space-y-2">
+        <div className="text-xs font-medium text-azota-text">Chế độ hiển thị</div>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
+          {(
+            [
+              { id: "light", label: "Sáng" },
+              { id: "dark", label: "Tối" },
+              { id: "system", label: "Hệ thống" },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => applyTheme(m.id)}
+              className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                uiTheme === m.id
+                  ? "bg-azota-card text-azota-text shadow"
+                  : "text-azota-muted hover:text-azota-text"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-azota-text">Độ đậm viền</span>
+        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
+          {(["soft", "md", "strong"] as const).map((b) => (
+            <button
+              key={b}
+              type="button"
+              onClick={() => applyBorder(b)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
+                uiBorder === b ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
+              }`}
+            >
+              {b === "soft" ? "Nhẹ" : b === "md" ? "Vừa" : "Đậm"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-azota-text">Cỡ hiển thị</span>
+        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
+          {(["md", "lg"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => applyScale(s)}
+              className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
+                uiScale === s ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
+              }`}
+            >
+              {s === "md" ? "Vừa" : "Lớn"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-azota-text">Độ rõ chữ</span>
+        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
+          {(["normal", "high"] as const).map((ct) => (
+            <button
+              key={ct}
+              type="button"
+              onClick={() => applyContrast(ct)}
+              className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
+                uiContrast === ct ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
+              }`}
+            >
+              {ct === "normal" ? "Thường" : "Rõ"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-azota-text">Giao diện dịp lễ, Tết</span>
+        <button
+          type="button"
+          onClick={toggleFestive}
+          className={`w-11 h-6 rounded-full transition relative shrink-0 ${
+            festiveMode ? "bg-azota-purple" : "bg-slate-500/50"
+          }`}
+          title="Bật/tắt chế độ Giáng sinh (tuyết rơi + cây thông)"
+        >
+          <span
+            className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${
+              festiveMode ? "left-[22px]" : "left-0.5"
+            }`}
+          />
+        </button>
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-azota-text shrink-0">Độ rộng nội dung</span>
+        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
+          {(["full", "boxed"] as const).map((w) => (
+            <button
+              key={w}
+              type="button"
+              onClick={() => applyWidth(w)}
+              className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap ${
+                uiWidth === w ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
+              }`}
+            >
+              {w === "full" ? "Toàn màn hình" : "Vừa khung"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen flex bg-azota-rail text-azota-text">
-      {/* Left rail with seamless curved active notch matching Azota screenshots */}
-      <aside className="w-[74px] shrink-0 bg-azota-rail flex flex-col items-center pt-4 pb-4 sticky top-0 h-screen z-30 select-none overflow-visible">
+    <div className="min-h-screen flex bg-azota-canvas md:bg-azota-rail text-azota-text">
+      {/* Desktop-only left rail with seamless curved active notch matching Azota */}
+      <aside className="hidden md:flex w-[74px] shrink-0 bg-azota-rail flex-col items-center pt-4 pb-4 sticky top-0 h-screen z-30 select-none overflow-visible">
         <Link
           href="/"
           className="mb-6 flex items-center justify-center w-10 h-10 rounded-[13px] bg-black/30 hover:bg-black/45 border border-white/15 hover:scale-105 transition"
@@ -431,151 +652,8 @@ export function AppShell({
           {showTheme && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowTheme(false)} />
-              <div className="absolute left-[68px] bottom-2 z-50 w-[310px] rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl space-y-4">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-azota-text">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Palette className="w-3.5 h-3.5 text-azota-purple" /> Màu chủ đạo
-                    </span>
-                    <span className="text-[11px] font-normal text-azota-muted">
-                      {uiTheme === "light" ? "Sáng" : uiTheme === "system" ? "Hệ thống" : "Tối"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {THEME_PALETTES.map((sw) => (
-                      <button
-                        key={sw.hex}
-                        type="button"
-                        title={sw.label}
-                        onClick={() => applyAccent(sw.hex)}
-                        style={{ backgroundColor: sw.hex }}
-                        className={`w-8 h-8 rounded-full transition flex items-center justify-center ${
-                          accentHex === sw.hex
-                            ? "ring-2 ring-white ring-offset-2 ring-offset-azota-card scale-105"
-                            : "opacity-85 hover:opacity-100"
-                        }`}
-                      >
-                        {accentHex === sw.hex && <span className="w-2 h-2 rounded-full bg-white" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-azota-borderSubtle space-y-2">
-                  <div className="text-xs font-medium text-azota-text">Chế độ hiển thị</div>
-                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-                    {(
-                      [
-                        { id: "light", label: "Sáng" },
-                        { id: "dark", label: "Tối" },
-                        { id: "system", label: "Hệ thống" },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => applyTheme(m.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                          uiTheme === m.id
-                            ? "bg-azota-card text-azota-text shadow"
-                            : "text-azota-muted hover:text-azota-text"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-azota-text">Độ đậm viền</span>
-                  <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-                    {(["soft", "md", "strong"] as const).map((b) => (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => applyBorder(b)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                          uiBorder === b ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-                        }`}
-                      >
-                        {b === "soft" ? "Nhẹ" : b === "md" ? "Vừa" : "Đậm"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-azota-text">Cỡ hiển thị</span>
-                  <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-                    {(["md", "lg"] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => applyScale(s)}
-                        className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                          uiScale === s ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-                        }`}
-                      >
-                        {s === "md" ? "Vừa" : "Lớn"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-azota-text">Độ rõ chữ</span>
-                  <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-                    {(["normal", "high"] as const).map((ct) => (
-                      <button
-                        key={ct}
-                        type="button"
-                        onClick={() => applyContrast(ct)}
-                        className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                          uiContrast === ct ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-                        }`}
-                      >
-                        {ct === "normal" ? "Thường" : "Rõ"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-azota-text">Giao diện dịp lễ, Tết</span>
-                  <button
-                    type="button"
-                    onClick={toggleFestive}
-                    className={`w-11 h-6 rounded-full transition relative shrink-0 ${
-                      festiveMode ? "bg-azota-purple" : "bg-slate-500/50"
-                    }`}
-                    title="Bật/tắt chế độ Giáng sinh (tuyết rơi + cây thông)"
-                  >
-                    <span
-                      className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${
-                        festiveMode ? "left-[22px]" : "left-0.5"
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-azota-text shrink-0">Độ rộng nội dung</span>
-                  <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-                    {(["full", "boxed"] as const).map((w) => (
-                      <button
-                        key={w}
-                        type="button"
-                        onClick={() => applyWidth(w)}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap ${
-                          uiWidth === w ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-                        }`}
-                      >
-                        {w === "full" ? "Toàn màn hình" : "Vừa khung"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              <div className="absolute left-[68px] bottom-2 z-50 w-[310px] rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl">
+                {renderThemeControls()}
               </div>
             </>
           )}
@@ -688,75 +766,95 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main container with smooth curved top-left corner */}
-      <div className="flex-1 flex flex-col min-w-0 pt-2 pr-2 pb-2 bg-azota-rail">
-        <div className="flex-1 flex flex-col min-w-0 bg-azota-canvas rounded-tl-[28px] rounded-tr-[22px] rounded-bl-[24px] rounded-br-[22px] border border-white/[0.06] overflow-x-clip shadow-card">
+      {/* Main container with smooth curved top-left corner on desktop */}
+      <div className="flex-1 flex flex-col min-w-0 md:pt-2 md:pr-2 md:pb-2 bg-azota-canvas md:bg-azota-rail">
+        <div className="flex-1 flex flex-col min-w-0 bg-azota-canvas md:rounded-tl-[28px] md:rounded-tr-[22px] md:rounded-bl-[24px] md:rounded-br-[22px] md:border md:border-white/[0.06] overflow-x-clip md:shadow-card">
           {/* Topbar */}
-          <header className="h-[64px] shrink-0 px-6 bg-azota-canvas/90 backdrop-blur border-b border-azota-borderSubtle/80 rounded-tl-[28px] rounded-tr-[22px] flex items-center justify-between gap-4 sticky top-0 z-20">
-            <div className="flex items-center gap-3 min-w-0">
+          <header className="h-[56px] md:h-[64px] shrink-0 px-3 sm:px-6 bg-azota-canvas/95 backdrop-blur border-b border-azota-borderSubtle/80 md:rounded-tl-[28px] md:rounded-tr-[22px] flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="md:hidden p-2 -ml-1 rounded-xl text-azota-text hover:bg-azota-pill transition shrink-0"
+                aria-label="Mở menu điều hướng"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
               {backHref ? (
                 <Link
                   href={backHref}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-200 hover:text-white transition"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-azota-text hover:text-azota-purple transition truncate"
                 >
                   <span>&lt;</span>
-                  <span>{backLabel}</span>
+                  <span className="truncate">{backLabel}</span>
                 </Link>
               ) : (
-                <span className="text-base font-bold tracking-tight text-white">
-                  Epiozota
-                </span>
+                <Link href="/" className="inline-flex items-center gap-2 min-w-0">
+                  <span className="md:hidden w-7 h-7 rounded-lg bg-azota-purple flex items-center justify-center shrink-0">
+                    <BrandLogo className="w-5 h-5" />
+                  </span>
+                  <span className="text-base font-bold tracking-tight text-azota-text truncate">
+                    Epiozota
+                  </span>
+                </Link>
               )}
             </div>
 
             {headerCenter && <div className="hidden md:flex items-center">{headerCenter}</div>}
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowSearch(true)}
-                className="hidden md:flex items-center gap-2.5 h-9 px-3.5 rounded-xl bg-azota-card/80 hover:bg-azota-card border border-azota-border/80 text-xs text-azota-muted hover:text-slate-200 transition w-64"
+                className="hidden md:flex items-center gap-2.5 h-9 px-3.5 rounded-xl bg-azota-card/80 hover:bg-azota-card border border-azota-border/80 text-xs text-azota-muted hover:text-azota-text transition w-64"
                 title="Tra cứu nhanh (Ctrl + K)"
               >
                 <Search className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate flex-1 text-left">
                   {isStudent ? "Tìm bài, khóa học, giáo viên..." : "Tra cứu mã đề, link đề..."}
                 </span>
-                <kbd className="px-1.5 py-0.5 rounded-md bg-azota-canvas border border-azota-borderSubtle text-[10px] font-mono text-slate-400">
+                <kbd className="px-1.5 py-0.5 rounded-md bg-azota-canvas border border-azota-borderSubtle text-[10px] font-mono text-azota-muted">
                   Ctrl K
                 </kbd>
               </button>
               <button
                 type="button"
                 onClick={() => setShowSearch(true)}
-                className="md:hidden p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 transition"
+                className="md:hidden p-2 rounded-xl text-azota-muted hover:text-azota-text hover:bg-azota-pill transition"
                 title="Tra cứu nhanh"
+                aria-label="Tra cứu nhanh"
               >
                 <Search className="w-[18px] h-[18px]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMobileTheme(true)}
+                className="md:hidden p-2 rounded-xl text-azota-muted hover:text-azota-text hover:bg-azota-pill transition"
+                title="Tùy chỉnh giao diện"
+                aria-label="Tùy chỉnh giao diện"
+              >
+                <Palette className="w-[18px] h-[18px]" />
               </button>
 
               {user?.role !== "student" && (
                 <Link
                   href="/exams/new"
-                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white shadow-glowPurple transition"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold shadow-glowPurple transition"
+                  style={{ color: "#ffffff" }}
                 >
                   <FilePlus2 className="w-3.5 h-3.5" />
                   <span>Tạo đề thi</span>
                 </Link>
               )}
 
-              <button
-                className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition"
-                title="Thông báo"
-              >
-                <Bell className="w-[18px] h-[18px]" />
-              </button>
+              <NotificationBell user={user} />
 
               {user ? (
                 <div className="relative">
                   <button
                     onClick={() => setMenuOpen((v) => !v)}
-                    className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-xl hover:bg-white/5 border border-transparent hover:border-azota-borderSubtle transition"
+                    className="flex items-center gap-2 pl-1 pr-1.5 sm:pr-2 py-1 rounded-xl hover:bg-azota-pill/60 border border-transparent hover:border-azota-borderSubtle transition"
                   >
                     {user.avatar_url ? (
                       <img
@@ -765,19 +863,22 @@ export function AppShell({
                         className="w-8 h-8 rounded-full border border-purple-400/50 object-cover"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500/40 to-blue-500/40 border border-purple-400/50 flex items-center justify-center text-xs font-bold text-white">
+                      <div
+                        className="w-8 h-8 rounded-full bg-azota-purple flex items-center justify-center text-xs font-bold"
+                        style={{ color: "#ffffff" }}
+                      >
                         {user.display_name.slice(0, 1).toUpperCase()}
                       </div>
                     )}
                     <div className="text-left hidden sm:block leading-tight">
-                      <div className="text-sm font-semibold text-white max-w-[140px] truncate">
+                      <div className="text-sm font-semibold text-azota-text max-w-[140px] truncate">
                         {user.display_name}
                       </div>
                       <div className="text-[11px] text-azota-muted">
                         {user.role === "student" ? "Học sinh" : "Giáo viên"}
                       </div>
                     </div>
-                    <ChevronDown className="w-4 h-4 text-azota-muted" />
+                    <ChevronDown className="hidden sm:block w-4 h-4 text-azota-muted" />
                   </button>
 
                   {menuOpen && (
@@ -906,34 +1007,288 @@ export function AppShell({
               ) : (
                 <button
                   onClick={() => setShowAuth(true)}
-                  className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white transition"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 h-9 px-2.5 sm:px-3.5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs sm:text-sm font-medium text-azota-text transition"
                 >
                   <UserIcon className="w-4 h-4 text-azota-muted" />
-                  <span>Đăng nhập</span>
+                  <span className="hidden sm:inline">Đăng nhập</span>
                 </button>
               )}
             </div>
           </header>
 
-          <main className="flex-1 min-w-0">
+          <main className="flex-1 min-w-0 pb-20 md:pb-0">
             {authErrorMsg && (
-              <div className="max-w-4xl mx-auto px-6 pt-4">
-                <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3">
+              <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-4">
+                <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-3">
                   <span>{authErrorMsg}</span>
                   <button
                     type="button"
                     onClick={() => setAuthErrorMsg("")}
-                    className="text-rose-200 hover:text-white font-semibold shrink-0"
+                    className="text-rose-300 hover:text-azota-text font-semibold shrink-0"
                   >
                     Đóng
                   </button>
                 </div>
               </div>
             )}
-            {children}
+            {isStudent && isTeacherOnlyPath ? (
+              <div className="max-w-lg mx-auto px-4 py-16">
+                <div className="rounded-2xl bg-azota-card border border-azota-border p-8 text-center space-y-4 shadow-card">
+                  <div className="w-12 h-12 rounded-2xl bg-azota-purple/15 text-azota-purple flex items-center justify-center mx-auto">
+                    <Shield className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-lg font-bold text-azota-text">Khu vực dành cho Giáo viên</h2>
+                    <p className="text-xs text-azota-muted leading-relaxed">
+                      Bạn đang ở chế độ Học sinh nên không thể truy cập trang quản lý này. Hãy quay lại trang chủ học sinh hoặc chuyển sang màn giáo viên.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <Link
+                      href="/"
+                      className="h-9 px-4 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-azota-text inline-flex items-center justify-center"
+                    >
+                      Về trang chủ học sinh
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={onClickEnterTeacher}
+                      disabled={switchingMode}
+                      className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold inline-flex items-center justify-center disabled:opacity-60"
+                      style={{ color: "#ffffff" }}
+                    >
+                      Vào màn giáo viên
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              children
+            )}
           </main>
         </div>
       </div>
+
+      {/* Azota Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Điều hướng di động"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-azota-card/95 backdrop-blur border-t border-azota-borderSubtle"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-5 h-16 px-1">
+          {mobileBottomItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={`mob-${item.href}`}
+                href={item.href}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition rounded-xl my-1 ${
+                  item.active ? "text-azota-purple font-semibold" : "text-azota-muted hover:text-azota-text"
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center w-9 h-6 rounded-full transition ${
+                    item.active ? "bg-azota-purple/15" : ""
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px]" strokeWidth={item.active ? 2.2 : 1.7} />
+                </span>
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
+              </Link>
+            );
+          })}
+          {!isStudent && (
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-azota-muted hover:text-azota-text transition rounded-xl my-1"
+            >
+              <span className="flex items-center justify-center w-9 h-6 rounded-full">
+                <Menu className="w-[18px] h-[18px]" strokeWidth={1.7} />
+              </span>
+              <span>Thêm</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {/* Mobile Vaul Navigation Drawer */}
+      <Drawer.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen} direction="left">
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
+          <Drawer.Content className="fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] bg-azota-card border-r border-azota-border flex flex-col outline-none shadow-2xl">
+            <Drawer.Title className="sr-only">Menu điều hướng Epiozota</Drawer.Title>
+            <div className="h-[58px] px-4 border-b border-azota-borderSubtle flex items-center justify-between gap-2 shrink-0">
+              <Link
+                href="/"
+                onClick={() => setMobileNavOpen(false)}
+                className="inline-flex items-center gap-2.5"
+              >
+                <BrandLogo className="w-7 h-7" />
+                <span className="text-base font-bold text-azota-text">Epiozota</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                className="p-1.5 rounded-xl text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+                aria-label="Đóng menu"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              {user && (
+                <div className="rounded-2xl bg-azota-canvas border border-azota-borderSubtle p-3 flex items-center gap-3">
+                  <div
+                    className="w-9 h-9 rounded-full bg-azota-purple flex items-center justify-center text-sm font-bold shrink-0"
+                    style={{ color: "#ffffff" }}
+                  >
+                    {user.display_name.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-azota-text truncate">
+                      {user.display_name}
+                    </div>
+                    <div className="text-[11px] text-azota-muted">
+                      {user.role === "student" ? "Chế độ Học sinh" : "Chế độ Giáo viên"}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {user?.role !== "student" && (
+                <Link
+                  href="/exams/new"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="w-full h-10 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-sm font-semibold flex items-center justify-center gap-2 shadow-glowPurple"
+                  style={{ color: "#ffffff" }}
+                >
+                  <FilePlus2 className="w-4 h-4" />
+                  <span>Tạo đề thi mới</span>
+                </Link>
+              )}
+
+              <div className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={`drawer-${item.href}`}
+                      href={item.href}
+                      onClick={() => setMobileNavOpen(false)}
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+                        item.active
+                          ? "bg-azota-purple/15 text-azota-purple font-semibold"
+                          : "text-azota-text hover:bg-azota-pill"
+                      }`}
+                    >
+                      <Icon className="w-[18px] h-[18px] shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-azota-borderSubtle space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setShowMobileTheme(true);
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-azota-text hover:bg-azota-pill"
+                >
+                  <Palette className="w-[18px] h-[18px] text-azota-purple shrink-0" />
+                  <span>Tùy chỉnh giao diện</span>
+                </button>
+                {user && user.role === "student" && (
+                  <button
+                    type="button"
+                    disabled={switchingMode}
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      onClickEnterTeacher();
+                    }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-azota-purple hover:bg-azota-pill"
+                  >
+                    <Users className="w-[18px] h-[18px] shrink-0" />
+                    <span>Vào màn giáo viên</span>
+                  </button>
+                )}
+                {user && user.role !== "student" && (
+                  <button
+                    type="button"
+                    disabled={switchingMode}
+                    onClick={() => {
+                      setMobileNavOpen(false);
+                      void handleSwitchMode("student");
+                    }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-azota-purple hover:bg-azota-pill"
+                  >
+                    <BookOpen className="w-[18px] h-[18px] shrink-0" />
+                    <span>Vào màn học sinh</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {user ? (
+              <div className="p-3 border-t border-azota-borderSubtle">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    void handleLogout();
+                  }}
+                  className="w-full flex items-center justify-center gap-2 h-10 rounded-xl bg-rose-500/10 border border-rose-500/25 text-sm font-medium text-rose-400"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Đăng xuất</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-3 border-t border-azota-borderSubtle">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setShowAuth(true);
+                  }}
+                  className="w-full h-10 rounded-xl bg-azota-purple text-sm font-semibold"
+                  style={{ color: "#ffffff" }}
+                >
+                  Đăng nhập
+                </button>
+              </div>
+            )}
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
+
+      {/* Mobile Vaul Theme Bottom Sheet */}
+      <Drawer.Root open={showMobileTheme} onOpenChange={setShowMobileTheme}>
+        <Drawer.Portal>
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col outline-none shadow-2xl">
+            <div className="mx-auto mt-3 mb-1 h-1.5 w-12 rounded-full bg-azota-border" />
+            <div className="px-5 py-2 border-b border-azota-borderSubtle flex items-center justify-between">
+              <Drawer.Title className="text-sm font-bold text-azota-text">
+                Tùy chỉnh giao diện
+              </Drawer.Title>
+              <button
+                type="button"
+                onClick={() => setShowMobileTheme(false)}
+                className="p-1.5 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="overflow-y-auto px-5 py-4 pb-8">{renderThemeControls()}</div>
+          </Drawer.Content>
+        </Drawer.Portal>
+      </Drawer.Root>
 
       {showSearch && (
         <QuickSearchModal onClose={() => setShowSearch(false)} isStudent={isStudent} />

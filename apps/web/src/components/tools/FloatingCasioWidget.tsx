@@ -1,12 +1,13 @@
 "use client";
 
-import { Calculator, Lock, Maximize2, Volume2, VolumeX, X } from "lucide-react";
+import { Calculator, Lock, Maximize2, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { CasioCalculator } from "./CasioCalculator";
 import { CasioFrame } from "./CasioFrame";
 import {
   CALC_MODELS,
   CALC_SKIN_THEMES,
+  DEFAULT_EMU_MODELS,
   LOCKED_CALC_MODELS,
   normalizeModelId,
   type CalcModelId,
@@ -20,10 +21,16 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
   const [minimized, setMinimized] = useState(false);
   const [lastResult, setLastResult] = useState("0");
   const [model, setModel] = useState<CalcModelId>("580vnx");
-  const [emuModels, setEmuModels] = useState<Partial<Record<CalcModelId, string | null>>>({});
+  const [emuModels, setEmuModels] = useState<Partial<Record<CalcModelId, string | null>>>({
+    ...DEFAULT_EMU_MODELS,
+  });
   const [themeId, setThemeId] = useState("original");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [scale, setScale] = useState(0.82);
+  const [vw, setVw] = useState(1280);
+  const [vh, setVh] = useState(760);
+  const [dragging, setDragging] = useState(false);
+  const [resetNonce, setResetNonce] = useState(0);
   const [pos, setPos] = useState({ right: 20, bottom: 20 });
   const dragRef = useRef<{
     startX: number;
@@ -41,44 +48,75 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
       const s = localStorage.getItem(SOUND_KEY);
       if (s === "0") setSoundEnabled(false);
     } catch {}
+    const onResize = () => {
+      setVw(window.innerWidth);
+      setVh(window.innerHeight);
+    };
+    onResize();
+    window.addEventListener("resize", onResize);
     fetch("/api/calc-emu/models")
       .then((r) => r.json())
       .then((d) => {
-        if (d?.models) setEmuModels(d.models);
+        if (d?.models) {
+          setEmuModels((prev) => ({
+            ...prev,
+            ...(d.models["580vnx"] ? { "580vnx": d.models["580vnx"] } : {}),
+            ...(d.models["570vn"] ? { "570vn": d.models["570vn"] } : {}),
+          }));
+        }
       })
       .catch(() => {});
+    return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  const activeLabel = CALC_MODELS.find((m) => m.id === model)?.shortLabel || "580VNX";
+  const activeEmuId = emuModels[model] || null;
+  const activeSwatch = CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original";
+  const maxScaleW = Math.max(0.45, (vw - 32) / 350);
+  const maxScaleH = Math.max(0.45, (vh - 155) / 640);
+  const effectiveScale = Math.min(scale, maxScaleW, maxScaleH);
+  const frameW = Math.round(330 * effectiveScale);
+  const frameH = Math.round(640 * effectiveScale);
+  const widgetW = frameW + 24;
+  const widgetH = frameH + 110;
+  const clampedRight = Math.min(Math.max(8, pos.right), Math.max(8, vw - widgetW - 8));
+  const clampedBottom = Math.min(Math.max(8, pos.bottom), Math.max(8, vh - widgetH - 64));
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       if (!dragRef.current) return;
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
-      const maxRight = Math.max(12, window.innerWidth - 160);
-      const maxBottom = Math.max(12, window.innerHeight - 100);
+      const maxRight = Math.max(8, window.innerWidth - widgetW - 8);
+      const maxBottom = Math.max(8, window.innerHeight - widgetH - 64);
       setPos({
-        right: Math.min(maxRight, Math.max(12, dragRef.current.startRight - dx)),
-        bottom: Math.min(maxBottom, Math.max(12, dragRef.current.startBottom - dy)),
+        right: Math.min(maxRight, Math.max(8, dragRef.current.startRight - dx)),
+        bottom: Math.min(maxBottom, Math.max(8, dragRef.current.startBottom - dy)),
       });
     };
     const onUp = () => {
+      if (!dragRef.current) return;
       dragRef.current = null;
+      setDragging(false);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     return () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
-  }, []);
+  }, [widgetW, widgetH]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("button")) return;
+    setDragging(true);
     dragRef.current = {
       startX: e.clientX,
       startY: e.clientY,
-      startRight: pos.right,
-      startBottom: pos.bottom,
+      startRight: clampedRight,
+      startBottom: clampedBottom,
     };
   };
 
@@ -106,16 +144,12 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
     });
   };
 
-  const activeLabel = CALC_MODELS.find((m) => m.id === model)?.shortLabel || "580VNX";
-  const activeEmuId = emuModels[model] || null;
-  const activeSwatch = CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original";
-
   return (
     <>
       {minimized && (
         <div
           className="fixed z-50 flex items-center gap-2 rounded-full bg-azota-card border-2 border-azota-purple px-3.5 py-2 shadow-2xl"
-          style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
+          style={{ right: `${clampedRight}px`, bottom: `${Math.min(pos.bottom, Math.max(8, vh - 80))}px` }}
         >
           <button
             type="button"
@@ -148,11 +182,11 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
 
       {/* Keep emulator iframe mounted using CSS hidden when minimized to preserve live state */}
       <div
-        className={`fixed z-50 flex flex-col items-end gap-1.5 ${minimized ? "hidden" : ""}`}
-        style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
+        className={`fixed z-50 flex flex-col items-end gap-1.5 max-w-[calc(100vw-16px)] ${minimized ? "hidden" : ""}`}
+        style={{ right: `${clampedRight}px`, bottom: `${clampedBottom}px` }}
       >
-        {/* Compact toolbar: 5 models + skin dots + sound + size */}
-        <div className="flex flex-wrap items-center justify-end gap-1 rounded-full bg-azota-card/95 backdrop-blur border border-azota-border px-2 py-1 shadow-xl text-[9.5px] font-bold max-w-[440px]">
+        {/* Compact toolbar: models + skin dots + sound + size */}
+        <div className="flex flex-wrap items-center justify-end gap-1 rounded-2xl sm:rounded-full bg-azota-card/95 backdrop-blur border border-azota-border px-2 py-1 shadow-xl text-[9.5px] font-bold whitespace-nowrap max-w-[min(440px,calc(100vw-16px))]">
           {CALC_MODELS.map((m) => (
             <button
               key={m.id}
@@ -172,7 +206,7 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
               type="button"
               disabled
               title={m.reason}
-              className="px-2 py-0.5 rounded-full inline-flex items-center gap-0.5 text-azota-muted opacity-55 cursor-not-allowed"
+              className="hidden sm:inline-flex px-2 py-0.5 rounded-full items-center gap-0.5 text-azota-muted opacity-55 cursor-not-allowed"
             >
               <Lock className="w-2.5 h-2.5" />
               <span>{m.shortLabel}</span>
@@ -235,6 +269,14 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
               <span className="inline-flex items-center gap-1">
                 <button
                   type="button"
+                  onClick={() => setResetNonce((n) => n + 1)}
+                  className="p-1 rounded bg-azota-pill hover:bg-azota-cardHover text-azota-muted hover:text-azota-text"
+                  title="Khởi động lại máy tính"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => setMinimized(true)}
                   className="px-2 py-0.5 rounded bg-azota-pill hover:bg-azota-cardHover text-[10px]"
                   title="Thu nhỏ"
@@ -256,8 +298,11 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
                 emuModelId={activeEmuId}
                 modelLabel={`Casio ${activeLabel}`}
                 themeColor={themeId === "original" ? "original" : activeSwatch}
-                width={Math.round(330 * scale)}
-                height={Math.round(640 * scale)}
+                soundEnabled={soundEnabled}
+                disablePointerEvents={dragging}
+                resetNonce={resetNonce}
+                width={frameW}
+                height={frameH}
               />
             </div>
           </div>
@@ -267,7 +312,7 @@ export function FloatingCasioWidget({ onClose }: { onClose: () => void }) {
             themeId={themeId}
             soundEnabled={soundEnabled}
             compact
-            scale={scale}
+            scale={effectiveScale}
             onMinimize={() => setMinimized(true)}
             onClose={onClose}
             onResultChange={setLastResult}

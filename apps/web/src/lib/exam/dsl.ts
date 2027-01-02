@@ -36,6 +36,47 @@ const SUB_TAG_RE = /^\[!sub:\$(.+?)\$\]$/;
 const GROUP_PLAIN_RE = /^(?:PHẦN\s+[IVX\d]+[\.:\s]|PART\s+\d+[\.:\s]|NHÓM\s+\d+[\.:\s])/i;
 const QUESTION_HEADER_RE =
   /^(Câu|Bài|Question)\s*(\d+)(?:\s*\(([\d.,]+)\s*đ(?:iểm)?\))?(?:\s*\[(NB|TH|VD|VDC)\])?\s*[:\.]\s*(.*)$/i;
+const POST_COLON_PTS_RE = /^\(([\d.,]+)\s*đ(?:iểm)?\)\s*/i;
+const POST_COLON_COG_RE = /^\[(NB|TH|VD|VDC)\]\s*/i;
+
+function parseQuestionHeaderLine(line: string): {
+  displayNumber: string;
+  points: number | null;
+  cognitiveLevel: string | null;
+  rest: string;
+} | null {
+  const m = line.match(QUESTION_HEADER_RE);
+  if (!m) return null;
+  let points: number | null = m[3] ? parseFloat(m[3].replace(",", ".")) : null;
+  if (points !== null && !Number.isFinite(points)) points = null;
+  let cognitiveLevel: string | null = m[4] ? m[4].toUpperCase() : null;
+  let rest = (m[5] || "").trim();
+
+  // Support post-colon tags in either order: "Câu 1: (0.25đ) [NB] ..." or "Câu 1: [NB] (0.25đ) ..."
+  for (let i = 0; i < 2; i++) {
+    const mp = rest.match(POST_COLON_PTS_RE);
+    if (mp && points === null) {
+      const pVal = parseFloat(mp[1].replace(",", "."));
+      if (Number.isFinite(pVal)) points = pVal;
+      rest = rest.slice(mp[0].length).trim();
+      continue;
+    }
+    const mc = rest.match(POST_COLON_COG_RE);
+    if (mc && cognitiveLevel === null) {
+      cognitiveLevel = mc[1].toUpperCase();
+      rest = rest.slice(mc[0].length).trim();
+      continue;
+    }
+    break;
+  }
+
+  return {
+    displayNumber: m[2],
+    points,
+    cognitiveLevel,
+    rest,
+  };
+}
 const EXPLANATION_RE = /^(?:Lời\s*giải|Giải\s*thích|Hướng\s*dẫn\s*giải)\s*[:\.]\s*(.*)$/i;
 const SHORT_ANS_RE = /^(?:Đáp\s*án|Đáp\s*số)\s*[:\.]\s*(.*)$/i;
 const ESSAY_TAG_RE = /^\[Tự\s*luận\]$/i;
@@ -140,7 +181,7 @@ function splitInlineTfItems(
   expectedNext: string,
   mediaManifest: Record<string, string>
 ): ExamSubItem[] | null {
-  const re = /(?:^|(?<=[\s\t]))([*!]?)([a-d])\)\s*/g;
+  const re = /(?:^|(?<=[\s\t]))([*!]?)([a-h])\)\s*/g;
   const matches: RegExpExecArray[] = [];
   let m: RegExpExecArray | null;
   while ((m = re.exec(line)) !== null) {
@@ -241,7 +282,9 @@ export function parseDslToGroups(
         }
         remaining = remaining.replace(tm[0], "");
       }
-      if (remaining.trim() || !INLINE_TABLE_RE.test(ln)) {
+      INLINE_TABLE_RE.lastIndex = 0;
+      const hadTable = INLINE_TABLE_RE.test(ln);
+      if (remaining.trim() || !hadTable) {
         cleanStemLines.push(remaining);
       }
     }
@@ -319,20 +362,17 @@ export function parseDslToGroups(
     }
 
     // Question start
-    const qm = trimmed.match(QUESTION_HEADER_RE);
-    if (qm) {
+    const qh = parseQuestionHeaderLine(trimmed);
+    if (qh) {
       flushQ();
       globalIdx += 1;
       const g = ensureGroup();
-      const pts = qm[3] ? parseFloat(qm[3].replace(",", ".")) : null;
-      const cog = qm[4] ? qm[4].toUpperCase() : null;
-      const rest = qm[5] || "";
       curQ = {
         id: `q_${globalIdx}`,
         global_index: globalIdx,
-        display_number: qm[2],
-        cognitive_level: cog,
-        points: Number.isFinite(pts as number) ? pts : null,
+        display_number: qh.displayNumber,
+        cognitive_level: qh.cognitiveLevel,
+        points: qh.points,
         type: (g.question_type_hint as QuestionType) || "mcq",
         stem_text: "",
         stem_segments: [],
@@ -344,7 +384,7 @@ export function parseDslToGroups(
         confidence: 1,
         warnings: [],
       };
-      if (rest.trim()) curStemRawLines.push(rest.trim());
+      if (qh.rest) curStemRawLines.push(qh.rest);
       continue;
     }
 

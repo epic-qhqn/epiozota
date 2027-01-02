@@ -6,10 +6,13 @@ import {
   FlaskConical,
   History,
   ImagePlus,
+  Keyboard,
   Lock,
   Plus,
   RotateCcw,
   Trash2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -21,6 +24,7 @@ import { CasioFrame } from "@/components/tools/CasioFrame";
 import {
   CALC_MODELS,
   CALC_SKIN_THEMES,
+  DEFAULT_EMU_MODELS,
   LOCKED_CALC_MODELS,
   normalizeModelId,
   type CalcModelId,
@@ -164,7 +168,11 @@ export default function FormulasPage() {
   const [subjectId, setSubjectId] = useState(FORMULA_SUBJECTS[0].id);
   const [primaryModel, setPrimaryModel] = useState<CalcModelId>("580vnx");
   const [secondaryModel, setSecondaryModel] = useState<CalcModelId>("570vn");
-  const [emuModels, setEmuModels] = useState<Partial<Record<CalcModelId, string | null>>>({});
+  const [emuModels, setEmuModels] = useState<Partial<Record<CalcModelId, string | null>>>({
+    ...DEFAULT_EMU_MODELS,
+  });
+  const [primaryResetNonce, setPrimaryResetNonce] = useState(0);
+  const [secondaryResetNonce, setSecondaryResetNonce] = useState(0);
   const [showSecond, setShowSecond] = useState(false);
   const [themeId, setThemeId] = useState("original");
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -189,7 +197,13 @@ export default function FormulasPage() {
     fetch("/api/calc-emu/models")
       .then((r) => r.json())
       .then((d) => {
-        if (d?.models) setEmuModels(d.models);
+        if (d?.models) {
+          setEmuModels((prev) => ({
+            ...prev,
+            ...(d.models["580vnx"] ? { "580vnx": d.models["580vnx"] } : {}),
+            ...(d.models["570vn"] ? { "570vn": d.models["570vn"] } : {}),
+          }));
+        }
       })
       .catch(() => {});
   }, []);
@@ -248,7 +262,7 @@ export default function FormulasPage() {
 
   return (
     <AppShell backHref="/" backLabel="Quay lại">
-      <div className="max-w-7xl mx-auto px-6 py-7 space-y-6">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-azota-text">Công thức &amp; Máy tính Casio</h1>
@@ -338,60 +352,102 @@ export default function FormulasPage() {
                   </button>
                 </div>
 
-                {/* Persistent History card */}
-                <section className="rounded-2xl bg-azota-card border border-azota-border p-4 shadow-card space-y-2.5">
-                  <div className="flex items-center justify-between">
+                {/* Real ROM shortcut/feature guide OR fallback history card */}
+                {emuModels[primaryModel] ? (
+                  <section className="rounded-2xl bg-azota-card border border-azota-border p-4 shadow-card space-y-2.5">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold text-azota-text">
-                      <History className="w-3.5 h-3.5 text-azota-muted" />
-                      <span>Lịch sử</span>
+                      <Keyboard className="w-3.5 h-3.5 text-azota-purple" />
+                      <span>Phím tắt &amp; Tính năng ROM thật</span>
                     </div>
-                    {history.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={clearHistory}
-                        className="text-azota-muted hover:text-rose-500"
-                        title="Xóa lịch sử"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                  {history.length === 0 ? (
                     <p className="text-[11px] leading-relaxed text-azota-muted">
-                      Các phép tính sau khi bấm <kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-[10px]">=</kbd> sẽ hiện ở đây, lần sau bạn vào vẫn còn. Bấm vào một dòng để dùng lại.
+                      Đang chạy ROM gốc Casio <strong className="text-azota-text">{emuModels[primaryModel]}</strong> với đầy đủ chức năng: giải PT/hệ PT, tích phân, đạo hàm, ma trận, vectơ, thống kê, TABLE và số phức.
                     </p>
-                  ) : (
-                    <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
-                      {history.map((item, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() =>
-                            setExternalExpr({ expr: item.expr, nonce: Date.now() })
-                          }
-                          className="w-full text-left rounded-lg bg-azota-canvas hover:bg-azota-pill border border-azota-borderSubtle px-2.5 py-1.5 transition"
-                        >
-                          <div className="text-[11px] font-mono text-azota-muted truncate">
-                            {item.expr}
-                          </div>
-                          <div className="text-xs font-mono font-bold text-azota-text text-right">
-                            = {item.result}
-                          </div>
-                        </button>
-                      ))}
+                    <div className="grid grid-cols-2 gap-1.5 text-[10.5px] text-azota-muted pt-1">
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">0-9</kbd> Nhập số</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">+ - * /</kbd> Phép tính</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">Enter</kbd> Bằng (=)</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">Backspace</kbd> DEL</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">Esc</kbd> AC</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">Q</kbd> SHIFT</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">A</kbd> ALPHA</div>
+                      <div><kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-azota-text">Home</kbd> MENU/MODE</div>
                     </div>
-                  )}
-                </section>
+                  </section>
+                ) : (
+                  <section className="rounded-2xl bg-azota-card border border-azota-border p-4 shadow-card space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-azota-text">
+                        <History className="w-3.5 h-3.5 text-azota-muted" />
+                        <span>Lịch sử</span>
+                      </div>
+                      {history.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={clearHistory}
+                          className="text-azota-muted hover:text-rose-500"
+                          title="Xóa lịch sử"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {history.length === 0 ? (
+                      <p className="text-[11px] leading-relaxed text-azota-muted">
+                        Các phép tính sau khi bấm <kbd className="px-1 rounded bg-azota-canvas border border-azota-border text-[10px]">=</kbd> sẽ hiện ở đây, lần sau bạn vào vẫn còn. Bấm vào một dòng để dùng lại.
+                      </p>
+                    ) : (
+                      <div className="max-h-60 overflow-y-auto space-y-1.5 pr-0.5">
+                        {history.map((item, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() =>
+                              setExternalExpr({ expr: item.expr, nonce: Date.now() })
+                            }
+                            className="w-full text-left rounded-lg bg-azota-canvas hover:bg-azota-pill border border-azota-borderSubtle px-2.5 py-1.5 transition"
+                          >
+                            <div className="text-[11px] font-mono text-azota-muted truncate">
+                              {item.expr}
+                            </div>
+                            <div className="text-xs font-mono font-bold text-azota-text text-right">
+                              = {item.result}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
               </div>
 
               {/* Center stage: 1 or 2 authentic Casio calculators (real ROM iframe when available, React fallback otherwise) */}
               <div className="flex flex-wrap items-start justify-center gap-6">
                 {emuModels[primaryModel] ? (
                   <div className="flex flex-col items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      ROM thật · {emuModels[primaryModel]} (Web-Calc-Emulator)
-                    </span>
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        ROM thật · {emuModels[primaryModel]} (Web-Calc-Emulator)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={toggleSound}
+                        title={soundEnabled ? "Tắt tiếng phím" : "Bật tiếng phím"}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-azota-card border border-azota-border text-[10px] font-semibold text-azota-muted hover:text-azota-text transition"
+                      >
+                        {soundEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+                        <span>Âm phím</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPrimaryResetNonce((n) => n + 1)}
+                        title="Khởi động lại máy tính"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-azota-card border border-azota-border text-[10px] font-semibold text-azota-muted hover:text-azota-text transition"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reset máy</span>
+                      </button>
+                    </div>
                     <CasioFrame
                       emuModelId={emuModels[primaryModel]!}
                       modelLabel={`Casio ${primaryModel}`}
@@ -401,6 +457,8 @@ export default function FormulasPage() {
                           : CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original"
                       }
                       customImage={skinImage || null}
+                      soundEnabled={soundEnabled}
+                      resetNonce={primaryResetNonce}
                       width={350}
                       height={678}
                     />
@@ -449,10 +507,29 @@ export default function FormulasPage() {
                     </div>
                     {emuModels[secondaryModel] ? (
                       <div className="flex flex-col items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          ROM thật · {emuModels[secondaryModel]}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            ROM thật · {emuModels[secondaryModel]}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={toggleSound}
+                            title={soundEnabled ? "Tắt tiếng phím" : "Bật tiếng phím"}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-azota-card border border-azota-border text-[10px] font-semibold text-azota-muted hover:text-azota-text transition"
+                          >
+                            {soundEnabled ? <Volume2 className="w-3 h-3" /> : <VolumeX className="w-3 h-3" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSecondaryResetNonce((n) => n + 1)}
+                            title="Khởi động lại máy tính"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-azota-card border border-azota-border text-[10px] font-semibold text-azota-muted hover:text-azota-text transition"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset</span>
+                          </button>
+                        </div>
                         <CasioFrame
                           emuModelId={emuModels[secondaryModel]!}
                           modelLabel={`Casio ${secondaryModel}`}
@@ -462,6 +539,8 @@ export default function FormulasPage() {
                               : CALC_SKIN_THEMES.find((t) => t.id === themeId)?.swatch || "original"
                           }
                           customImage={skinImage || null}
+                          soundEnabled={soundEnabled}
+                          resetNonce={secondaryResetNonce}
                           width={350}
                           height={678}
                         />

@@ -1,5 +1,10 @@
 export type CalcModelId = "580vnx" | "570vn";
 
+export const DEFAULT_EMU_MODELS: Record<CalcModelId, string> = {
+  "580vnx": "CY298A",
+  "570vn": "CY860A",
+};
+
 export interface LockedCalcModelInfo {
   id: "880plus";
   shortLabel: string;

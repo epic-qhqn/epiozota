@@ -243,13 +243,13 @@ export function MathFormulaModal({
       >
         {/* Header */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-azota-borderSubtle">
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-azota-text">
             Soạn thảo công thức &amp; Cân bằng phương trình
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-azota-muted hover:text-white hover:bg-white/5"
+            className="p-1.5 rounded-xl text-azota-muted hover:text-azota-text hover:bg-white/5"
           >
             <X className="w-5 h-5" />
           </button>
@@ -259,7 +259,7 @@ export function MathFormulaModal({
           {/* Live KaTeX Preview Box */}
           <div className="min-h-[82px] rounded-2xl bg-azota-canvas border-2 border-azota-purple/80 px-4 py-3 flex items-center justify-center overflow-x-auto">
             {previewHtml ? (
-              <div className="text-white text-lg" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+              <div className="text-azota-text text-lg" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             ) : (
               <span className="text-xs text-azota-muted">Xem trước công thức sẽ hiện ở đây...</span>
             )}
@@ -275,7 +275,7 @@ export function MathFormulaModal({
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
                   tab === t.id
                     ? "bg-azota-purple text-white shadow-sm"
-                    : "bg-azota-canvas text-azota-muted hover:text-white border border-azota-borderSubtle"
+                    : "bg-azota-canvas text-azota-muted hover:text-azota-text border border-azota-borderSubtle"
                 }`}
               >
                 {t.label}
@@ -295,12 +295,12 @@ export function MathFormulaModal({
                   value={chemInput}
                   onChange={(e) => setChemInput(e.target.value)}
                   placeholder="VD: KMnO4 + HCl = KCl + MnCl2 + H2O + Cl2"
-                  className="flex-1 min-w-[240px] h-10 rounded-xl bg-azota-card border border-azota-border px-3.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-400"
+                  className="flex-1 min-w-[240px] h-10 rounded-xl bg-azota-card border border-azota-border px-3.5 text-sm font-mono text-azota-text focus:outline-none focus:border-emerald-400"
                 />
                 <button
                   type="button"
                   onClick={() => setChemInput("")}
-                  className="h-10 px-3 rounded-xl bg-azota-card border border-azota-border text-xs text-slate-300 hover:text-white"
+                  className="h-10 px-3 rounded-xl bg-azota-card border border-azota-border text-xs text-slate-300 hover:text-azota-text"
                 >
                   Xóa
                 </button>
@@ -337,7 +337,7 @@ export function MathFormulaModal({
                       <tbody className="divide-y divide-azota-borderSubtle">
                         {balanced.checks.map((ch) => (
                           <tr key={ch.element}>
-                            <td className="px-3 py-1.5 font-semibold text-white">{ch.element}</td>
+                            <td className="px-3 py-1.5 font-semibold text-azota-text">{ch.element}</td>
                             <td className="px-3 py-1.5 text-center text-slate-200">{ch.left}</td>
                             <td className="px-3 py-1.5 text-center text-slate-200">{ch.right}</td>
                             <td className="px-3 py-1.5 text-center">
@@ -391,7 +391,7 @@ export function MathFormulaModal({
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
                   placeholder="Gõ trực tiếp LaTeX, VD: \frac{1}{2} + \sqrt{x}"
-                  className="flex-1 h-10 rounded-xl bg-azota-canvas border border-azota-border px-3.5 text-sm font-mono text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+                  className="flex-1 h-10 rounded-xl bg-azota-canvas border border-azota-border px-3.5 text-sm font-mono text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
                 />
                 <button
                   type="button"

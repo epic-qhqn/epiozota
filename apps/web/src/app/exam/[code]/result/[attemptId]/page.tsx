@@ -12,8 +12,10 @@ import {
   EyeOff,
   HelpCircle,
   Lock,
+  Monitor,
   RotateCcw,
   Save,
+  Trophy,
   User,
   X,
   XCircle,
@@ -50,9 +52,11 @@ interface AttemptData {
   can_show_score: boolean;
   can_show_answers: boolean;
   duration_seconds: number | null;
-  correct_count: number;
+  correct_count: number | null;
   total_questions: number;
   reset_numbering_per_group: boolean;
+  hide_leaderboard?: boolean;
+  lab_mode?: boolean;
   groups: GroupDTO[];
   violation_count: number;
   teacher_comment?: string;
@@ -120,6 +124,9 @@ function ResultPageInner() {
   const [teacherComment, setTeacherComment] = useState("");
   const [savingGrade, setSavingGrade] = useState(false);
   const [gradeToast, setGradeToast] = useState("");
+  const [leaderboard, setLeaderboard] = useState<
+    { rank: number; attempt_id: string; participant_name: string; score: number; max_score: number; duration_seconds: number | null }[]
+  >([]);
 
   useEffect(() => {
     fetch(`/api/attempts/${params.attemptId}`)
@@ -139,6 +146,15 @@ function ResultPageInner() {
         setNoteInputs(nInit);
         if (att.is_owner && searchParams.get("grade") === "1") {
           setViewMode("answers");
+        }
+        if ((!att.hide_leaderboard || att.is_owner) && att.can_show_score) {
+          fetch(`/api/exams/${att.exam_code}/leaderboard`)
+            .then(async (lr) => {
+              if (!lr.ok) return;
+              const ld = await lr.json();
+              setLeaderboard(Array.isArray(ld.leaderboard) ? ld.leaderboard.slice(0, 10) : []);
+            })
+            .catch(() => {});
         }
       })
       .catch((e) => setError(e.message));
@@ -424,6 +440,12 @@ function ResultPageInner() {
           <div className="text-center text-azota-muted text-sm py-12">Đang tải kết quả...</div>
         ) : viewMode === "summary" ? (
           <div className="max-w-[560px] mx-auto space-y-4">
+            {searchParams.get("lab_logout") === "1" && (
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-600 dark:text-amber-300 flex items-center gap-2">
+                <Monitor className="w-4 h-4 shrink-0" />
+                <span>Đã tự động đăng xuất tài khoản theo chế độ phòng máy.</span>
+              </div>
+            )}
             <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle shadow-md overflow-hidden">
               <div className="p-7 text-center space-y-3 border-b border-azota-borderSubtle">
                 <h1 className="text-[17px] font-bold text-azota-text">
@@ -476,15 +498,17 @@ function ResultPageInner() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4">
-                    <span className="inline-flex items-center gap-2.5 text-azota-muted">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Số câu đúng
-                    </span>
-                    <span className="font-bold text-azota-text">
-                      {attempt.correct_count}/{attempt.total_questions}
-                    </span>
-                  </div>
+                  {attempt.correct_count !== null && (
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="inline-flex items-center gap-2.5 text-azota-muted">
+                        <CheckCircle2 className="w-4 h-4" />
+                        Số câu đúng
+                      </span>
+                      <span className="font-bold text-azota-text">
+                        {attempt.correct_count}/{attempt.total_questions}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {attempt.teacher_comment && (
@@ -529,6 +553,40 @@ function ResultPageInner() {
                 <ArrowLeft className="w-4 h-4" /> Lịch sử làm bài
               </Link>
             </div>
+
+            {leaderboard.length > 0 && (
+              <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle p-5 shadow-sm space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-azota-text">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  <span>Bảng xếp hạng (Top 10)</span>
+                </div>
+                <div className="divide-y divide-azota-borderSubtle text-xs">
+                  {leaderboard.map((item) => (
+                    <div
+                      key={item.attempt_id}
+                      className={`py-2 flex items-center justify-between gap-3 ${
+                        item.attempt_id === attempt.id ? "text-azota-orange font-semibold" : ""
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-6 h-6 rounded-full bg-azota-canvas flex items-center justify-center font-bold shrink-0">
+                          {item.rank}
+                        </span>
+                        <span className="truncate">{item.participant_name}</span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-azota-muted">
+                          {formatDurationVi(item.duration_seconds)}
+                        </span>
+                        <span className="font-bold">
+                          {item.score}/{item.max_score}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-4">

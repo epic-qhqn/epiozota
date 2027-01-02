@@ -3,15 +3,20 @@
 import { X } from "lucide-react";
 import React, { useState } from "react";
 import type { UserDTO } from "@/lib/types";
+import { BrandLogo } from "../layout/BrandLogo";
 
 export function AuthModal({
   onClose,
   onSuccess,
   defaultMode = "login",
+  standalone = false,
+  initialError = "",
 }: {
-  onClose: () => void;
+  onClose?: () => void;
   onSuccess: (user: UserDTO) => void;
   defaultMode?: "login" | "register";
+  standalone?: boolean;
+  initialError?: string;
 }) {
   const [mode, setMode] = useState<"login" | "register">(defaultMode);
   const [email, setEmail] = useState("");
@@ -19,7 +24,7 @@ export function AuthModal({
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<"student" | "teacher">("student");
   const [inviteCode, setInviteCode] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -56,22 +61,25 @@ export function AuthModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl relative">
+  const cardContent = (
+    <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl relative">
+      {!standalone && onClose && (
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 p-1 rounded-lg text-azota-muted hover:text-white hover:bg-white/5"
+          className="absolute right-4 top-4 p-1 rounded-lg text-azota-muted hover:text-azota-text hover:bg-white/5"
         >
           <X className="w-5 h-5" />
         </button>
+      )}
 
-        <h2 className="text-xl font-semibold text-white mb-1">
-          {mode === "login" ? "Đăng nhập Epiozota" : "Tạo tài khoản miễn phí"}
-        </h2>
-        <p className="text-sm text-azota-muted mb-5">
-          Mọi tài khoản đều có thể tự tạo đề từ file và chia sẻ cho bạn bè.
-        </p>
+      <h2 className="text-xl font-semibold text-azota-text mb-1">
+        {mode === "login" ? "Đăng nhập Epiozota" : "Tạo tài khoản miễn phí"}
+      </h2>
+      <p className="text-sm text-azota-muted mb-5">
+        {standalone
+          ? "Vui lòng đăng nhập tài khoản Giáo viên, Học sinh hoặc Quản trị để sử dụng hệ thống."
+          : "Mọi tài khoản đều có thể tự tạo đề từ file và chia sẻ cho bạn bè."}
+      </p>
 
         {/* Google OAuth 2.0 (Authorization Code + PKCE) */}
         <a
@@ -138,7 +146,7 @@ export function AuthModal({
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value)}
                     placeholder="Nhập mã mời giáo viên"
-                    className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm font-mono text-white focus:outline-none focus:border-azota-purple"
+                    className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm font-mono text-azota-text focus:outline-none focus:border-azota-purple"
                   />
                 </div>
               )}
@@ -152,7 +160,7 @@ export function AuthModal({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="VD: Phan Anh Khoa"
-                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text focus:outline-none focus:border-azota-blue"
                 />
               </div>
             </>
@@ -166,7 +174,7 @@ export function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ban@example.com"
-              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text focus:outline-none focus:border-azota-blue"
             />
           </div>
 
@@ -181,7 +189,7 @@ export function AuthModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Tối thiểu 6 ký tự"
-              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text focus:outline-none focus:border-azota-blue"
             />
           </div>
 
@@ -230,6 +238,32 @@ export function AuthModal({
           )}
         </div>
       </div>
+  );
+
+  if (standalone) {
+    return (
+      <div className="min-h-screen bg-azota-canvas flex flex-col items-center justify-center p-4 gap-5">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-azota-purple flex items-center justify-center shadow-lg">
+            <BrandLogo className="w-7 h-7" />
+          </div>
+          <div>
+            <div className="text-xl font-bold tracking-tight text-azota-text leading-none">
+              Epiozota
+            </div>
+            <div className="text-xs text-azota-muted mt-0.5">
+              Nền tảng tạo &amp; làm đề thi trực tuyến
+            </div>
+          </div>
+        </div>
+        {cardContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+      {cardContent}
     </div>
   );
 }
