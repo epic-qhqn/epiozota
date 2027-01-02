@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChevronDown,
   ClipboardList,
+  Sigma,
   FilePlus2,
   History,
   Home,
@@ -64,6 +65,7 @@ export function AppShell({
 
   const navItems = [
     { href: "/", icon: Home, label: "Trang chủ", active: pathname === "/" },
+    { href: "/formulas", icon: Sigma, label: "Công thức", active: pathname === "/formulas" },
     {
       href: "/exams",
       icon: ClipboardList,
