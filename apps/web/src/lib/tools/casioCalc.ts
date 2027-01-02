@@ -1,4 +1,5 @@
-// Safe scientific expression evaluator inspired by Casio ClassWiz (no eval/Function).
+// Scientific expression engine powered by mathjs (no eval/Function).
+import { all, create, type MathJsInstance } from "mathjs";
 
 export interface CalcResult {
   value: number;
@@ -28,8 +29,9 @@ export interface BaseNResult {
   oct: string;
 }
 
-const TOKEN_RE =
-  /\d+(?:\.\d+)?|\.\d+|asin|acos|atan|sin|cos|tan|log|ln|abs|Ans|sqrt|cbrt|[-+*/×÷^()√∛π!eCPxX²³%]/g;
+const math: MathJsInstance = create(all, {
+  number: "number",
+});
 
 function gcd(a: number, b: number): number {
   let x = Math.abs(Math.round(a));
@@ -43,88 +45,130 @@ function gcd(a: number, b: number): number {
 }
 
 export function toFractionString(value: number, maxDen = 10000): string | null {
-  if (!Number.isFinite(value)) return null;
-  if (Math.abs(value - Math.round(value)) < 1e-10) return null;
+  if (!Number.isFinite(value) || Number.isInteger(value)) return null;
+  if (Math.abs(value) > 1e7) return null;
   const sign = value < 0 ? "-" : "";
-  const abs = Math.abs(value);
-  if (abs > 1e9 || abs < 1e-7) return null;
-
+  const x = Math.abs(value);
   let bestNum = 1;
   let bestDen = 1;
-  let bestErr = Math.abs(abs - 1);
+  let bestErr = Math.abs(x - 1);
 
-  let h1 = 1;
-  let h2 = 0;
-  let k1 = 0;
-  let k2 = 1;
-  let b = abs;
-
-  for (let i = 0; i < 20; i++) {
-    const a = Math.floor(b);
-    const auxH = a * h1 + h2;
-    const auxK = a * k1 + k2;
-    if (auxK > maxDen) break;
-    h2 = h1;
-    h1 = auxH;
-    k2 = k1;
-    k1 = auxK;
-    const err = Math.abs(abs - h1 / k1);
+  for (let den = 1; den <= maxDen; den++) {
+    const num = Math.round(x * den);
+    const err = Math.abs(x - num / den);
     if (err < bestErr) {
       bestErr = err;
-      bestNum = h1;
-      bestDen = k1;
+      bestNum = num;
+      bestDen = den;
+      if (err < 1e-10) break;
     }
-    if (err < 1e-10) break;
-    const frac = b - a;
-    if (frac < 1e-12) break;
-    b = 1 / frac;
   }
-
-  if (bestErr < 1e-9 && bestDen > 1) {
-    const g = gcd(bestNum, bestDen);
-    return `${sign}${bestNum / g}/${bestDen / g}`;
-  }
-  return null;
+  if (bestErr > 1e-8 || bestDen === 1) return null;
+  const g = gcd(bestNum, bestDen);
+  return `${sign}${bestNum / g}/${bestDen / g}`;
 }
 
 export function formatCalcNumber(value: number): string {
-  if (!Number.isFinite(value)) throw new Error("Math ERROR");
-  if (Object.is(value, -0) || Math.abs(value) < 1e-14) return "0";
-  const abs = Math.abs(value);
-  if (abs >= 1e12 || (abs > 0 && abs < 1e-6)) {
-    return value.toExponential(8).replace(/\.?0+e/, "e");
+  if (!Number.isFinite(value)) {
+    throw new Error("Math ERROR");
   }
-  return String(Number(value.toPrecision(12)));
+  const clean = Math.abs(value) < 1e-12 ? 0 : value;
+  const rounded = Number(clean.toPrecision(12));
+  if (Math.abs(rounded) >= 1e10 || (rounded !== 0 && Math.abs(rounded) < 1e-6)) {
+    return rounded.toExponential(6).replace(/\.?0+e/, "e");
+  }
+  return String(rounded);
 }
 
 export function formatEngineering(value: number): string {
-  if (!Number.isFinite(value)) throw new Error("Math ERROR");
-  if (value === 0) return "0";
-  const exp = Math.floor(Math.log10(Math.abs(value)));
-  const engExp = Math.floor(exp / 3) * 3;
-  const mant = Number((value / 10 ** engExp).toPrecision(10));
-  return `${mant} × 10^${engExp}`;
+  if (!Number.isFinite(value) || value === 0) return "0";
+  const exp = Math.floor(Math.log10(Math.abs(value)) / 3) * 3;
+  const mantissa = Number((value / 10 ** exp).toPrecision(6));
+  return `${mantissa} × 10^${exp}`;
 }
 
-function factorial(n: number): number {
-  if (!Number.isInteger(n) || n < 0 || n > 170) {
-    throw new Error("Math ERROR");
-  }
-  let acc = 1;
-  for (let i = 2; i <= n; i++) acc *= i;
-  return acc;
-}
-
-function normalizeExpr(src: string): string {
-  return src
+function normalizeForMathjs(raw: string): string {
+  let s = raw
+    .trim()
     .replace(/\s+/g, "")
-    .replace(/,/g, ".")
     .replace(/−/g, "-")
-    .replace(/sin⁻¹|arcsin/g, "asin")
-    .replace(/cos⁻¹|arccos/g, "acos")
-    .replace(/tan⁻¹|arctan/g, "atan")
+    .replace(/×/g, "*")
+    .replace(/÷/g, "/")
+    .replace(/π/g, "pi")
     .replace(/x⁻¹/g, "^(-1)")
-    .replace(/pi/gi, "π");
+    .replace(/²/g, "^2")
+    .replace(/³/g, "^3")
+    .replace(/∛\(/g, "cbrt(")
+    .replace(/∛(\d+(?:\.\d+)?|x|pi|e)/g, "cbrt($1)")
+    .replace(/√\(/g, "sqrt(")
+    .replace(/√(\d+(?:\.\d+)?|x|pi|e)/g, "sqrt($1)")
+    .replace(/X/g, "x");
+
+  // Convert Casio nCr / nPr infix syntax: 5C2 -> nCr(5,2), 5P2 -> nPr(5,2)
+  s = s.replace(/(\d+(?:\.\d+)?|\))C(\d+(?:\.\d+)?|\()/g, "nCr($1,$2)");
+  s = s.replace(/(\d+(?:\.\d+)?|\))P(\d+(?:\.\d+)?|\()/g, "nPr($1,$2)");
+
+  // Convert percentage postfix: 50% -> (50/100)
+  s = s.replace(/(\d+(?:\.\d+)?|\))%/g, "($1/100)");
+
+  return s;
+}
+
+function buildScope(deg: boolean, ans: number, vars?: Record<string, number>) {
+  const toRad = (v: number) => (deg ? (v * Math.PI) / 180 : v);
+  const fromRad = (v: number) => (deg ? (v * 180) / Math.PI : v);
+
+  return {
+    Ans: ans,
+    ans,
+    pi: Math.PI,
+    e: Math.E,
+    sin: (v: number) => Math.sin(toRad(v)),
+    cos: (v: number) => Math.cos(toRad(v)),
+    tan: (v: number) => {
+      const r = toRad(v);
+      if (Math.abs(Math.cos(r)) < 1e-12) throw new Error("Math ERROR");
+      return Math.tan(r);
+    },
+    asin: (v: number) => {
+      if (v < -1 || v > 1) throw new Error("Math ERROR");
+      return fromRad(Math.asin(v));
+    },
+    acos: (v: number) => {
+      if (v < -1 || v > 1) throw new Error("Math ERROR");
+      return fromRad(Math.acos(v));
+    },
+    atan: (v: number) => fromRad(Math.atan(v)),
+    log: (v: number) => {
+      if (v <= 0) throw new Error("Math ERROR");
+      return Math.log10(v);
+    },
+    ln: (v: number) => {
+      if (v <= 0) throw new Error("Math ERROR");
+      return Math.log(v);
+    },
+    sqrt: (v: number) => {
+      if (v < 0) throw new Error("Math ERROR");
+      return Math.sqrt(v);
+    },
+    cbrt: (v: number) => Math.cbrt(v),
+    abs: (v: number) => Math.abs(v),
+    nCr: (n: number, r: number) => {
+      if (!Number.isInteger(n) || !Number.isInteger(r) || n < 0 || r < 0 || r > n) {
+        throw new Error("Math ERROR");
+      }
+      return Number(math.combinations(n, r));
+    },
+    nPr: (n: number, r: number) => {
+      if (!Number.isInteger(n) || !Number.isInteger(r) || n < 0 || r < 0 || r > n) {
+        throw new Error("Math ERROR");
+      }
+      return Number(math.permutations(n, r));
+    },
+    gcd: (a: number, b: number) => Number(math.gcd(Math.round(a), Math.round(b))),
+    lcm: (a: number, b: number) => Number(math.lcm(Math.round(a), Math.round(b))),
+    ...(vars || {}),
+  };
 }
 
 export function evaluateCasio(
@@ -133,191 +177,103 @@ export function evaluateCasio(
   ans: number,
   vars?: Record<string, number>
 ): CalcResult {
-  const cleaned = normalizeExpr(raw);
+  const cleaned = normalizeForMathjs(raw);
   if (!cleaned) {
     return { value: 0, display: "0", fraction: null };
   }
 
-  const tokens = cleaned.match(TOKEN_RE) ?? [];
-  if (tokens.join("") !== cleaned) {
+  let rawResult: unknown;
+  try {
+    rawResult = math.evaluate(cleaned, buildScope(deg, ans, vars));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("Math ERROR")) throw new Error("Math ERROR");
     throw new Error("Syntax ERROR");
   }
 
-  let i = 0;
-  const angleFactor = deg ? Math.PI / 180 : 1;
-
-  const funcs: Record<string, (x: number) => number> = {
-    sin: (x) => Math.sin(x * angleFactor),
-    cos: (x) => Math.cos(x * angleFactor),
-    tan: (x) => {
-      if (deg && Math.abs(((x % 180) + 180) % 180 - 90) < 1e-10) {
-        throw new Error("Math ERROR");
-      }
-      return Math.tan(x * angleFactor);
-    },
-    asin: (x) => {
-      if (x < -1 || x > 1) throw new Error("Math ERROR");
-      return Math.asin(x) / angleFactor;
-    },
-    acos: (x) => {
-      if (x < -1 || x > 1) throw new Error("Math ERROR");
-      return Math.acos(x) / angleFactor;
-    },
-    atan: (x) => Math.atan(x) / angleFactor,
-    log: (x) => {
-      if (x <= 0) throw new Error("Math ERROR");
-      return Math.log10(x);
-    },
-    ln: (x) => {
-      if (x <= 0) throw new Error("Math ERROR");
-      return Math.log(x);
-    },
-    abs: Math.abs,
-    "√": (x) => {
-      if (x < 0) throw new Error("Math ERROR");
-      return Math.sqrt(x);
-    },
-    sqrt: (x) => {
-      if (x < 0) throw new Error("Math ERROR");
-      return Math.sqrt(x);
-    },
-    "∛": Math.cbrt,
-    cbrt: Math.cbrt,
-  };
-
-  const peek = () => tokens[i];
-
-  const parseAtom = (): number => {
-    const tok = tokens[i++];
-    if (!tok) throw new Error("Syntax ERROR");
-    if (tok === "(") {
-      const val = parseSum();
-      if (tokens[i] === ")") i++;
-      return val;
-    }
-    if (tok in funcs) {
-      return funcs[tok](parseUnary());
-    }
-    if (tok === "π") return Math.PI;
-    if (tok === "e") return Math.E;
-    if (tok === "Ans") return ans;
-    if (tok === "x" || tok === "X") {
-      if (vars && Number.isFinite(vars.x)) return vars.x;
-      throw new Error("Syntax ERROR");
-    }
-    if (/^\d|\./.test(tok)) {
-      const n = Number(tok);
-      if (!Number.isFinite(n)) throw new Error("Syntax ERROR");
-      return n;
-    }
-    throw new Error("Syntax ERROR");
-  };
-
-  const parsePostfix = (): number => {
-    let val = parseAtom();
-    while (i < tokens.length) {
-      const t = peek();
-      if (t === "!") {
-        i++;
-        val = factorial(val);
-      } else if (t === "²") {
-        i++;
-        val = val * val;
-      } else if (t === "³") {
-        i++;
-        val = val * val * val;
-      } else if (t === "%") {
-        i++;
-        val = val / 100;
-      } else {
-        break;
-      }
-    }
-    return val;
-  };
-
-  const parsePower = (): number => {
-    const base = parsePostfix();
-    if (peek() !== "^") return base;
-    i++;
-    const exp = parseUnary();
-    const res = base ** exp;
-    if (!Number.isFinite(res)) throw new Error("Math ERROR");
-    return res;
-  };
-
-  const parseUnary = (): number => {
-    if (peek() === "-") {
-      i++;
-      return -parseUnary();
-    }
-    if (peek() === "+") {
-      i++;
-      return parseUnary();
-    }
-    return parsePower();
-  };
-
-  const parseComb = (): number => {
-    let val = parseUnary();
-    while (peek() === "C" || peek() === "P") {
-      const op = tokens[i++];
-      const r = parseUnary();
-      if (!Number.isInteger(val) || !Number.isInteger(r) || val < 0 || r < 0 || r > val) {
-        throw new Error("Math ERROR");
-      }
-      if (op === "C") {
-        val = factorial(val) / (factorial(r) * factorial(val - r));
-      } else {
-        val = factorial(val) / factorial(val - r);
-      }
-    }
-    return val;
-  };
-
-  const parseProduct = (): number => {
-    let val = parseComb();
-    while (i < tokens.length && !["+", "-", ")"].includes(peek() || "")) {
-      const t = peek();
-      if (t === "×" || t === "*") {
-        i++;
-        val *= parseComb();
-      } else if (t === "÷" || t === "/") {
-        i++;
-        const rhs = parseComb();
-        if (rhs === 0) throw new Error("Math ERROR");
-        val /= rhs;
-      } else {
-        // Implicit multiplication (e.g. 2π, 2(3+4), 3sin(30), 3x)
-        val *= parseComb();
-      }
-    }
-    return val;
-  };
-
-  const parseSum = (): number => {
-    let val = parseProduct();
-    while (peek() === "+" || peek() === "-") {
-      const op = tokens[i++];
-      const rhs = parseProduct();
-      val = op === "+" ? val + rhs : val - rhs;
-    }
-    return val;
-  };
-
-  const rawResult = parseSum();
-  if (i < tokens.length) {
+  if (typeof rawResult === "function" || rawResult === undefined || rawResult === null) {
     throw new Error("Syntax ERROR");
   }
-  const value = Math.abs(rawResult) < 1e-14 ? 0 : Number(rawResult.toPrecision(12));
-  if (!Number.isFinite(value)) {
+
+  const num = Number(rawResult);
+  if (!Number.isFinite(num)) {
     throw new Error("Math ERROR");
   }
+
+  const value = Math.abs(num) < 1e-14 ? 0 : Number(num.toPrecision(12));
   return {
     value,
     display: formatCalcNumber(value),
     fraction: toFractionString(value),
   };
+}
+
+/** 4th-order central finite difference derivative d/dx f(x) at x0. */
+export function numericalDerivative(expr: string, x0: number, deg: boolean): number {
+  const h = Math.max(1e-5, Math.abs(x0) * 1e-5);
+  const f = (x: number) => evaluateCasio(expr, deg, 0, { x }).value;
+  const val = (-f(x0 + 2 * h) + 8 * f(x0 + h) - 8 * f(x0 - h) + f(x0 - 2 * h)) / (12 * h);
+  if (!Number.isFinite(val)) throw new Error("Math ERROR");
+  return Math.abs(val) < 1e-12 ? 0 : Number(val.toPrecision(10));
+}
+
+/** Composite Simpson's rule numerical integral from a to b. */
+export function numericalIntegral(
+  expr: string,
+  a: number,
+  b: number,
+  deg: boolean,
+  steps = 200
+): number {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) throw new Error("Math ERROR");
+  if (a === b) return 0;
+  const n = steps % 2 === 0 ? steps : steps + 1;
+  const h = (b - a) / n;
+  const f = (x: number) => evaluateCasio(expr, deg, 0, { x }).value;
+  let sum = f(a) + f(b);
+  for (let i = 1; i < n; i++) {
+    sum += (i % 2 === 0 ? 2 : 4) * f(a + i * h);
+  }
+  const res = (h / 3) * sum;
+  if (!Number.isFinite(res)) throw new Error("Math ERROR");
+  return Math.abs(res) < 1e-12 ? 0 : Number(res.toPrecision(10));
+}
+
+/** Numeric equation solver for f(x)=0 or lhs=rhs using Newton-Raphson. */
+export function solveEquationNumeric(expr: string, guess: number, deg: boolean): number {
+  const trimmed = expr.trim();
+  if (!trimmed) throw new Error("Syntax ERROR");
+  const normalized = trimmed.includes("=")
+    ? (() => {
+        const [lhs, rhs] = trimmed.split("=", 2);
+        return `(${lhs})-(${rhs})`;
+      })()
+    : trimmed;
+
+  const f = (x: number) => evaluateCasio(normalized, deg, 0, { x }).value;
+  let x = Number.isFinite(guess) ? guess : 1;
+
+  for (let i = 0; i < 80; i++) {
+    const fx = f(x);
+    if (Math.abs(fx) < 1e-10) {
+      return Math.abs(x) < 1e-12 ? 0 : Number(x.toPrecision(10));
+    }
+    const dfx = numericalDerivative(normalized, x, deg);
+    if (Math.abs(dfx) < 1e-12) {
+      x += 0.37;
+      continue;
+    }
+    const next = x - fx / dfx;
+    if (!Number.isFinite(next)) throw new Error("Không tìm được nghiệm");
+    if (Math.abs(next - x) < 1e-11) {
+      return Math.abs(next) < 1e-12 ? 0 : Number(next.toPrecision(10));
+    }
+    x = next;
+  }
+  if (Math.abs(f(x)) < 1e-6) {
+    return Math.abs(x) < 1e-12 ? 0 : Number(x.toPrecision(10));
+  }
+  throw new Error("Không hội tụ");
 }
 
 export function generateFunctionTable(

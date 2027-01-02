@@ -4,7 +4,7 @@ Project context and rules for agent sessions working in `C:\Users\kishikuun\Docu
 
 ## 1. Overview
 - **Epiozota** (renamed from `epizota`): full-featured web clone of **Azota** (`https://docs.azota.vn/docs/huong-dan-su-dung/de-thi/`).
-- Core focus: real-world exam file parser (`.docx` / `.pdf` / `.xlsx`) + Azota-style creation, split-view DSL & visual card editor, math/chem formula tooling, configuration, publishing, shuffling, printable OMR sheets, taking, grading, classrooms, analytics, full Student UI, and realistic 5-model Casio/Flexio online calculator suite.
+- Core focus: real-world exam file parser (`.docx` / `.pdf` / `.xlsx`) + Azota-style creation, split-view DSL & visual card editor, math/chem formula tooling, configuration, publishing, shuffling, printable OMR sheets, taking, grading, classrooms, analytics, full Student UI, and realistic 4-model Casio/Flexio online calculator suite (`580VNX`, `799VN`, `880 PLUS`, `570VN`).
 - Active directory: `C:\Users\kishikuun\Documents\epiozota`.
 
 ## 2. Hard Rules & User Preferences
@@ -30,7 +30,7 @@ Project context and rules for agent sessions working in `C:\Users\kishikuun\Docu
   - `src/components/layout/` - `AppShell.tsx`, `BrandLogo.tsx`, `QuickSearchModal.tsx`
   - `src/components/auth/` - `AuthModal.tsx`
   - `src/components/student/` - `StudentHomeDashboard.tsx`
-  - `src/components/tools/` - `CasioCalculator.tsx`, `FloatingCasioWidget.tsx`, `casioThemes.ts`, `casio.css`
+  - `src/components/tools/` - `CasioCalculator.tsx`, `CasioFrame.tsx`, `RealFaceplateCalculator.tsx`, `FloatingCasioWidget.tsx`, `casioThemes.ts`, `casio.css`
   - `src/components/editor/` - `DslCodeEditor.tsx`, `MathFormulaModal.tsx`, `PersonalBankModal.tsx`
   - `src/components/exam/` - `RichContent.tsx`, `OmrSheetPreview.tsx`
   - `src/lib/db/` - `sqlite.ts` (SQLite via Node built-in `node:sqlite` at `data/epiozota.db`, cookie `epiozota_session`)
@@ -65,10 +65,14 @@ Project context and rules for agent sessions working in `C:\Users\kishikuun\Docu
     - `Bảng tin` (`/student/feed`): `Đã ẩn` teacher filter, classroom list, teacher exam feed
     - `Ctrl+K` (`QuickSearchModal.tsx`): 3 underline tabs (`Giáo viên`, `Đề thi`, `Khóa học`), recent searches (`localStorage`), purpose chips, keyboard navigation
     - `Trang cá nhân` (`/account` for students): `Tổng quan` (initials avatar, role badge, copyable ID, 3 stat cards) + `Bảng điểm`
-  - **5-Model Casio/Flexio Online Calculator & Formulas Suite** (`/formulas` + floating exam drawer):
-    - Models: `580VNX`, `799VN`, `880 PLUS`, `880`, `570VN` with realistic hardware CSS (`casio.css`), factory `"original"` colorways + 5 custom themes + image skin upload + Web Audio click sound
-    - Natural-V.P.A.M. KaTeX LCD preview, 6-app ClassWiz menu (`Calculate`, `Equation`, `Table f(x)`, `Statistics`, `Base-N`, `History`), side-by-side mode (`+ Thêm máy bên cạnh`), draggable/minimizable `FloatingCasioWidget` in `/exam/[code]/take`
-    - 5-subject KaTeX formula reference + BigInt chemical equation balancer + interactive 118-element periodic table
+  - **4-Model Casio/Flexio Online Calculator & Formulas Suite** (`/formulas` + floating exam drawer):
+    - Models: `580VNX`, `799VN`, `880 PLUS`, `570VN` (removed redundant `880` model; `normalizeModelId` maps `880`/`880btg` -> `880plus`)
+    - Hybrid 3-tier engine via `GET /api/calc-emu/models`:
+      1. **Real ROM (`CasioFrame.tsx` + `public/calc-emu/`)**: `580VNX` (`CY298A`, 256 KB) and `570VN` (`CY860A`, 128 KB) running on single-thread `CalcWorld/Web-Calc-Emulator` with `?model=<ID>&embed=1`, `postMessage` shell theme bridge, and keyboard shortcuts. `EY880PLUS` slot (`face.svg` + `keylog.json`) is pre-staged for future `EY` ROM drop-in.
+      2. **Official Faceplate + `mathjs` 6-Mode LCD (`RealFaceplateCalculator.tsx`)**: `880 PLUS` (with `Bản Bitex ↗` popup since `fx880btgplus.bitexedu.com` sends `X-Frame-Options: DENY` / `frame-ancestors 'none'`) and `799VN` (Flexio Thiên Long faceplate). 6 LCD modes (`Tính toán`, `Phương trình`, `Bảng f(x)`, `Thống kê`, `Hệ cơ số`, `Giải tích` with numerical derivative, Simpson integral, Newton-Raphson `SOLVE`).
+      3. **CSS fallback (`CasioCalculator.tsx`)** if local ROM/faceplate assets are absent.
+    - Calculator ROMs (`apps/web/public/calc-emu/data/`) and extracted faceplates (`apps/web/public/calc-faces/`) are checked into the repo so other devs can run all 4 models out of the box. Root `/data/` (SQLite DB + uploads), `.env`, and installer archives (`*.msi`, `*.rar`, `*.zip`) remain gitignored.
+    - Side-by-side mode (`+ Thêm máy bên cạnh`) and draggable/minimizable `FloatingCasioWidget` in `/exam/[code]/take` (CSS `hidden` on minimize preserves live iframe state).
   - **Full Azota Exam Taking & Review Flow** (`/exam/[code]{,/take,/result/[attemptId]}`):
     - Pre-exam card (`rounded-2xl max-w-[480px]`, QR modal, Light/Dark mode)
     - Take-exam room: `localStorage` auto-draft (`epiozota-draft-<code>`), Sticky Group Banner (`Nhóm I/II/...`, `Xem`/`Thu gọn`, `↑`), Azota MCQ + True/False round orange buttons (`#EA8C16`), per-question `Flag`, 4-state progress sidebar, Azota-style Submit Confirmation Modal (live timer + clickable unanswered question chips)

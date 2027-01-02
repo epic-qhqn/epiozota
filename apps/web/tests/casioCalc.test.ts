@@ -7,6 +7,9 @@ import {
   exprToLatex,
   formatEngineering,
   generateFunctionTable,
+  numericalDerivative,
+  numericalIntegral,
+  solveEquationNumeric,
   toFractionString,
 } from "../src/lib/tools/casioCalc.ts";
 import { solveLinearSystem, solvePolynomial } from "../src/lib/tools/equationSolver.ts";
@@ -91,4 +94,11 @@ test("equationSolver solves quadratic, cubic, and 2x2/3x3 systems", () => {
     ]),
     ["x = 2", "y = 1"]
   );
+});
+
+test("mathjs calculus helpers: derivative, integral, solve, gcd, lcm", () => {
+  assert.equal(evaluateCasio("gcd(12,18)+lcm(4,6)", true, 0).value, 18);
+  assert.ok(Math.abs(numericalDerivative("x^3", 2, true) - 12) < 1e-6);
+  assert.ok(Math.abs(numericalIntegral("x^2", 0, 3, true) - 9) < 1e-6);
+  assert.ok(Math.abs(solveEquationNumeric("x^2 - 2 = 0", 1, true) - Math.SQRT2) < 1e-6);
 });

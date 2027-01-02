@@ -1,0 +1,352 @@
+{
+  "0,0": [
+    "CASIOClassWiz",
+    " ",
+    "[ON]",
+    "",
+    ""
+  ],
+  "128,1": [
+    "CASIOClassWiz",
+    "q",
+    "[SHIFT]",
+    "",
+    ""
+  ],
+  "128,2": [
+    "CASIOClassWiz",
+    "Q",
+    "[ALPHA]",
+    "",
+    ""
+  ],
+  "128,4": [
+    "CASIOClassWiz",
+    "E",
+    "[UP]",
+    "",
+    ""
+  ],
+  "64,8": [
+    "CASIOClassWiz",
+    "R",
+    "[DOWN]",
+    "",
+    ""
+  ],
+  "64,4": [
+    "CASIOClassWiz",
+    "!",
+    "[LEFT]",
+    "",
+    ""
+  ],
+  "128,8": [
+    "CASIOClassWiz",
+    "$",
+    "[RIGHT]",
+    "",
+    ""
+  ],
+  "128,16": [
+    "CASIOClassWiz",
+    "w",
+    "[MENU]",
+    "",
+    ""
+  ],
+  "64,1": [
+    "CASIOClassWiz",
+    "T",
+    "[OPTN]",
+    "",
+    ""
+  ],
+  "64,2": [
+    "CASIOClassWiz",
+    "r",
+    "[CALC]",
+    "SOLVE",
+    "="
+  ],
+  "64,16": [
+    "CASIOClassWiz",
+    "y",
+    "[INTEGRAL]",
+    "d/dx",
+    ":"
+  ],
+  "64,32": [
+    "CASIOClassWiz",
+    "[",
+    "[x]",
+    "Sum",
+    "Prod"
+  ],
+  "32,1": [
+    "CASIOClassWiz",
+    "a",
+    "[FRAC]",
+    "Mixed",
+    "/R"
+  ],
+  "32,2": [
+    "CASIOClassWiz",
+    "s",
+    "[SQRT]",
+    "CBRT",
+    ""
+  ],
+  "32,4": [
+    "CASIOClassWiz",
+    "d",
+    "[x^2]",
+    "x^3",
+    "DEC"
+  ],
+  "32,8": [
+    "CASIOClassWiz",
+    "^",
+    "[x^n]",
+    "nrt",
+    "HEX"
+  ],
+  "32,16": [
+    "CASIOClassWiz",
+    "i",
+    "[log_a]",
+    "10^x",
+    "BIN"
+  ],
+  "32,32": [
+    "CASIOClassWiz",
+    "h",
+    "[ln]",
+    "e^x",
+    "OCT"
+  ],
+  "16,1": [
+    "CASIOClassWiz",
+    "z",
+    "[(-)]",
+    "log",
+    "A"
+  ],
+  "16,2": [
+    "CASIOClassWiz",
+    "x",
+    "[DMS]",
+    "FACT",
+    "B"
+  ],
+  "16,4": [
+    "CASIOClassWiz",
+    "u",
+    "[x^-1]",
+    "x!",
+    "C"
+  ],
+  "16,8": [
+    "CASIOClassWiz",
+    "j",
+    "[sin]",
+    "sin^-1",
+    "D"
+  ],
+  "16,16": [
+    "CASIOClassWiz",
+    "k",
+    "[cos]",
+    "cos^-1",
+    "E"
+  ],
+  "16,32": [
+    "CASIOClassWiz",
+    "l",
+    "[tan]",
+    "tan^-1",
+    "F"
+  ],
+  "8,1": [
+    "CASIOClassWiz",
+    "J",
+    "[STO]",
+    "RECALL",
+    ""
+  ],
+  "8,2": [
+    "CASIOClassWiz",
+    "b",
+    "[ENG]",
+    "<-",
+    "i"
+  ],
+  "8,4": [
+    "CASIOClassWiz",
+    "(",
+    "[(]",
+    "Abs",
+    "x"
+  ],
+  "8,8": [
+    "CASIOClassWiz",
+    ")",
+    "[)]",
+    ",",
+    "y"
+  ],
+  "8,16": [
+    "CASIOClassWiz",
+    "n",
+    "[S<=>D]",
+    "a b/c",
+    "z"
+  ],
+  "8,32": [
+    "CASIOClassWiz",
+    "m",
+    "[M+]",
+    "M-",
+    "M"
+  ],
+  "4,1": [
+    "CASIOClassWiz",
+    "7",
+    "[7]",
+    "CONST",
+    ""
+  ],
+  "4,2": [
+    "CASIOClassWiz",
+    "8",
+    "[8]",
+    "CONV",
+    ""
+  ],
+  "4,4": [
+    "CASIOClassWiz",
+    "9",
+    "[9]",
+    "RESET",
+    ""
+  ],
+  "4,8": [
+    "CASIOClassWiz",
+    "o",
+    "[DEL]",
+    "INS",
+    "UNDO"
+  ],
+  "4,16": [
+    "CASIOClassWiz",
+    "C",
+    "[AC]",
+    "OFF",
+    ""
+  ],
+  "2,1": [
+    "CASIOClassWiz",
+    "4",
+    "[4]",
+    "",
+    ""
+  ],
+  "2,2": [
+    "CASIOClassWiz",
+    "5",
+    "[5]",
+    "",
+    ""
+  ],
+  "2,4": [
+    "CASIOClassWiz",
+    "6",
+    "[6]",
+    "",
+    ""
+  ],
+  "2,8": [
+    "CASIOClassWiz",
+    "O",
+    "[*]",
+    "nPr",
+    "GCD"
+  ],
+  "2,16": [
+    "CASIOClassWiz",
+    "P",
+    "[/]",
+    "nCr",
+    "LCM"
+  ],
+  "1,1": [
+    "CASIOClassWiz",
+    "1",
+    "[1]",
+    "",
+    ""
+  ],
+  "1,2": [
+    "CASIOClassWiz",
+    "2",
+    "[2]",
+    "",
+    ""
+  ],
+  "1,4": [
+    "CASIOClassWiz",
+    "3",
+    "[3]",
+    "",
+    ""
+  ],
+  "1,8": [
+    "CASIOClassWiz",
+    "+",
+    "[+]",
+    "Pol",
+    "Int"
+  ],
+  "1,16": [
+    "CASIOClassWiz",
+    "-",
+    "[-]",
+    "Rec",
+    "Intg"
+  ],
+  "16,64": [
+    "CASIOClassWiz",
+    "0",
+    "[0]",
+    "Rnd",
+    ""
+  ],
+  "8,64": [
+    "CASIOClassWiz",
+    ".",
+    "[.]",
+    "Ran#",
+    "RanInt"
+  ],
+  "4,64": [
+    "CASIOClassWiz",
+    "K",
+    "[x10^x]",
+    "pi",
+    "e"
+  ],
+  "2,64": [
+    "CASIOClassWiz",
+    "M",
+    "[Ans]",
+    "%",
+    "PreAns"
+  ],
+  "1,64": [
+    "CASIOClassWiz",
+    "=",
+    "[=]",
+    "approx",
+    ""
+  ]
+}

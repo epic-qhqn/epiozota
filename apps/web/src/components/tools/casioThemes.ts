@@ -1,4 +1,4 @@
-export type CalcModelId = "580vnx" | "799vn" | "880plus" | "880" | "570vn";
+export type CalcModelId = "580vnx" | "799vn" | "880plus" | "570vn";
 
 export interface CalcModelInfo {
   id: CalcModelId;
@@ -39,15 +39,6 @@ export const CALC_MODELS: CalcModelInfo[] = [
     stamp: "CLASSWIZ",
     stampPlacement: "bottom",
     stampColor: "#cbd5e1",
-  },
-  {
-    id: "880",
-    shortLabel: "880",
-    brandName: "EPIOZOTA",
-    fullName: "fx-880BTG",
-    stamp: "CLASSWIZ",
-    stampPlacement: "bottom",
-    stampColor: "#475569",
   },
   {
     id: "570vn",
@@ -316,32 +307,6 @@ export function resolveSkinTheme(model: CalcModelId, themeId: string): CalcSkinT
         shiftBtnText: "#1f1608",
         shiftLabel: "#f3d58d",
       };
-    case "880":
-      return {
-        ...base,
-        bodyBg: "linear-gradient(175deg, #e5e7eb 0%, #cbd5e1 100%)",
-        bodyBorder: "#94a3b8",
-        bezelBg: "#b5c0cf",
-        textColor: "#1e293b",
-        subTextColor: "#334155",
-        lcdBg: "#d8e1d2",
-        lcdBorder: "#7a8697",
-        sciKeyBg: "linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%)",
-        sciKeyText: "#0f172a",
-        sciKeyBorder: "rgba(15,23,42,0.18)",
-        numKeyBg: "linear-gradient(180deg, #ffffff 0%, #eceff4 100%)",
-        numKeyText: "#0f172a",
-        numKeyBorder: "rgba(15,23,42,0.2)",
-        delBg: "linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%)",
-        delText: "#0f172a",
-        acBg: "linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%)",
-        acText: "#0f172a",
-        shiftBtnBg: "linear-gradient(180deg, #c4b5fd 0%, #8b5cf6 100%)",
-        shiftBtnText: "#ffffff",
-        shiftLabel: "#7e22ce",
-        alphaLabel: "#be123c",
-        baseLabel: "#1d4ed8",
-      };
     case "570vn":
       return {
         ...base,
@@ -362,7 +327,7 @@ export function resolveSkinTheme(model: CalcModelId, themeId: string): CalcSkinT
 }
 
 export function normalizeModelId(raw: string | null): CalcModelId {
-  if (raw === "880btg") return "880";
+  if (raw === "880btg" || raw === "880") return "880plus";
   if (CALC_MODELS.some((m) => m.id === raw)) return raw as CalcModelId;
   return "580vnx";
 }

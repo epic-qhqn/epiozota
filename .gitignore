@@ -1,7 +1,7 @@
 .env
 .env.*
 !.env.example
-data/
+/data/
 *.db
 *.db-journal
 *.sqlite
@@ -11,3 +11,8 @@ node_modules/
 .next/
 tsconfig.tsbuildinfo
 .venv/
+
+# Ignore large local installer archives
+*.msi
+*.rar
+*.zip

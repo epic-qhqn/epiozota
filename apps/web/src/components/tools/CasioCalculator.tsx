@@ -122,7 +122,7 @@ export function CasioCalculator({
   const inputRef = useRef<HTMLInputElement>(null);
   const theme = resolveSkinTheme(model, themeId);
   const modelInfo = CALC_MODELS.find((m) => m.id === model) || CALC_MODELS[0];
-  const is880Family = model === "880" || model === "880plus";
+  const is880Family = model === "880plus";
 
   const [mode, setMode] = useState<CalcMode>("COMP");
   const [expr, setExpr] = useState("");
