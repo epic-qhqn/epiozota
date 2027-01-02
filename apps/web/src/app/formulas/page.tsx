@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
+import { Calculator } from "@/components/Calculator";
 import katex from "katex";
 import { SUBJECTS } from "@/lib/formulas";
 
@@ -22,6 +23,22 @@ export default function FormulasPage() {
             </button>
           ))}
         </nav>
+        {id === "toan" && (
+          <>
+            <section>
+              <h2 className="font-bold mb-2">Máy giả lập của Lytus (mở trang ngoài)</h2>
+              <div className="flex flex-wrap gap-2">
+                {[["fx-880BTG Plus", "880btg-plus"], ["fx-880BTG", "880btg"], ["Flexio FX799VN", "799vn"]].map(([name, slug]) => (
+                  <a key={slug} href={`https://maytinhcasiocu.com/may-tinh-casio-online/${slug}`} target="_blank" rel="noopener noreferrer"
+                    className="rounded-lg border border-azota-border bg-azota-card px-4 py-2 text-sm">
+                    {name}
+                  </a>
+                ))}
+              </div>
+            </section>
+            <Calculator />
+          </>
+        )}
         <section className="space-y-4">
           {sub.groups.map(([title, items]) => (
             <div key={title}>

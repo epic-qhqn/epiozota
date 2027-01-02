@@ -1,5 +1,7 @@
 "use client";
 
+import { Calculator } from "@/components/Calculator";
+
 import {
   AlertTriangle,
   ChevronLeft,
@@ -681,6 +683,12 @@ export default function ExamTakePage() {
           </aside>
         )}
       </div>
+      {/toán|lý|lí|hóa|hoá|sinh|tổng hợp/i.test(exam.subject) && (
+        <details className="fixed left-3 bottom-3 z-50 max-h-[85vh] overflow-auto">
+          <summary className="cursor-pointer list-none rounded-full bg-azota-blue text-white px-4 py-2 text-sm shadow-lg">Máy tính</summary>
+          <div className="mt-2 p-2 rounded-2xl bg-azota-card border border-azota-border"><Calculator /></div>
+        </details>
+      )}
     </div>
   );
 }
