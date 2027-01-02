@@ -392,7 +392,7 @@ export default function MyExamsPage() {
         {/* Bulk action bar when exams are checked */}
         {selectedIds.size > 0 && (
           <div className="rounded-2xl bg-azota-purple/15 border border-azota-purple/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-purple-200">
+            <span className="text-xs font-semibold text-purple-700 dark:text-purple-200">
               Đã chọn {selectedIds.size} đề thi
             </span>
             <div className="flex flex-wrap items-center gap-2">
@@ -401,12 +401,12 @@ export default function MyExamsPage() {
                 onClick={openBulkMoveModal}
                 className="h-8 px-3 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
               >
-                <Folder className="w-3.5 h-3.5 text-purple-300" /> Chuyển vào thư mục
+                <Folder className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300" /> Chuyển vào thư mục
               </button>
               <button
                 type="button"
                 onClick={handleBulkDelete}
-                className="h-8 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs font-medium text-rose-200 inline-flex items-center gap-1.5"
+                className="h-8 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-xs font-medium text-rose-700 dark:text-rose-200 inline-flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Xóa hàng loạt
               </button>
@@ -549,7 +549,7 @@ export default function MyExamsPage() {
                       className="inline-flex items-center gap-1 hover:text-azota-text transition"
                     >
                       Tên
-                      {sortKey === "title" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-300" />)}
+                      {sortKey === "title" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-700 dark:text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-700 dark:text-purple-300" />)}
                     </button>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
@@ -559,7 +559,7 @@ export default function MyExamsPage() {
                       className="inline-flex items-center gap-1 hover:text-azota-text transition"
                     >
                       Số bài đã nộp
-                      {sortKey === "attempt_count" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-300" />)}
+                      {sortKey === "attempt_count" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-700 dark:text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-700 dark:text-purple-300" />)}
                     </button>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
@@ -569,7 +569,7 @@ export default function MyExamsPage() {
                       className="inline-flex items-center gap-1 hover:text-azota-text transition"
                     >
                       Trạng thái
-                      {sortKey === "status" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-300" />)}
+                      {sortKey === "status" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-700 dark:text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-700 dark:text-purple-300" />)}
                     </button>
                   </th>
                   <th className="text-center px-3 py-3 font-medium">
@@ -579,7 +579,7 @@ export default function MyExamsPage() {
                       className="inline-flex items-center gap-1 hover:text-azota-text transition"
                     >
                       Số câu
-                      {sortKey === "total_questions" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-300" />)}
+                      {sortKey === "total_questions" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-700 dark:text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-700 dark:text-purple-300" />)}
                     </button>
                   </th>
                   <th className="text-left px-3 py-3 font-medium">
@@ -589,7 +589,7 @@ export default function MyExamsPage() {
                       className="inline-flex items-center gap-1 hover:text-azota-text transition"
                     >
                       Thời gian tạo
-                      {sortKey === "updated_at" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-300" />)}
+                      {sortKey === "updated_at" && (sortDir === "asc" ? <ArrowUp className="w-3 h-3 text-purple-700 dark:text-purple-300" /> : <ArrowDown className="w-3 h-3 text-purple-700 dark:text-purple-300" />)}
                     </button>
                   </th>
                   <th className="text-right px-4 py-3 font-medium">Thao tác</th>
@@ -621,7 +621,7 @@ export default function MyExamsPage() {
                         >
                           {ex.title}
                         </Link>
-                        <span className="px-1.5 py-0.5 rounded bg-azota-pill text-[11px] font-mono text-blue-300 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-azota-pill text-[11px] font-mono text-blue-700 dark:text-blue-300 shrink-0">
                           {ex.code}
                         </span>
                       </div>
@@ -639,8 +639,8 @@ export default function MyExamsPage() {
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                           ex.status === "published"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-amber-500/20 text-amber-300"
+                            ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                            : "bg-amber-500/20 text-amber-700 dark:text-amber-300"
                         }`}
                       >
                         {ex.status === "published" ? "Đã xuất bản" : "Nháp"}
@@ -679,7 +679,7 @@ export default function MyExamsPage() {
                         </button>
                         <button
                           onClick={() => setQrExam(ex)}
-                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-blue-300"
+                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-blue-700 dark:text-blue-300"
                           title="QR Code"
                         >
                           <QrCode className="w-3.5 h-3.5" />
@@ -708,7 +708,7 @@ export default function MyExamsPage() {
                           </button>
                           {menuExamId === ex.id && (
                             <>
-                              <div
+                              <div role="presentation"
                                 className="fixed inset-0 z-30"
                                 onClick={() => setMenuExamId(null)}
                               />
@@ -749,7 +749,7 @@ export default function MyExamsPage() {
                                   onClick={() => openMoveModal(ex)}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-left text-azota-text hover:bg-azota-cardHover"
                                 >
-                                  <Folder className="w-3.5 h-3.5 text-purple-300" /> Chuyển vào thư mục
+                                  <Folder className="w-3.5 h-3.5 text-purple-700 dark:text-purple-300" /> Chuyển vào thư mục
                                 </button>
                                 <button
                                   onClick={() => void handleDuplicate(ex)}
@@ -778,7 +778,7 @@ export default function MyExamsPage() {
                                     setMenuExamId(null);
                                     handleDelete(ex);
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-rose-300 hover:bg-rose-500/15"
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-rose-700 dark:text-rose-300 hover:bg-rose-500/15"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" /> Xóa đề
                                 </button>
@@ -805,7 +805,7 @@ export default function MyExamsPage() {
                   <Link href={`/exams/${ex.id}/edit`} className="font-semibold text-azota-text line-clamp-2 hover:text-purple-200">
                     {ex.title}
                   </Link>
-                  <span className="px-2 py-0.5 rounded bg-azota-pill text-blue-300 text-xs font-mono shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-azota-pill text-blue-700 dark:text-blue-300 text-xs font-mono shrink-0">
                     {ex.code}
                   </span>
                 </div>
@@ -844,7 +844,7 @@ export default function MyExamsPage() {
 
       {/* Move exam to folder modal */}
       {moveExam && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           onClick={() => setMoveExam(null)}
         >
@@ -863,7 +863,7 @@ export default function MyExamsPage() {
                 onClick={() => setMoveTargetFolderId("")}
                 className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium transition ${
                   moveTargetFolderId === ""
-                    ? "bg-azota-purple/20 border-azota-purple text-purple-200"
+                    ? "bg-azota-purple/20 border-azota-purple text-purple-700 dark:text-purple-200"
                     : "bg-azota-canvas border-azota-border text-azota-muted hover:border-slate-500"
                 }`}
               >
@@ -876,7 +876,7 @@ export default function MyExamsPage() {
                   onClick={() => setMoveTargetFolderId(f.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium transition ${
                     moveTargetFolderId === f.id
-                      ? "bg-azota-purple/20 border-azota-purple text-purple-200"
+                      ? "bg-azota-purple/20 border-azota-purple text-purple-700 dark:text-purple-200"
                       : "bg-azota-canvas border-azota-border text-azota-muted hover:border-slate-500"
                   }`}
                 >
@@ -910,7 +910,7 @@ export default function MyExamsPage() {
 
       {/* New folder modal */}
       {showNewFolder && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setShowNewFolder(false)}
         >
@@ -947,7 +947,7 @@ export default function MyExamsPage() {
       )}
 
       {qrExam && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setQrExam(null)}
         >

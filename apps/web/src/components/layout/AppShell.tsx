@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   BookOpen,
   Calculator,
   ChevronDown,
@@ -18,20 +19,33 @@ import {
   Menu,
   MessageSquare,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Search,
   Settings,
   Shield,
+  Trash2,
   User as UserIcon,
   Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Drawer } from "vaul";
+import { fetchAuthMeCached } from "@/lib/auth/meClient";
 import type { UserDTO } from "@/lib/types";
+import {
+  DEFAULT_UI_PREFERENCES,
+  applyUiPreferencesToDom,
+  normalizeUiPreferences,
+  readLocalUiPreferences,
+  writeLocalUiPreferences,
+  type UiPreferences,
+} from "@/lib/ui/preferences";
 import { AuthModal } from "../auth/AuthModal";
+import { AppearanceControls } from "./AppearanceControls";
 import { BrandLogo } from "./BrandLogo";
 import { NotificationBell } from "./NotificationBell";
 import { QuickSearchModal } from "./QuickSearchModal";
@@ -57,13 +71,7 @@ export function AppShell({
   const [showTheme, setShowTheme] = useState(false);
   const [showMobileTheme, setShowMobileTheme] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [uiScale, setUiScale] = useState<"md" | "lg">("md");
-  const [uiBorder, setUiBorder] = useState<"soft" | "md" | "strong">("md");
-  const [uiContrast, setUiContrast] = useState<"normal" | "high">("normal");
-  const [uiWidth, setUiWidth] = useState<"boxed" | "full">("boxed");
-  const [festiveMode, setFestiveMode] = useState<boolean>(false);
-  const [uiTheme, setUiTheme] = useState<"light" | "dark" | "system">("dark");
-  const [accentHex, setAccentHex] = useState("#7c3aed");
+  const [prefs, setPrefs] = useState<UiPreferences>(DEFAULT_UI_PREFERENCES);
   const [authErrorMsg, setAuthErrorMsg] = useState<string>("");
   const [announcementBanner, setAnnouncementBanner] = useState<string>("");
   const [dismissedBanner, setDismissedBanner] = useState<string>("");
@@ -71,49 +79,74 @@ export function AppShell({
   const [showTeacherUnlockModal, setShowTeacherUnlockModal] = useState(false);
   const [teacherInviteCode, setTeacherInviteCode] = useState("");
   const [teacherUnlockError, setTeacherUnlockError] = useState("");
+  const saveTimerRef = useRef<number | null>(null);
+  const userRef = useRef<UserDTO | null>(null);
+  userRef.current = user;
+  const festiveMode = prefs.festive;
 
-  const resolveAndApplyTheme = (mode: "light" | "dark" | "system") => {
-    const resolved =
-      mode === "system"
-        ? typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: light)").matches
-          ? "light"
-          : "dark"
-        : mode;
-    document.documentElement.dataset.theme = resolved;
-  };
+  const persistPrefsToServer = useCallback((next: UiPreferences) => {
+    if (!userRef.current) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      fetch("/api/account/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+    }, 350);
+  }, []);
+
+  const updatePrefs = useCallback(
+    (patch: Partial<UiPreferences>) => {
+      setPrefs((prev) => {
+        const next = normalizeUiPreferences({ ...prev, ...patch });
+        applyUiPreferencesToDom(next);
+        writeLocalUiPreferences(next);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("epiozota:prefs-change", { detail: next }));
+          if (patch.festive !== undefined) {
+            window.dispatchEvent(new CustomEvent("epiozota:festive-change", { detail: next.festive }));
+          }
+        }
+        persistPrefsToServer(next);
+        return next;
+      });
+    },
+    [persistPrefsToServer]
+  );
+
+  const resetPrefs = useCallback(() => {
+    const next = { ...DEFAULT_UI_PREFERENCES };
+    setPrefs(next);
+    applyUiPreferencesToDom(next);
+    writeLocalUiPreferences(next);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("epiozota:prefs-change", { detail: next }));
+      window.dispatchEvent(new CustomEvent("epiozota:festive-change", { detail: next.festive }));
+    }
+    persistPrefsToServer(next);
+  }, [persistPrefsToServer]);
 
   useEffect(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => r.json())
+    fetchAuthMeCached()
       .then((d) => {
         setUser(d.user || null);
         setAnnouncementBanner(typeof d.announcement_banner === "string" ? d.announcement_banner : "");
+        if (d.ui_preferences) {
+          const synced = normalizeUiPreferences(d.ui_preferences);
+          setPrefs(synced);
+          applyUiPreferencesToDom(synced);
+          writeLocalUiPreferences(synced);
+        }
       })
       .catch(() => {});
   }, [pathname]);
 
   useEffect(() => {
     try {
-      const th = (localStorage.getItem("epio_ui_theme") as "light" | "dark" | "system") || "dark";
-      const s = (localStorage.getItem("epio_ui_scale") as "md" | "lg") || "md";
-      const b = (localStorage.getItem("epio_ui_border") as "soft" | "md" | "strong") || "md";
-      const ct = (localStorage.getItem("epio_ui_contrast") as "normal" | "high") || "normal";
-      const w = (localStorage.getItem("epio_ui_width") as "boxed" | "full") || "boxed";
-      const fm = localStorage.getItem("epio_ui_festive") === "1";
-      const a = localStorage.getItem("epio_ui_accent") || "#7c3aed";
-      setUiTheme(th);
-      resolveAndApplyTheme(th);
-      setUiScale(s);
-      setUiBorder(b);
-      setUiContrast(ct);
-      setUiWidth(w);
-      setFestiveMode(fm);
-      setAccentHex(a);
-      document.documentElement.dataset.uiScale = s;
-      document.documentElement.dataset.uiBorder = b;
-      document.documentElement.dataset.uiContrast = ct;
-      document.documentElement.dataset.uiWidth = w;
-      applyAccentTokens(a);
+      const initial = readLocalUiPreferences();
+      setPrefs(initial);
+      applyUiPreferencesToDom(initial);
 
       const errCode = new URLSearchParams(window.location.search).get("auth_error");
       if (errCode) {
@@ -134,6 +167,29 @@ export function AppShell({
         setAuthErrorMsg(map[errCode] || "Không thể đăng nhập bằng Google.");
       }
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    const onPrefsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<UiPreferences>).detail;
+      if (!detail) return;
+      const next = normalizeUiPreferences(detail);
+      setPrefs(next);
+      applyUiPreferencesToDom(next);
+    };
+    const mql = window.matchMedia("(prefers-color-scheme: light)");
+    const onSchemeChange = () => {
+      setPrefs((cur) => {
+        if (cur.theme === "system") applyUiPreferencesToDom(cur);
+        return cur;
+      });
+    };
+    window.addEventListener("epiozota:prefs-change", onPrefsChange);
+    mql.addEventListener("change", onSchemeChange);
+    return () => {
+      window.removeEventListener("epiozota:prefs-change", onPrefsChange);
+      mql.removeEventListener("change", onSchemeChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -166,85 +222,6 @@ export function AppShell({
       window.removeEventListener("epiozota:open-auth", onOpenAuth);
     };
   }, []);
-
-  const hexToRgbTuple = (hex: string, darken = 0): string => {
-    const clean = hex.replace("#", "");
-    if (clean.length !== 6) return "124 58 237";
-    const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-    const r = clamp(parseInt(clean.slice(0, 2), 16) * (1 - darken));
-    const g = clamp(parseInt(clean.slice(2, 4), 16) * (1 - darken));
-    const b = clamp(parseInt(clean.slice(4, 6), 16) * (1 - darken));
-    return `${r} ${g} ${b}`;
-  };
-
-  const THEME_PALETTES = [
-    { hex: "#7c3aed", railLight: "#2d1444", railDark: "#14101e", label: "Mận chín" },
-    { hex: "#2563eb", railLight: "#16306e", railDark: "#0e1b3d", label: "Xanh dương" },
-    { hex: "#0d9488", railLight: "#13424a", railDark: "#0c262b", label: "Xanh ngọc" },
-    { hex: "#16a34a", railLight: "#16432b", railDark: "#0d2618", label: "Xanh lá" },
-    { hex: "#e11d48", railLight: "#501624", railDark: "#2d0d16", label: "Đỏ rượu" },
-    { hex: "#475569", railLight: "#1f2633", railDark: "#141922", label: "Than chì" },
-  ];
-
-  const applyAccentTokens = (hex: string, themeMode?: "light" | "dark" | "system") => {
-    const root = document.documentElement.style;
-    root.setProperty("--epio-accent", hex);
-    root.setProperty("--az-purple", hexToRgbTuple(hex, 0));
-    root.setProperty("--az-purple-hover", hexToRgbTuple(hex, 0.16));
-    const pal = THEME_PALETTES.find((p) => p.hex === hex) || THEME_PALETTES[0];
-    const mode = themeMode || document.documentElement.dataset.theme || "dark";
-    const railHex = mode === "light" ? pal.railLight : pal.railDark;
-    root.setProperty("--az-rail", hexToRgbTuple(railHex, 0));
-    document.documentElement.dataset.accentCustom = hex.toLowerCase() === "#7c3aed" ? "0" : "1";
-  };
-
-  const applyTheme = (mode: "light" | "dark" | "system") => {
-    setUiTheme(mode);
-    resolveAndApplyTheme(mode);
-    applyAccentTokens(accentHex, mode);
-    try { localStorage.setItem("epio_ui_theme", mode); } catch {}
-  };
-
-  const applyScale = (s: "md" | "lg") => {
-    setUiScale(s);
-    document.documentElement.dataset.uiScale = s;
-    try { localStorage.setItem("epio_ui_scale", s); } catch {}
-  };
-
-  const applyBorder = (b: "soft" | "md" | "strong") => {
-    setUiBorder(b);
-    document.documentElement.dataset.uiBorder = b;
-    try { localStorage.setItem("epio_ui_border", b); } catch {}
-  };
-
-  const applyAccent = (hex: string) => {
-    setAccentHex(hex);
-    applyAccentTokens(hex);
-    try { localStorage.setItem("epio_ui_accent", hex); } catch {}
-  };
-
-  const applyContrast = (ct: "normal" | "high") => {
-    setUiContrast(ct);
-    document.documentElement.dataset.uiContrast = ct;
-    try { localStorage.setItem("epio_ui_contrast", ct); } catch {}
-  };
-
-  const applyWidth = (w: "boxed" | "full") => {
-    setUiWidth(w);
-    document.documentElement.dataset.uiWidth = w;
-    try { localStorage.setItem("epio_ui_width", w); } catch {}
-  };
-
-  const toggleFestive = () => {
-    setFestiveMode((prev) => {
-      const next = !prev;
-      try { localStorage.setItem("epio_ui_festive", next ? "1" : "0"); } catch {}
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new CustomEvent("epiozota:festive-change", { detail: next }));
-      }
-      return next;
-    });
-  };
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -319,6 +296,10 @@ export function AppShell({
   const isTeacherOnlyPath =
     pathname === "/exams" ||
     pathname.startsWith("/exams/") ||
+    pathname === "/analytics" ||
+    pathname.startsWith("/analytics/") ||
+    pathname === "/trash" ||
+    pathname.startsWith("/trash/") ||
     pathname === "/assignments" ||
     pathname.startsWith("/assignments/") ||
     pathname === "/classes" ||
@@ -374,6 +355,18 @@ export function AppShell({
           icon: FolderOpen,
           label: "Đề thi & Thư mục",
           active: pathname.startsWith("/exams") || pathname.startsWith("/exam/"),
+        },
+        {
+          href: "/analytics",
+          icon: BarChart3,
+          label: "Thống kê",
+          active: pathname.startsWith("/analytics"),
+        },
+        {
+          href: "/trash",
+          icon: Trash2,
+          label: "Thùng rác",
+          active: pathname.startsWith("/trash"),
         },
         {
           href: "/classes",
@@ -476,179 +469,200 @@ export function AppShell({
         },
       ];
 
-  const renderThemeControls = () => (
-    <div className="space-y-4">
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between text-xs font-semibold text-azota-text">
-          <span className="inline-flex items-center gap-1.5">
-            <Palette className="w-3.5 h-3.5 text-azota-purple" /> Màu chủ đạo
-          </span>
-          <span className="text-[11px] font-normal text-azota-muted">
-            {uiTheme === "light" ? "Sáng" : uiTheme === "system" ? "Hệ thống" : "Tối"}
-          </span>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {THEME_PALETTES.map((sw) => (
-            <button
-              key={sw.hex}
-              type="button"
-              title={sw.label}
-              onClick={() => applyAccent(sw.hex)}
-              style={{ backgroundColor: sw.hex }}
-              className={`w-8 h-8 rounded-full transition flex items-center justify-center ${
-                accentHex === sw.hex
-                  ? "ring-2 ring-azota-text ring-offset-2 ring-offset-azota-card scale-105"
-                  : "opacity-85 hover:opacity-100"
-              }`}
-            >
-              {accentHex === sw.hex && <span className="w-2 h-2 rounded-full bg-white" />}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="pt-3 border-t border-azota-borderSubtle space-y-2">
-        <div className="text-xs font-medium text-azota-text">Chế độ hiển thị</div>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-          {(
-            [
-              { id: "light", label: "Sáng" },
-              { id: "dark", label: "Tối" },
-              { id: "system", label: "Hệ thống" },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => applyTheme(m.id)}
-              className={`py-1.5 rounded-lg text-[11px] font-semibold transition ${
-                uiTheme === m.id
-                  ? "bg-azota-card text-azota-text shadow"
-                  : "text-azota-muted hover:text-azota-text"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-azota-text">Độ đậm viền</span>
-        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-          {(["soft", "md", "strong"] as const).map((b) => (
-            <button
-              key={b}
-              type="button"
-              onClick={() => applyBorder(b)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                uiBorder === b ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-              }`}
-            >
-              {b === "soft" ? "Nhẹ" : b === "md" ? "Vừa" : "Đậm"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-azota-text">Cỡ hiển thị</span>
-        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-          {(["md", "lg"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => applyScale(s)}
-              className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                uiScale === s ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-              }`}
-            >
-              {s === "md" ? "Vừa" : "Lớn"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-azota-text">Độ rõ chữ</span>
-        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-          {(["normal", "high"] as const).map((ct) => (
-            <button
-              key={ct}
-              type="button"
-              onClick={() => applyContrast(ct)}
-              className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                uiContrast === ct ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-              }`}
-            >
-              {ct === "normal" ? "Thường" : "Rõ"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-azota-text">Giao diện dịp lễ, Tết</span>
-        <button
-          type="button"
-          onClick={toggleFestive}
-          className={`w-11 h-6 rounded-full transition relative shrink-0 ${
-            festiveMode ? "bg-azota-purple" : "bg-slate-500/50"
-          }`}
-          title="Bật/tắt chế độ Giáng sinh (tuyết rơi + cây thông)"
-        >
-          <span
-            className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${
-              festiveMode ? "left-[22px]" : "left-0.5"
-            }`}
-          />
-        </button>
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium text-azota-text shrink-0">Độ rộng nội dung</span>
-        <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
-          {(["full", "boxed"] as const).map((w) => (
-            <button
-              key={w}
-              type="button"
-              onClick={() => applyWidth(w)}
-              className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap ${
-                uiWidth === w ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
-              }`}
-            >
-              {w === "full" ? "Toàn màn hình" : "Vừa khung"}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+  const renderThemeControls = (showNavPosition = true) => (
+    <AppearanceControls
+      prefs={prefs}
+      onChange={updatePrefs}
+      onReset={resetPrefs}
+      showNavPosition={showNavPosition}
+    />
   );
 
-  return (
-    <div className="min-h-screen flex bg-azota-canvas md:bg-azota-rail text-azota-text">
-      {/* Desktop-only left rail with seamless curved active notch matching Azota */}
-      <aside className="hidden md:flex w-[74px] shrink-0 bg-azota-rail flex-col items-center pt-4 pb-4 sticky top-0 h-screen z-30 select-none overflow-visible">
-        <Link
-          href="/"
-          className="mb-6 flex items-center justify-center w-10 h-10 rounded-[13px] bg-black/30 hover:bg-black/45 border border-white/15 hover:scale-105 transition"
-          title="Epiozota"
-        >
-          <BrandLogo className="w-7 h-7" />
-        </Link>
+  const isRightRail = prefs.navPosition === "right-rail";
+  const isTopBar = prefs.navPosition === "top-bar";
+  const isExpandedSidebar = prefs.navPosition === "left-sidebar" && !prefs.sidebarCollapsed;
+  const sideWidthClass = isExpandedSidebar ? "w-[232px]" : "w-[74px]";
+  const popoverPosClass = isRightRail
+    ? "right-[68px] bottom-2"
+    : isExpandedSidebar
+      ? "left-[226px] bottom-2"
+      : "left-[68px] bottom-2";
 
-        <nav className="flex flex-col gap-1.5 flex-1 w-full pl-2.5">
+  const shellOuterClass = isTopBar
+    ? "min-h-screen flex flex-col bg-azota-canvas md:bg-azota-rail text-azota-text"
+    : isRightRail
+      ? "min-h-screen flex md:flex-row-reverse bg-azota-canvas md:bg-azota-rail text-azota-text"
+      : "min-h-screen flex bg-azota-canvas md:bg-azota-rail text-azota-text";
+
+  const mainOuterPadClass = isTopBar
+    ? "md:px-2 md:pb-2 md:pt-1"
+    : isRightRail
+      ? "md:pt-2 md:pl-2 md:pb-2"
+      : "md:pt-2 md:pr-2 md:pb-2";
+
+  const mainCardRadiusClass = isTopBar
+    ? "md:rounded-[22px]"
+    : isRightRail
+      ? "md:rounded-tr-[28px] md:rounded-tl-[22px] md:rounded-br-[24px] md:rounded-bl-[22px]"
+      : "md:rounded-tl-[28px] md:rounded-tr-[22px] md:rounded-bl-[24px] md:rounded-br-[22px]";
+
+  const headerRadiusClass = isTopBar
+    ? "md:rounded-t-[22px]"
+    : isRightRail
+      ? "md:rounded-tr-[28px] md:rounded-tl-[22px]"
+      : "md:rounded-tl-[28px] md:rounded-tr-[22px]";
+
+  return (
+    <div className={shellOuterClass}>
+      {/* Desktop Top Navigation Bar mode */}
+      {isTopBar && (
+        <nav
+          aria-label="Điều hướng chính"
+          className="hidden md:flex h-[54px] shrink-0 bg-azota-rail px-4 items-center justify-between gap-3 sticky top-0 z-30 select-none"
+        >
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <Link
+              href="/"
+              className="flex items-center gap-2 shrink-0 pr-2 hover:opacity-90 transition"
+              title="Epiozota"
+            >
+              <span className="w-8 h-8 rounded-lg bg-black/30 border border-white/15 flex items-center justify-center">
+                <BrandLogo className="w-5 h-5" />
+              </span>
+              <span className="text-sm font-bold tracking-tight text-white">Epiozota</span>
+            </Link>
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                      item.active
+                        ? "bg-azota-canvas text-azota-purple font-semibold shadow-sm"
+                        : "text-white/75 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" strokeWidth={item.active ? 2.1 : 1.7} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowTheme((v) => !v)}
+              title="Tùy chỉnh giao diện"
+              aria-label="Tùy chỉnh giao diện"
+              className={`h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                showTheme
+                  ? "bg-white/15 text-white"
+                  : "text-white/75 hover:text-white hover:bg-white/10"
+              }`}
+            >
+              <Palette className="w-4 h-4" strokeWidth={1.7} />
+              <span>Giao diện</span>
+            </button>
+            {showTheme && (
+              <>
+                <div role="presentation" className="fixed inset-0 z-40" onClick={() => setShowTheme(false)} />
+                <div className="absolute right-0 top-full mt-2 z-50 w-[332px] max-h-[82vh] overflow-y-auto rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl">
+                  {renderThemeControls(true)}
+                </div>
+              </>
+            )}
+          </div>
+        </nav>
+      )}
+
+      {/* Desktop Left Rail / Right Rail / Expanded Left Sidebar */}
+      {!isTopBar && (
+      <aside
+        className={`hidden md:flex ${sideWidthClass} shrink-0 bg-azota-rail flex-col ${
+          isExpandedSidebar ? "items-stretch px-2.5" : "items-center"
+        } pt-4 pb-4 sticky top-0 h-screen z-30 select-none overflow-visible transition-[width] duration-200`}
+      >
+        <div
+          className={`mb-5 flex items-center ${
+            isExpandedSidebar ? "justify-between px-1.5" : "justify-center"
+          }`}
+        >
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 group"
+            title="Epiozota"
+          >
+            <span className="flex items-center justify-center w-10 h-10 rounded-[13px] bg-black/30 group-hover:bg-black/45 border border-white/15 transition shrink-0">
+              <BrandLogo className="w-9 h-9" />
+            </span>
+            {isExpandedSidebar && (
+              <span className="text-base font-bold tracking-tight text-white truncate">
+                Epiozota
+              </span>
+            )}
+          </Link>
+          {isExpandedSidebar && (
+            <button
+              type="button"
+              onClick={() => updatePrefs({ sidebarCollapsed: true })}
+              title="Thu gọn thanh bên"
+              aria-label="Thu gọn thanh bên"
+              className="w-8 h-8 rounded-lg text-white/70 hover:text-white hover:bg-white/10 inline-flex items-center justify-center transition"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <nav
+          aria-label="Điều hướng chính"
+          className={`flex flex-col gap-1 flex-1 w-full ${
+            isExpandedSidebar
+              ? "px-0 overflow-y-auto no-scrollbar"
+              : isRightRail
+                ? "pr-2.5"
+                : "pl-2.5"
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
+            if (isExpandedSidebar) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={item.label}
+                  className={`h-10 w-full px-3 rounded-xl flex items-center gap-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                    item.active
+                      ? "bg-azota-canvas text-azota-purple font-semibold shadow-sm"
+                      : "text-white/75 hover:text-white hover:bg-white/[0.08]"
+                  }`}
+                >
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={item.active ? 2.1 : 1.7} />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            }
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className={`h-11 w-full flex items-center justify-center pr-2.5 transition ${
+                aria-label={item.label}
+                className={`h-11 w-full flex items-center justify-center ${
+                  isRightRail ? "pl-2.5" : "pr-2.5"
+                } transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
                   item.active
-                    ? "rail-item-active"
-                    : "text-slate-400 hover:text-white rounded-l-2xl hover:bg-white/[0.04]"
+                    ? isRightRail
+                      ? "rail-item-active-right"
+                      : "rail-item-active"
+                    : `text-white/70 hover:text-white ${
+                        isRightRail ? "rounded-r-2xl" : "rounded-l-2xl"
+                      } hover:bg-white/[0.06]`
                 }`}
               >
                 <Icon className="w-[21px] h-[21px]" strokeWidth={item.active ? 2.1 : 1.7} />
@@ -657,41 +671,60 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Theme popover trigger at bottom of rail */}
-        <div className="relative w-full flex flex-col items-center pt-4">
+        {/* Bottom controls: expand button (when collapsed sidebar) + Theme popover trigger */}
+        <div
+          className={`relative w-full flex ${
+            isExpandedSidebar ? "items-center justify-between px-1" : "flex-col items-center gap-1"
+          } pt-3`}
+        >
+          {prefs.navPosition === "left-sidebar" && prefs.sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => updatePrefs({ sidebarCollapsed: false })}
+              title="Mở rộng thanh bên"
+              aria-label="Mở rộng thanh bên"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition"
+            >
+              <PanelLeftOpen className="w-[19px] h-[19px]" strokeWidth={1.7} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowTheme((v) => !v)}
             title="Tùy chỉnh giao diện"
-            className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            aria-label="Tùy chỉnh giao diện"
+            className={`${
+              isExpandedSidebar ? "h-10 px-3 w-full justify-start gap-2.5 text-xs font-medium" : "w-10 h-10 justify-center"
+            } rounded-xl flex items-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
               showTheme
-                ? "bg-white/10 text-purple-300"
-                : "text-slate-400 hover:text-white hover:bg-white/5"
+                ? "bg-white/15 text-white"
+                : "text-white/75 hover:text-white hover:bg-white/10"
             }`}
           >
-            <Palette className="w-[19px] h-[19px]" strokeWidth={1.7} />
+            <Palette className="w-[19px] h-[19px] shrink-0" strokeWidth={1.7} />
+            {isExpandedSidebar && <span>Bảng màu &amp; Giao diện</span>}
           </button>
 
           {showTheme && (
             <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowTheme(false)} />
-              <div className="absolute left-[68px] bottom-2 z-50 w-[310px] rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl">
-                {renderThemeControls()}
+              <div role="presentation" className="fixed inset-0 z-40" onClick={() => setShowTheme(false)} />
+              <div
+                className={`absolute ${popoverPosClass} z-50 w-[332px] max-h-[82vh] overflow-y-auto rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl`}
+              >
+                {renderThemeControls(true)}
               </div>
             </>
           )}
 
-          {/* Exact Azota-style Christmas bottom rail artwork (sparkles, divider, layered pine trees, snowbank) */}
-          {festiveMode && (
+          {/* Exact Azota-style Christmas bottom rail artwork (shown on narrow rails) */}
+          {festiveMode && !isExpandedSidebar && (
             <>
               <div className="pointer-events-none absolute -top-24 left-0 right-0 h-28 overflow-hidden">
                 <svg viewBox="0 0 74 110" className="w-full h-full" fill="none">
-                  {/* 4-point sparkle stars */}
                   <path d="M18 14L19.5 18L23.5 19.5L19.5 21L18 25L16.5 21L12.5 19.5L16.5 18L18 14Z" fill="rgba(255,255,255,0.85)" />
                   <path d="M24 23L25 25.5L27.5 26.5L25 27.5L24 30L23 27.5L20.5 26.5L23 25.5L24 23Z" fill="rgba(255,255,255,0.6)" />
                   <path d="M18 58L19.5 62L23.5 63.5L19.5 65L18 69L16.5 65L12.5 63.5L16.5 62L18 58Z" fill="rgba(255,255,255,0.85)" />
                   <path d="M24 67L25 69.5L27.5 70.5L25 71.5L24 74L23 71.5L20.5 70.5L23 69.5L24 67Z" fill="rgba(255,255,255,0.6)" />
-                  {/* Tiny snow dots */}
                   <circle cx="48" cy="24" r="1.1" fill="rgba(255,255,255,0.65)" />
                   <circle cx="62" cy="18" r="1.3" fill="rgba(255,255,255,0.75)" />
                   <circle cx="56" cy="36" r="0.9" fill="rgba(255,255,255,0.5)" />
@@ -700,46 +733,41 @@ export function AppShell({
                   <circle cx="63" cy="64" r="1.2" fill="rgba(255,255,255,0.7)" />
                   <circle cx="58" cy="80" r="0.9" fill="rgba(255,255,255,0.55)" />
                   <circle cx="12" cy="92" r="1.0" fill="rgba(255,255,255,0.5)" />
-                  {/* Subtle divider line */}
                   <line x1="16" y1="96" x2="58" y2="96" stroke="rgba(255,255,255,0.18)" strokeWidth="0.8" />
                 </svg>
               </div>
               <svg
                 viewBox="0 0 112 72"
-                className="pointer-events-none absolute -bottom-4 left-0 w-[112px] h-[72px] z-10"
+                className={`pointer-events-none absolute -bottom-4 ${
+                  isRightRail ? "right-0 -scale-x-100" : "left-0"
+                } w-[112px] h-[72px] z-10`}
                 fill="none"
               >
-                {/* Realistic 3-tier pine tree #1 (tall hero left, behind palette icon) */}
                 <g fill="rgba(255,255,255,0.2)">
                   <polygon points="24,10 17,24 31,24" />
                   <polygon points="24,20 14,38 34,38" />
                   <polygon points="24,31 11,54 37,54" />
                 </g>
-                {/* Smaller blurred background pine tree #2 (far left edge) */}
                 <g fill="rgba(255,255,255,0.12)">
                   <polygon points="10,28 5,38 15,38" />
                   <polygon points="10,35 3,47 17,47" />
                   <polygon points="10,43 1,56 19,56" />
                 </g>
-                {/* Small pine tree #3 (mid-left gap) */}
                 <g fill="rgba(255,255,255,0.13)">
                   <polygon points="36,34 32,42 40,42" />
                   <polygon points="36,40 30,50 42,50" />
                   <polygon points="36,47 28,58 44,58" />
                 </g>
-                {/* Small pine tree #4 (center) */}
                 <g fill="rgba(255,255,255,0.14)">
                   <polygon points="48,30 43,40 53,40" />
                   <polygon points="48,38 41,50 55,50" />
                   <polygon points="48,46 39,59 57,59" />
                 </g>
-                {/* Medium 3-tier pine tree #5 (right side near rounded canvas curve) */}
                 <g fill="rgba(255,255,255,0.19)">
                   <polygon points="65,18 59,30 71,30" />
                   <polygon points="65,27 56,42 74,42" />
                   <polygon points="65,37 53,58 77,58" />
                 </g>
-                {/* Ice-blue crest glow rim */}
                 <path
                   d="M0 53C10 46 22 48 34 54C46 60 56 48 70 50C84 52 98 62 112 72"
                   stroke="#bae6fd"
@@ -747,7 +775,6 @@ export function AppShell({
                   strokeLinecap="round"
                   fill="none"
                 />
-                {/* Pure-white curved snowbank sweeping softly under the bottom-left corner */}
                 <path
                   d="M0 54C10 47 22 49 34 55C46 61 56 49 70 51C84 53 98 63 112 72H0V54Z"
                   fill="#ffffff"
@@ -757,6 +784,7 @@ export function AppShell({
           )}
         </div>
       </aside>
+      )}
 
       {/* Subtle falling snow overlay when Christmas mode is ON */}
       {festiveMode && (
@@ -789,11 +817,17 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main container with smooth curved top-left corner on desktop */}
-      <div className="flex-1 flex flex-col min-w-0 md:pt-2 md:pr-2 md:pb-2 bg-azota-canvas md:bg-azota-rail">
-        <div className="flex-1 flex flex-col min-w-0 bg-azota-canvas md:rounded-tl-[28px] md:rounded-tr-[22px] md:rounded-bl-[24px] md:rounded-br-[22px] md:border md:border-white/[0.06] overflow-x-clip md:shadow-card">
+      {/* Main container with dynamic rounded corners matching active nav mode */}
+      <div className={`flex-1 flex flex-col min-w-0 ${mainOuterPadClass} bg-azota-canvas md:bg-azota-rail`}>
+        <div
+          className={`flex-1 flex flex-col min-w-0 bg-azota-canvas ${mainCardRadiusClass} md:border md:border-white/[0.06] overflow-x-clip md:shadow-card`}
+        >
           {/* Topbar */}
-          <header className="h-[56px] md:h-[64px] shrink-0 px-3 sm:px-6 bg-azota-canvas/95 backdrop-blur border-b border-azota-borderSubtle/80 md:rounded-tl-[28px] md:rounded-tr-[22px] flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+          <header
+            className={`h-[56px] md:h-[64px] shrink-0 px-3 sm:px-6 bg-azota-canvas/95 backdrop-blur border-b border-azota-borderSubtle/80 ${headerRadiusClass} flex items-center justify-between gap-2 sm:gap-4 sticky ${
+              isTopBar ? "top-0 md:top-[54px]" : "top-0"
+            } z-20`}
+          >
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
@@ -813,7 +847,7 @@ export function AppShell({
                 </Link>
               ) : (
                 <Link href="/" className="inline-flex items-center gap-2 min-w-0">
-                  <span className="md:hidden w-7 h-7 rounded-lg bg-azota-purple flex items-center justify-center shrink-0">
+                  <span className="md:hidden w-9 h-9 rounded-lg bg-azota-purple flex items-center justify-center shrink-0">
                     <BrandLogo className="w-5 h-5" />
                   </span>
                   <span className="text-base font-bold tracking-tight text-azota-text truncate">
@@ -1065,12 +1099,12 @@ export function AppShell({
             )}
             {authErrorMsg && (
               <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-4">
-                <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-3">
+                <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
                   <span>{authErrorMsg}</span>
                   <button
                     type="button"
                     onClick={() => setAuthErrorMsg("")}
-                    className="text-rose-300 hover:text-azota-text font-semibold shrink-0"
+                    className="text-rose-700 dark:text-rose-300 hover:text-azota-text font-semibold shrink-0"
                   >
                     Đóng
                   </button>
@@ -1161,8 +1195,8 @@ export function AppShell({
       {/* Mobile Vaul Navigation Drawer */}
       <Drawer.Root open={mobileNavOpen} onOpenChange={setMobileNavOpen} direction="left">
         <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
-          <Drawer.Content className="fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] bg-azota-card border-r border-azota-border flex flex-col outline-none shadow-2xl">
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 " />
+          <Drawer.Content className="fixed inset-y-0 left-0 z-50 w-[290px] max-w-[85vw] bg-azota-card border-r border-azota-border flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue shadow-2xl">
             <Drawer.Title className="sr-only">Menu điều hướng Epiozota</Drawer.Title>
             <div className="h-[58px] px-4 border-b border-azota-borderSubtle flex items-center justify-between gap-2 shrink-0">
               <Link
@@ -1170,7 +1204,7 @@ export function AppShell({
                 onClick={() => setMobileNavOpen(false)}
                 className="inline-flex items-center gap-2.5"
               >
-                <BrandLogo className="w-7 h-7" />
+                <BrandLogo className="w-9 h-9" />
                 <span className="text-base font-bold text-azota-text">Epiozota</span>
               </Link>
               <button
@@ -1315,8 +1349,8 @@ export function AppShell({
       {/* Mobile Vaul Theme Bottom Sheet */}
       <Drawer.Root open={showMobileTheme} onOpenChange={setShowMobileTheme}>
         <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
-          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col outline-none shadow-2xl">
+          <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 " />
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[85vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue shadow-2xl">
             <div className="mx-auto mt-3 mb-1 h-1.5 w-12 rounded-full bg-azota-border" />
             <div className="px-5 py-2 border-b border-azota-borderSubtle flex items-center justify-between">
               <Drawer.Title className="text-sm font-bold text-azota-text">
@@ -1345,8 +1379,8 @@ export function AppShell({
       )}
 
       {showShortcuts && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60  p-4"
           onClick={() => setShowShortcuts(false)}
         >
           <div
@@ -1401,7 +1435,7 @@ export function AppShell({
       )}
 
       {showTeacherUnlockModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65  p-4">
           <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl space-y-4">
             <div className="space-y-1">
               <h3 className="text-lg font-bold text-azota-text">Bật chế độ Giáo viên</h3>

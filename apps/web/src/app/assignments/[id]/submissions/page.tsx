@@ -1,19 +1,33 @@
 "use client";
 
 import {
+  Bot,
   Check,
   Copy,
   Download,
   ExternalLink,
+  Loader2,
   Paperclip,
   Save,
+  Settings2,
   Trash2,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import type { RubricRecord } from "@/lib/ai/rubricTypes";
 import type { AssignmentSubmissionDTO } from "@/lib/types";
+
+const AiRubricPanel = dynamic(
+  () => import("@/components/ai/AiRubricPanel").then((m) => m.AiRubricPanel),
+  { ssr: false }
+);
+const RubricBuilderModal = dynamic(
+  () => import("@/components/ai/RubricBuilderModal").then((m) => m.RubricBuilderModal),
+  { ssr: false }
+);
 
 interface AssignmentMeta {
   id: string;
@@ -40,6 +54,9 @@ export default function AssignmentSubmissionsPage() {
   const [toast, setToast] = useState("");
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [rubric, setRubric] = useState<RubricRecord | null>(null);
+  const [showRubricModal, setShowRubricModal] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/assignments/${params.id}/submissions`)
@@ -55,7 +72,57 @@ export default function AssignmentSubmissionsPage() {
         }
       })
       .finally(() => setLoading(false));
+
+    fetch(`/api/rubrics?target_type=assignment&target_id=${encodeURIComponent(params.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setRubric(d.rubric || null);
+      })
+      .catch(() => {});
   }, [params.id]);
+
+  const handleBatchAiDraft = async () => {
+    if (!rubric || rubric.criteria.length === 0) {
+      setShowRubricModal(true);
+      return;
+    }
+    const ungraded = subs.filter((s) => s.status !== "graded");
+    if (ungraded.length === 0) {
+      setToast("Tất cả bài nộp đều đã chấm.");
+      return;
+    }
+    let okCount = 0;
+    let errMsg = "";
+    for (let i = 0; i < ungraded.length; i++) {
+      setBatchProgress(`Đang phân tích ${i + 1}/${ungraded.length}...`);
+      try {
+        const res = await fetch("/api/ai/grade-rubric", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target_type: "assignment_submission",
+            assignment_id: params.id,
+            submission_id: ungraded[i].id,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errMsg = data.error || "Dừng do lỗi AI.";
+          break;
+        }
+        okCount += 1;
+      } catch {
+        errMsg = "Lỗi kết nối khi chạy hàng loạt.";
+        break;
+      }
+    }
+    setBatchProgress(null);
+    if (errMsg) {
+      setToast(`Đã tạo nháp ${okCount}/${ungraded.length} bài. ${errMsg}`);
+    } else {
+      setToast(`Đã tạo gợi ý nháp AI cho ${okCount} bài chưa chấm. Hãy kiểm duyệt từng bài trước khi lưu điểm.`);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (filter === "all") return subs;
@@ -187,6 +254,23 @@ export default function AssignmentSubmissionsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRubricModal(true)}
+              className="h-9 px-3 rounded-xl bg-azota-card border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
+            >
+              <Settings2 className="w-3.5 h-3.5 text-blue-700 dark:text-blue-300" />
+              <span>{rubric ? `Ba-rem (${rubric.criteria.length} ý)` : "Ba-rem chấm điểm"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(batchProgress) || subs.filter((s) => s.status !== "graded").length === 0}
+              onClick={() => void handleBatchAiDraft()}
+              className="h-9 px-3 rounded-xl bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white inline-flex items-center gap-1.5 disabled:opacity-45"
+            >
+              {batchProgress ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Bot className="w-3.5 h-3.5" />}
+              <span>{batchProgress || "AI gợi ý hàng loạt (chưa chấm)"}</span>
+            </button>
             {assignment && (
               <>
                 <button
@@ -378,6 +462,25 @@ export default function AssignmentSubmissionsPage() {
                 )}
 
                 <div className="pt-3 border-t border-azota-borderSubtle space-y-3">
+                  <AiRubricPanel
+                    rubricTargetType="assignment"
+                    rubricTargetId={params.id}
+                    draftTargetType="assignment_submission"
+                    draftTargetId={selected.id}
+                    assignmentId={params.id}
+                    submissionId={selected.id}
+                    maxPoints={rubric?.max_points || 10}
+                    subject={assignment?.subject}
+                    hasHandwrittenImages={selected.attachments.some((att) =>
+                      isImageMime(att.mime_type, att.name)
+                    )}
+                    externalRubric={rubric}
+                    onRubricChange={setRubric}
+                    onApplySuggestion={(score, comment) => {
+                      setScoreInput(String(score));
+                      setCommentInput(comment);
+                    }}
+                  />
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="text-xs font-bold text-azota-text inline-flex items-center gap-2">
                       <span>Điểm (thang 10):</span>
@@ -423,6 +526,18 @@ export default function AssignmentSubmissionsPage() {
           </div>
         )}
       </div>
+
+      {showRubricModal && (
+        <RubricBuilderModal
+          targetType="assignment"
+          targetId={params.id}
+          maxPoints={rubric?.max_points || 10}
+          subject={assignment?.subject}
+          initialRubric={rubric}
+          onSaved={(saved) => setRubric(saved)}
+          onClose={() => setShowRubricModal(false)}
+        />
+      )}
     </AppShell>
   );
 }

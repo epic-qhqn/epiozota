@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { permanentDeleteTrashItem, softDeleteItem } from "@/lib/trash/trashService";
 import type { AssignmentAttachment } from "@/lib/types";
 
 const AttachmentSchema = z.object({
@@ -43,7 +44,7 @@ function findAssignment(idOrCode: string) {
       `SELECT a.*, u.display_name AS owner_name
        FROM assignments a
        LEFT JOIN users u ON u.id = a.owner_id
-       WHERE a.id = ? OR LOWER(a.code) = LOWER(?)`
+       WHERE (a.id = ? OR LOWER(a.code) = LOWER(?)) AND a.deleted_at IS NULL`
     )
     .get(idOrCode, idOrCode) as Record<string, unknown> | undefined;
 }
@@ -206,7 +207,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
@@ -219,6 +220,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Bạn không có quyền xóa bài tập này." }, { status: 403 });
   }
 
-  getDb().prepare("DELETE FROM assignments WHERE id = ?").run(String(row.id));
-  return NextResponse.json({ ok: true });
+  const permanent = new URL(req.url).searchParams.get("permanent") === "1";
+  if (permanent) {
+    permanentDeleteTrashItem(user.id, "assignment", String(row.id));
+    return NextResponse.json({ ok: true, permanent: true });
+  }
+  softDeleteItem(user.id, "assignment", String(row.id));
+  return NextResponse.json({ ok: true, trashed: true });
 }

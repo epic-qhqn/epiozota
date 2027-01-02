@@ -5,7 +5,7 @@ import {
   Landmark,
   Plus,
   Search,
-  Sparkles,
+  Bot,
   Trash2,
   X,
 } from "lucide-react";
@@ -175,7 +175,7 @@ export default function BankPage() {
         ) : banks.length === 0 ? (
           <div className="rounded-2xl bg-azota-card border border-azota-border p-14 text-center space-y-4 shadow-card">
             <div className="w-16 h-16 rounded-full bg-azota-purple/15 border border-dashed border-azota-purple/40 text-azota-purple flex items-center justify-center mx-auto">
-              <Landmark className="w-7 h-7" />
+              <Landmark className="w-9 h-9" />
             </div>
             <div className="space-y-1">
               <div className="text-base font-semibold text-azota-text">
@@ -280,7 +280,7 @@ export default function BankPage() {
                       className="h-9 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold inline-flex items-center justify-center gap-1"
                       style={{ color: "#ffffff" }}
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> Sinh đề
+                      <Bot className="w-3.5 h-3.5" /> Sinh đề
                     </Link>
                   </div>
                 </div>
@@ -291,7 +291,7 @@ export default function BankPage() {
       </div>
 
       {showModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
           onClick={() => setShowModal(false)}
         >

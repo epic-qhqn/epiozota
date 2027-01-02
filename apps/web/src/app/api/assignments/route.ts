@@ -53,13 +53,13 @@ export async function GET(req: Request) {
                 (SELECT COUNT(*) FROM assignment_submissions s WHERE s.assignment_id = a.id AND s.status = 'graded') AS graded_count
          FROM assignments a
          LEFT JOIN users u ON u.id = a.owner_id
-         WHERE a.owner_id = ?
+         WHERE a.owner_id = ? AND a.deleted_at IS NULL
          ORDER BY a.updated_at DESC`
       )
       .all(user.id) as Record<string, unknown>[];
 
     const classRows = db
-      .prepare("SELECT id, name FROM classrooms WHERE owner_id = ?")
+      .prepare("SELECT id, name FROM classrooms WHERE owner_id = ? AND deleted_at IS NULL")
       .all(user.id) as { id: string; name: string }[];
     const classNameMap = new Map(classRows.map((c) => [c.id, c.name]));
 
@@ -99,7 +99,7 @@ export async function GET(req: Request) {
       `SELECT a.*, u.display_name AS owner_name
        FROM assignments a
        LEFT JOIN users u ON u.id = a.owner_id
-       WHERE a.status = 'published'
+       WHERE a.status = 'published' AND a.deleted_at IS NULL
        ORDER BY a.updated_at DESC
        LIMIT 60`
     )

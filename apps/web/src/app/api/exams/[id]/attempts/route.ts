@@ -8,9 +8,22 @@ import {
   verifyPassword,
 } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { logExamActivity } from "@/lib/exam/activityLog";
+import {
+  computeDurationSeconds,
+  computeExamAnalytics,
+  normalizeScore10,
+  resolveAttemptClassroom,
+  type ClassroomRosterSummary,
+} from "@/lib/exam/examAnalytics";
 import { getExamPasswordHash, isUserInAnyClassroom, loadExamByIdOrCode } from "@/lib/exam/exams";
 import { gradeAttempt } from "@/lib/exam/grading";
-import { computeQuestionItemAnalysis, type AttemptDetailEntry } from "@/lib/exam/itemAnalysis";
+import {
+  computeCognitiveMastery,
+  computeQuestionItemAnalysis,
+  type AttemptDetailEntry,
+  type QuestionItemAnalysisRow,
+} from "@/lib/exam/itemAnalysis";
 import { createNotification } from "@/lib/notifications";
 import type { AttemptAnswerMap, ViolationLogEntry } from "@/lib/types";
 
@@ -29,6 +42,31 @@ export async function GET(
   const isOwner = Boolean(user && user.id === exam.owner_id);
 
   if (isOwner) {
+    const classRows = db
+      .prepare(
+        `SELECT c.id, c.name
+         FROM exam_classrooms ec
+         JOIN classrooms c ON c.id = ec.classroom_id
+         WHERE ec.exam_id = ?
+         ORDER BY c.name COLLATE NOCASE ASC`
+      )
+      .all(exam.id) as { id: string; name: string }[];
+
+    const rosters: ClassroomRosterSummary[] = classRows.map((c) => {
+      const students = db
+        .prepare("SELECT full_name, user_id FROM classroom_students WHERE classroom_id = ?")
+        .all(c.id) as { full_name: string; user_id: string | null }[];
+      return {
+        id: c.id,
+        name: c.name,
+        registered_count: students.length,
+        student_user_ids: students.map((s) => s.user_id).filter((v): v is string => Boolean(v)),
+        student_names_lower: students
+          .map((s) => (s.full_name || "").trim().toLowerCase())
+          .filter(Boolean),
+      };
+    });
+
     const rawRows = db
       .prepare(
         `SELECT id, exam_id, user_id, participant_name, participant_meta_json, score, max_score,
@@ -39,13 +77,31 @@ export async function GET(
       .all(exam.id) as Record<string, unknown>[];
 
     const parsedDetailsList: AttemptDetailEntry[][] = [];
+    const scores10List: number[] = [];
+    const detailsByClass = new Map<string, { details: AttemptDetailEntry[][]; scores10: number[] }>();
+
     const attempts = rawRows.map((r) => {
       let details: Record<string, unknown>[] = [];
       try {
         details = JSON.parse(String(r.detail_json || "[]"));
       } catch {}
+      const resolvedClass = resolveAttemptClassroom(
+        {
+          user_id: (r.user_id as string | null) || null,
+          participant_name: String(r.participant_name || ""),
+        },
+        rosters
+      );
+      const maxS = Number(r.max_score || 10);
+      const scoreVal = r.score === null || r.score === undefined ? null : Number(r.score);
+      const s10 = normalizeScore10(scoreVal, maxS);
       if (r.status === "submitted") {
         parsedDetailsList.push(details as unknown as AttemptDetailEntry[]);
+        scores10List.push(s10);
+        const bucket = detailsByClass.get(resolvedClass.id) || { details: [], scores10: [] };
+        bucket.details.push(details as unknown as AttemptDetailEntry[]);
+        bucket.scores10.push(s10);
+        detailsByClass.set(resolvedClass.id, bucket);
       }
       const essayCount = details.filter((d) => d.type === "essay").length;
       const needsGrading =
@@ -58,28 +114,77 @@ export async function GET(
       } catch {}
 
       return {
-        id: r.id,
-        exam_id: r.exam_id,
-        user_id: r.user_id,
-        participant_name: r.participant_name,
+        id: String(r.id),
+        exam_id: String(r.exam_id),
+        user_id: (r.user_id as string | null) || null,
+        participant_name: String(r.participant_name || ""),
         participant_meta_json: r.participant_meta_json,
-        score: r.score,
-        max_score: r.max_score,
+        classroom_id: resolvedClass.id,
+        classroom_name: resolvedClass.name,
+        score: scoreVal,
+        max_score: maxS,
+        score10: Math.round(s10 * 100) / 100,
+        duration_seconds: computeDurationSeconds(
+          r.started_at as string | null,
+          r.submitted_at as string | null
+        ),
         teacher_comment: String(r.teacher_comment || ""),
-        graded_at: r.graded_at || null,
+        graded_at: (r.graded_at as string | null) || null,
         essay_count: essayCount,
         needs_grading: needsGrading,
         violation_count: Number(r.violation_count || 0),
         violation_log: violationLog,
-        started_at: r.started_at,
-        submitted_at: r.submitted_at,
-        status: r.status,
+        started_at: (r.started_at as string | null) || null,
+        submitted_at: String(r.submitted_at || ""),
+        status: String(r.status || "submitted"),
       };
     });
 
+    const analytics = computeExamAnalytics(attempts, rosters);
     const examWithAnswers = loadExamByIdOrCode(id, true);
     const questionAnalysis = examWithAnswers
-      ? computeQuestionItemAnalysis(examWithAnswers.groups, parsedDetailsList)
+      ? computeQuestionItemAnalysis(examWithAnswers.groups, parsedDetailsList, scores10List)
+      : [];
+
+    const questionAnalysisByClass: Record<string, QuestionItemAnalysisRow[]> = {
+      all: questionAnalysis,
+    };
+    if (examWithAnswers) {
+      for (const r of rosters) {
+        const b = detailsByClass.get(r.id) || { details: [], scores10: [] };
+        questionAnalysisByClass[r.id] = computeQuestionItemAnalysis(
+          examWithAnswers.groups,
+          b.details,
+          b.scores10
+        );
+      }
+      const freeBucket = detailsByClass.get("free") || { details: [], scores10: [] };
+      questionAnalysisByClass.free = computeQuestionItemAnalysis(
+        examWithAnswers.groups,
+        freeBucket.details,
+        freeBucket.scores10
+      );
+    }
+
+    const cognitiveMastery = computeCognitiveMastery(questionAnalysis);
+    const questionsPreview = examWithAnswers
+      ? examWithAnswers.groups.flatMap((g) =>
+          g.questions.map((q) => ({
+            id: q.id,
+            display_number: q.display_number,
+            global_index: q.global_index,
+            type: q.type,
+            cognitive_level: q.cognitive_level || null,
+            points: q.points ?? null,
+            stem_text: q.stem_text,
+            stem_segments: q.stem_segments,
+            stem_tables: q.stem_tables,
+            options: q.options,
+            sub_items: q.sub_items,
+            accepted_answers: q.accepted_answers,
+            explanation_text: q.explanation_text,
+          }))
+        )
       : [];
 
     return NextResponse.json({
@@ -87,7 +192,28 @@ export async function GET(
       is_owner: true,
       exam_title: exam.title,
       exam_code: exam.code,
+      exam_meta: {
+        id: exam.id,
+        code: exam.code,
+        title: exam.title,
+        subject: exam.subject,
+        status: exam.status,
+        access_mode: exam.access_mode,
+        total_questions: exam.total_questions,
+        created_at: exam.created_at,
+        owner_name: exam.owner_name || user?.display_name || "",
+        classroom_ids: exam.classroom_ids || [],
+      },
+      assigned_classrooms: rosters.map((r) => ({
+        id: r.id,
+        name: r.name,
+        registered_count: r.registered_count,
+      })),
+      analytics,
       question_analysis: questionAnalysis,
+      question_analysis_by_class: questionAnalysisByClass,
+      cognitive_mastery: cognitiveMastery,
+      questions_preview: questionsPreview,
     });
   }
 
@@ -236,6 +362,12 @@ export async function POST(
     startedAt,
     now
   );
+
+  logExamActivity(exam.id, user?.id || null, participantName, "submit_attempt", {
+    score,
+    max_score: maxScore,
+    violations: violations.length,
+  });
 
   if (!isOwner && exam.owner_id) {
     createNotification({

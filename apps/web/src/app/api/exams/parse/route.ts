@@ -5,11 +5,19 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getUploadsDir } from "@/lib/db/sqlite";
 import { getParserBaseUrl } from "@/lib/exam/exams";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Vui lòng đăng nhập để tạo đề." }, { status: 401 });
+  }
+  const rl = checkRateLimit(`parse:${user.id}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Bạn phân tích file quá nhanh. Vui lòng chờ ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
   }
 
   try {

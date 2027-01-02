@@ -99,7 +99,7 @@ export function AuthModal({
 
         <div className="relative flex items-center gap-3 mb-4">
           <div className="h-px flex-1 bg-azota-borderSubtle" />
-          <span className="text-[11px] uppercase tracking-wider text-azota-muted">hoặc</span>
+          <span className="text-[11px]  text-azota-muted">hoặc</span>
           <div className="h-px flex-1 bg-azota-borderSubtle" />
         </div>
 
@@ -194,7 +194,7 @@ export function AuthModal({
           </div>
 
           {error && (
-            <div className="rounded-lg bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-200">
+            <div className="rounded-lg bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
               {error}
             </div>
           )}
@@ -245,7 +245,7 @@ export function AuthModal({
       <div className="min-h-screen bg-azota-canvas flex flex-col items-center justify-center p-4 gap-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-azota-purple flex items-center justify-center shadow-lg">
-            <BrandLogo className="w-7 h-7" />
+            <BrandLogo className="w-9 h-9" />
           </div>
           <div>
             <div className="text-xl font-bold tracking-tight text-azota-text leading-none">

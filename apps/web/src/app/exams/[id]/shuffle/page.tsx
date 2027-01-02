@@ -191,8 +191,8 @@ export default function ShuffleExamPage() {
           <h1 className="text-xl font-bold text-azota-text">Trộn đề và tải xuống</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
-              Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề gốc:{" "}
-              <span className="font-mono text-purple-300">{exam.code}</span>
+              Tên đề thi: <span className="text-azota-text">{exam.title}</span> - Mã đề gốc:{" "}
+              <span className="font-mono text-purple-700 dark:text-purple-300">{exam.code}</span>
             </p>
           )}
         </div>
@@ -203,7 +203,7 @@ export default function ShuffleExamPage() {
             <section className="print:hidden rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4">
               <h2 className="text-sm font-semibold text-azota-text">Cấu hình chung</h2>
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <span className="text-xs text-slate-300">Số lượng đề đảo</span>
+                <span className="text-xs text-azota-muted">Số lượng đề đảo</span>
                 <input
                   type="number"
                   min={1}
@@ -215,7 +215,7 @@ export default function ShuffleExamPage() {
                 />
               </div>
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
-                <span className="text-xs text-slate-300">Nhập mã đề tùy chỉnh</span>
+                <span className="text-xs text-azota-muted">Nhập mã đề tùy chỉnh</span>
                 <button
                   type="button"
                   onClick={() => setUseCustomCodes((v) => !v)}
@@ -239,7 +239,7 @@ export default function ShuffleExamPage() {
                 />
               )}
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
-                <span className="text-xs text-slate-300">Các phần bắt đầu từ câu 1</span>
+                <span className="text-xs text-azota-muted">Các phần bắt đầu từ câu 1</span>
                 <button
                   type="button"
                   onClick={() => setResetPerSection((v) => !v)}
@@ -255,7 +255,7 @@ export default function ShuffleExamPage() {
                 </button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
-                <span className="text-xs text-slate-300">Tên trường / đơn vị (tùy chọn)</span>
+                <span className="text-xs text-azota-muted">Tên trường / đơn vị (tùy chọn)</span>
                 <input
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
@@ -264,7 +264,7 @@ export default function ShuffleExamPage() {
                 />
               </div>
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
-                <span className="text-xs text-slate-300">Kèm bảng đáp án cuối file Word</span>
+                <span className="text-xs text-azota-muted">Kèm bảng đáp án cuối file Word</span>
                 <button
                   type="button"
                   onClick={() => setIncludeAnswerKey((v) => !v)}
@@ -280,7 +280,7 @@ export default function ShuffleExamPage() {
                 </button>
               </div>
               <div className="flex items-center justify-between gap-4 pt-2 border-t border-azota-borderSubtle">
-                <span className="text-xs text-slate-300">Đánh dấu đáp án đúng (bản giáo viên)</span>
+                <span className="text-xs text-azota-muted">Đánh dấu đáp án đúng (bản giáo viên)</span>
                 <button
                   type="button"
                   onClick={() => setHighlightAnswers((v) => !v)}
@@ -309,7 +309,7 @@ export default function ShuffleExamPage() {
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition ${
                         idx === activeIdx
                           ? "bg-azota-purple text-white border-azota-purple"
-                          : "bg-azota-canvas text-slate-300 border-azota-border hover:text-azota-text"
+                          : "bg-azota-canvas text-azota-muted border-azota-border hover:text-azota-text"
                       }`}
                     >
                       Mã đề {p.code}
@@ -326,7 +326,7 @@ export default function ShuffleExamPage() {
                   </div>
                   {currentPaper.groups.map((g) => (
                     <div key={g.id} className="space-y-2.5">
-                      <div className="font-semibold text-purple-200 print:text-black">{g.title}</div>
+                      <div className="font-semibold text-purple-700 dark:text-purple-200 print:text-black">{g.title}</div>
                       {g.questions.map((q) => (
                         <div key={`${currentPaper.code}-${q.id}`} className="space-y-1 pl-2">
                           <div>
@@ -364,7 +364,7 @@ export default function ShuffleExamPage() {
 
           {/* Sticky right actions sidebar */}
           <aside className="print:hidden sticky top-20 rounded-3xl bg-azota-card border border-azota-border p-4 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted px-1">
+            <div className="text-[11px] font-bold  text-azota-muted px-1">
               Xuất bản ({papers.length} mã đề)
             </div>
             <button
@@ -389,7 +389,7 @@ export default function ShuffleExamPage() {
               {exportingMode === "zip_per_code" ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Archive className="w-4 h-4 text-amber-300" />
+                <Archive className="w-4 h-4 text-amber-700 dark:text-amber-300" />
               )}
               <span>Tải ZIP từng mã đề (.zip)</span>
             </button>
@@ -399,7 +399,7 @@ export default function ShuffleExamPage() {
               disabled={!papers.length}
               className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Download className="w-4 h-4 text-emerald-300" /> Bảng đáp án (.csv)
+              <Download className="w-4 h-4 text-emerald-700 dark:text-emerald-300" /> Bảng đáp án (.csv)
             </button>
             <button
               type="button"
@@ -407,7 +407,7 @@ export default function ShuffleExamPage() {
               disabled={!papers.length}
               className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Shuffle className="w-4 h-4 text-purple-300" /> Tải bộ đề đảo (.txt)
+              <Shuffle className="w-4 h-4 text-purple-700 dark:text-purple-300" /> Tải bộ đề đảo (.txt)
             </button>
             <button
               type="button"
@@ -415,7 +415,7 @@ export default function ShuffleExamPage() {
               disabled={!papers.length}
               className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              <Printer className="w-4 h-4 text-blue-300" /> In mã đề đang xem
+              <Printer className="w-4 h-4 text-blue-700 dark:text-blue-300" /> In mã đề đang xem
             </button>
           </aside>
         </div>

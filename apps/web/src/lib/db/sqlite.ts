@@ -47,6 +47,10 @@ export function getDb(): DatabaseSync {
   const db = new DatabaseSync(dbPath);
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA foreign_keys = ON;");
+  db.exec("PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA synchronous = NORMAL;");
+  db.exec("PRAGMA cache_size = -32000;");
+  db.exec("PRAGMA temp_store = MEMORY;");
   initSchema(db);
   runMigrations(db);
   _db = db;
@@ -154,6 +158,58 @@ function initSchema(db: DatabaseSync) {
       started_at TEXT NOT NULL,
       submitted_at TEXT,
       status TEXT NOT NULL DEFAULT 'in_progress'
+    );
+
+    CREATE TABLE IF NOT EXISTS exam_audio_plays (
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      actor_key TEXT NOT NULL,
+      attempt_seed INTEGER NOT NULL DEFAULT 0,
+      audio_id TEXT NOT NULL,
+      play_count INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (exam_id, actor_key, attempt_seed, audio_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS question_rubrics (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      max_points REAL NOT NULL DEFAULT 10,
+      criteria_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (owner_id, target_type, target_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_grading_drafts (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      rubric_id TEXT,
+      model TEXT NOT NULL DEFAULT '',
+      suggested_score REAL NOT NULL DEFAULT 0,
+      max_points REAL NOT NULL DEFAULT 10,
+      items_json TEXT NOT NULL DEFAULT '[]',
+      overall_comment TEXT NOT NULL DEFAULT '',
+      transcribed_text TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (owner_id, target_type, target_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_response_cache (
+      cache_key TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      model TEXT NOT NULL,
+      response_json TEXT NOT NULL,
+      prompt_tokens INTEGER NOT NULL DEFAULT 0,
+      output_tokens INTEGER NOT NULL DEFAULT 0,
+      total_tokens INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS ai_usage_logs (
@@ -408,6 +464,17 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_exams_code ON exams(code);
     CREATE INDEX IF NOT EXISTS idx_groups_exam ON exam_groups(exam_id);
     CREATE INDEX IF NOT EXISTS idx_questions_exam ON questions(exam_id);
+    CREATE TABLE IF NOT EXISTS exam_activity_logs (
+      id TEXT PRIMARY KEY,
+      exam_id TEXT NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+      actor_id TEXT,
+      actor_name TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_exam_activity_exam ON exam_activity_logs(exam_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_attempts_exam ON exam_attempts(exam_id);
     CREATE INDEX IF NOT EXISTS idx_attempts_user ON exam_attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_classrooms_owner ON classrooms(owner_id);
@@ -457,6 +524,7 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "users", "purge_after", "TEXT");
   addColumnIfMissing(db, "users", "deleted_by", "TEXT");
   addColumnIfMissing(db, "users", "delete_reason", "TEXT");
+  addColumnIfMissing(db, "users", "ui_preferences_json", "TEXT");
   db.exec("CREATE INDEX IF NOT EXISTS idx_users_deleted ON users(deleted_at, purge_after);");
   db.exec("UPDATE users SET can_teach = 1 WHERE role = 'teacher' AND can_teach = 0;");
 
@@ -499,8 +567,16 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "exams", "media_manifest_json", "TEXT");
   addColumnIfMissing(db, "exams", "tables_manifest_json", "TEXT");
   addColumnIfMissing(db, "exams", "source_file_url", "TEXT");
+  addColumnIfMissing(db, "exams", "deleted_at", "TEXT");
+  addColumnIfMissing(db, "assignments", "deleted_at", "TEXT");
+  addColumnIfMissing(db, "classrooms", "deleted_at", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_exams_owner_deleted ON exams(owner_id, deleted_at);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_assignments_owner_deleted ON assignments(owner_id, deleted_at);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_classrooms_owner_deleted ON classrooms(owner_id, deleted_at);");
 
   addColumnIfMissing(db, "exam_groups", "fixed_order", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "exam_groups", "transcript", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, "questions", "transcript", "TEXT NOT NULL DEFAULT ''");
 
   addColumnIfMissing(db, "exam_attempts", "participant_meta_json", "TEXT");
   addColumnIfMissing(db, "exam_attempts", "seed", "INTEGER");
@@ -537,6 +613,21 @@ function runMigrations(db: DatabaseSync) {
     }
     db.prepare("UPDATE classrooms SET join_code = ? WHERE id = ?").run(code, row.id);
   }
+
+  // Composite indexes for hot queries (early Phase 7.0 optimization)
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_attempts_exam_status_sub ON exam_attempts(exam_id, status, submitted_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_attempts_user_status ON exam_attempts(user_id, status, submitted_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_exams_owner_updated ON exams(owner_id, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_questions_exam_order ON questions(exam_id, global_index ASC);
+    CREATE INDEX IF NOT EXISTS idx_groups_exam_order ON exam_groups(exam_id, order_index ASC);
+    CREATE INDEX IF NOT EXISTS idx_sub_assign_status ON assignment_submissions(assignment_id, status, submitted_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_notif_user_read ON notifications(user_id, is_read, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_class_students_cid ON classroom_students(classroom_id);
+    CREATE INDEX IF NOT EXISTS idx_rubrics_target ON question_rubrics(owner_id, target_type, target_id);
+    CREATE INDEX IF NOT EXISTS idx_ai_drafts_target ON ai_grading_drafts(owner_id, target_type, target_id);
+    CREATE INDEX IF NOT EXISTS idx_ai_cache_created ON ai_response_cache(created_at DESC);
+  `);
 }
 
 export function generateJoinCode(): string {

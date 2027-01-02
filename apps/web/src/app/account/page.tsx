@@ -12,11 +12,12 @@ import {
   Lock,
   LogOut,
   Mail,
+  Palette,
   Phone,
   Ruler,
   School,
   Shield,
-  Sparkles,
+  Bot,
   Target,
   Trash2,
   User as UserIcon,
@@ -25,9 +26,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { GeminiKeySettings } from "@/components/account/GeminiKeySettings";
+import { AppearanceControls } from "@/components/layout/AppearanceControls";
 import { AppShell } from "@/components/layout/AppShell";
+import {
+  DEFAULT_UI_PREFERENCES,
+  applyUiPreferencesToDom,
+  normalizeUiPreferences,
+  readLocalUiPreferences,
+  writeLocalUiPreferences,
+  type UiPreferences,
+} from "@/lib/ui/preferences";
 
-type Tab = "overview" | "scores" | "general" | "password" | "ai" | "units" | "privacy" | "delete";
+type Tab = "overview" | "scores" | "general" | "appearance" | "password" | "ai" | "units" | "privacy" | "delete";
 
 interface Profile {
   id: string;
@@ -72,6 +82,39 @@ export default function AccountPage() {
   const [attempts, setAttempts] = useState<StudentAttemptItem[]>([]);
   const [totalExams, setTotalExams] = useState(0);
   const [copiedId, setCopiedId] = useState(false);
+  const [uiPrefs, setUiPrefs] = useState<UiPreferences>(DEFAULT_UI_PREFERENCES);
+
+  const updateUiPrefs = (patch: Partial<UiPreferences>) => {
+    setUiPrefs((prev) => {
+      const next = normalizeUiPreferences({ ...prev, ...patch });
+      applyUiPreferencesToDom(next);
+      writeLocalUiPreferences(next);
+      window.dispatchEvent(new CustomEvent("epiozota:prefs-change", { detail: next }));
+      if (patch.festive !== undefined) {
+        window.dispatchEvent(new CustomEvent("epiozota:festive-change", { detail: next.festive }));
+      }
+      fetch("/api/account/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }).catch(() => {});
+      return next;
+    });
+  };
+
+  const resetUiPrefs = () => {
+    const next = { ...DEFAULT_UI_PREFERENCES };
+    setUiPrefs(next);
+    applyUiPreferencesToDom(next);
+    writeLocalUiPreferences(next);
+    window.dispatchEvent(new CustomEvent("epiozota:prefs-change", { detail: next }));
+    window.dispatchEvent(new CustomEvent("epiozota:festive-change", { detail: next.festive }));
+    fetch("/api/account/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(next),
+    }).catch(() => {});
+  };
 
   // Password form
   const [curPw, setCurPw] = useState("");
@@ -81,11 +124,18 @@ export default function AccountPage() {
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const t = sp.get("tab") as Tab | null;
-    const validTabs: Tab[] = ["overview", "scores", "general", "password", "ai", "units", "privacy", "delete"];
+    const validTabs: Tab[] = ["overview", "scores", "general", "appearance", "password", "ai", "units", "privacy", "delete"];
     const hasExplicitTab = Boolean(t && validTabs.includes(t));
     if (hasExplicitTab && t) {
       setTab(t);
     }
+    setUiPrefs(readLocalUiPreferences());
+    fetch("/api/account/preferences", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.preferences) setUiPrefs(normalizeUiPreferences(d.preferences));
+      })
+      .catch(() => {});
     fetch("/api/account")
       .then(async (r) => {
         if (!r.ok) {
@@ -217,7 +267,7 @@ export default function AccountPage() {
                   <UserIcon className="w-4 h-4" /> Tổng quan
                 </button>
                 <div className="space-y-1">
-                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-azota-muted">
+                  <div className="px-3 pb-1 text-[10px] font-bold  text-azota-muted">
                     Học tập
                   </div>
                   <button
@@ -235,7 +285,7 @@ export default function AccountPage() {
             )}
 
             <div className="space-y-1">
-              <div className="px-3 pt-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-3 pt-1 pb-1 text-[10px] font-bold  text-azota-muted">
                 Tài khoản
               </div>
               <button
@@ -247,6 +297,16 @@ export default function AccountPage() {
                 }`}
               >
                 <UserIcon className="w-4 h-4" /> {isStudent ? "Thông tin tài khoản" : "Chung"}
+              </button>
+              <button
+                onClick={() => setTab("appearance")}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition ${
+                  tab === "appearance"
+                    ? "bg-azota-purple/15 text-azota-purple border border-azota-purple/30"
+                    : "text-azota-text hover:bg-azota-pill"
+                }`}
+              >
+                <Palette className="w-4 h-4" /> Giao diện &amp; Bố cục
               </button>
               <button
                 onClick={() => setTab("password")}
@@ -266,7 +326,7 @@ export default function AccountPage() {
                     : "text-azota-text hover:bg-azota-pill"
                 }`}
               >
-                <Sparkles className="w-4 h-4" /> Gemini API Key
+                <Bot className="w-4 h-4" /> Gemini API Key
               </button>
               <button
                 onClick={() => setTab("units")}
@@ -281,13 +341,13 @@ export default function AccountPage() {
             </div>
 
             <div className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-3 pb-1 text-[10px] font-bold  text-azota-muted">
                 Quyền riêng tư
               </div>
               <button
                 onClick={() => setTab("privacy")}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition ${
-                  tab === "privacy" ? "bg-azota-purple/20 text-purple-200 border border-purple-400/30" : "text-slate-300 hover:bg-white/5"
+                  tab === "privacy" ? "bg-azota-purple/20 text-purple-700 dark:text-purple-200 border border-purple-400/30" : "text-azota-muted hover:bg-white/5"
                 }`}
               >
                 <Shield className="w-4 h-4" /> Quyền riêng tư
@@ -295,7 +355,7 @@ export default function AccountPage() {
             </div>
 
             <div className="space-y-1 border-t border-azota-borderSubtle pt-3">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-3 pb-1 text-[10px] font-bold  text-azota-muted">
                 Khác
               </div>
               <button
@@ -313,8 +373,8 @@ export default function AccountPage() {
               <div
                 className={`rounded-xl px-4 py-2.5 text-xs border ${
                   err
-                    ? "bg-rose-500/15 border-rose-500/30 text-rose-200"
-                    : "bg-emerald-500/15 border-emerald-500/30 text-emerald-200"
+                    ? "bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-200"
+                    : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-200"
                 }`}
               >
                 {err || msg}
@@ -401,7 +461,7 @@ export default function AccountPage() {
                       <div className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-3">
                         <div className="flex items-center gap-2 text-xs font-medium text-azota-muted">
                           <span
-                            className="w-7 h-7 rounded-lg flex items-center justify-center"
+                            className="w-9 h-9 rounded-lg flex items-center justify-center"
                             style={{
                               backgroundColor: "rgb(var(--az-purple) / 0.12)",
                               color: "rgb(var(--az-purple))",
@@ -419,7 +479,7 @@ export default function AccountPage() {
 
                       <div className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-3">
                         <div className="flex items-center gap-2 text-xs font-medium text-azota-muted">
-                          <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+                          <span className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
                             <Target className="w-4 h-4" />
                           </span>
                           <span>Tỷ lệ điểm TB</span>
@@ -431,7 +491,7 @@ export default function AccountPage() {
 
                       <div className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-3">
                         <div className="flex items-center gap-2 text-xs font-medium text-azota-muted">
-                          <span className="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                          <span className="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center">
                             <BookOpen className="w-4 h-4" />
                           </span>
                           <span>Khóa học</span>
@@ -503,7 +563,7 @@ export default function AccountPage() {
                 {/* Avatar card */}
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-full bg-gradient-to-br from-purple-500/50 to-blue-500/40 border border-purple-400/40 flex items-center justify-center text-xl font-bold text-white">
+                    <div className="w-14 h-14 rounded-full bg-azota-blue border border-azota-border flex items-center justify-center text-xl font-bold text-white">
                       {profile.display_name.slice(0, 1).toUpperCase()}
                     </div>
                     <div>
@@ -517,12 +577,12 @@ export default function AccountPage() {
 
                 {/* Personal info card */}
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+                  <div className="text-[11px] font-bold  text-azota-muted">
                     Thông tin cá nhân
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1">Họ và tên</label>
+                      <label className="block text-xs text-azota-muted mb-1">Họ và tên</label>
                       <input
                         value={profile.display_name}
                         onChange={(e) => setProfile({ ...profile, display_name: e.target.value })}
@@ -530,14 +590,14 @@ export default function AccountPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1">Email đăng nhập</label>
+                      <label className="block text-xs text-azota-muted mb-1">Email đăng nhập</label>
                       <div className="w-full h-10 rounded-xl bg-azota-canvas/60 border border-azota-borderSubtle px-3 flex items-center justify-between text-sm text-azota-muted">
                         <span className="truncate">{profile.email}</span>
                         <Lock className="w-3.5 h-3.5 shrink-0" />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1 flex items-center gap-1.5">
+                      <label className="block text-xs text-azota-muted mb-1 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-azota-muted" /> Ngày sinh
                       </label>
                       <input
@@ -548,7 +608,7 @@ export default function AccountPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1">Giới tính</label>
+                      <label className="block text-xs text-azota-muted mb-1">Giới tính</label>
                       <div className="grid grid-cols-2 gap-2">
                         {[
                           { v: "male" as const, l: "Nam" },
@@ -574,20 +634,20 @@ export default function AccountPage() {
 
                 {/* Contact & School */}
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+                  <div className="text-[11px] font-bold  text-azota-muted">
                     Liên hệ &amp; Trường học
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1 flex items-center gap-1.5">
+                      <label className="block text-xs text-azota-muted mb-1 flex items-center gap-1.5">
                         <Mail className="w-3.5 h-3.5 text-azota-muted" /> Email
                       </label>
-                      <div className="h-10 rounded-xl bg-azota-canvas/60 border border-azota-borderSubtle px-3 flex items-center text-sm text-slate-200 truncate">
+                      <div className="h-10 rounded-xl bg-azota-canvas/60 border border-azota-borderSubtle px-3 flex items-center text-sm text-azota-text truncate">
                         {profile.email}
                       </div>
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-300 mb-1 flex items-center gap-1.5">
+                      <label className="block text-xs text-azota-muted mb-1 flex items-center gap-1.5">
                         <Phone className="w-3.5 h-3.5 text-azota-muted" /> Số điện thoại
                       </label>
                       <input
@@ -598,7 +658,7 @@ export default function AccountPage() {
                       />
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-xs text-slate-300 mb-1 flex items-center gap-1.5">
+                      <label className="block text-xs text-azota-muted mb-1 flex items-center gap-1.5">
                         <School className="w-3.5 h-3.5 text-azota-muted" /> Trường học
                       </label>
                       <input
@@ -637,7 +697,7 @@ export default function AccountPage() {
                 </div>
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4 max-w-lg">
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Mật khẩu hiện tại</label>
+                    <label className="block text-xs text-azota-muted mb-1">Mật khẩu hiện tại</label>
                     <input
                       type="password"
                       required
@@ -647,7 +707,7 @@ export default function AccountPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Mật khẩu mới</label>
+                    <label className="block text-xs text-azota-muted mb-1">Mật khẩu mới</label>
                     <input
                       type="password"
                       required
@@ -658,7 +718,7 @@ export default function AccountPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Nhập lại mật khẩu mới</label>
+                    <label className="block text-xs text-azota-muted mb-1">Nhập lại mật khẩu mới</label>
                     <input
                       type="password"
                       required
@@ -688,7 +748,7 @@ export default function AccountPage() {
                   <p className="text-xs text-azota-muted">Cách hiển thị ngày tháng trên Epiozota.</p>
                 </div>
                 <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+                  <div className="text-[11px] font-bold  text-azota-muted">
                     Định dạng hiển thị ngày tháng năm
                   </div>
                   {[
@@ -704,7 +764,7 @@ export default function AccountPage() {
                         className={`w-full text-left p-4 rounded-xl border flex items-center gap-3 transition ${
                           active
                             ? "bg-azota-purple/15 border-purple-400 text-white"
-                            : "bg-azota-canvas border-azota-borderSubtle text-slate-300 hover:border-azota-border"
+                            : "bg-azota-canvas border-azota-borderSubtle text-azota-muted hover:border-azota-border"
                         }`}
                       >
                         <span
@@ -732,6 +792,21 @@ export default function AccountPage() {
                   </div>
                 </div>
               </div>
+            ) : tab === "appearance" ? (
+              <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-5 shadow-card">
+                <div>
+                  <h1 className="text-lg font-bold text-azota-text">Giao diện &amp; Bố cục</h1>
+                  <p className="text-xs text-azota-muted mt-1">
+                    Tùy chỉnh màu sắc, vị trí thanh điều hướng (Trái/Phải/Mở rộng/Trên cùng), mật độ hiển thị và cỡ chữ. Mọi thiết lập được đồng bộ theo tài khoản.
+                  </p>
+                </div>
+                <AppearanceControls
+                  prefs={uiPrefs}
+                  onChange={updateUiPrefs}
+                  onReset={resetUiPrefs}
+                  showNavPosition
+                />
+              </div>
             ) : tab === "privacy" ? (
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-2">
                 <h1 className="text-lg font-bold text-azota-text">Quyền riêng tư</h1>
@@ -741,7 +816,7 @@ export default function AccountPage() {
               </div>
             ) : (
               <div className="rounded-2xl bg-azota-card border border-rose-500/40 p-6 space-y-4">
-                <h1 className="text-lg font-bold text-rose-300">Xoá tài khoản</h1>
+                <h1 className="text-lg font-bold text-rose-700 dark:text-rose-300">Xoá tài khoản</h1>
                 <p className="text-sm text-azota-muted">
                   Khi xác nhận xoá, tài khoản của bạn sẽ được đăng xuất và chuyển vào mục lưu trữ
                   trong <strong className="text-azota-text">30 ngày</strong> trước khi bị xoá vĩnh

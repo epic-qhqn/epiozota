@@ -34,7 +34,7 @@ export function searchWorkspaceForUser(
       .prepare(
         `SELECT id, code, title, subject, total_questions
          FROM exams
-         WHERE status = 'published' AND access_mode != 'private'
+         WHERE status = 'published' AND access_mode != 'private' AND deleted_at IS NULL
            AND (lower(title) LIKE ? OR lower(code) LIKE ? OR lower(subject) LIKE ?)
          ORDER BY updated_at DESC
          LIMIT 6`
@@ -51,7 +51,7 @@ export function searchWorkspaceForUser(
       .prepare(
         `SELECT id, code, title, subject, grade_level
          FROM assignments
-         WHERE status = 'published'
+         WHERE status = 'published' AND deleted_at IS NULL
            AND (lower(title) LIKE ? OR lower(code) LIKE ? OR lower(subject) LIKE ?)
          ORDER BY updated_at DESC
          LIMIT 5`
@@ -69,7 +69,7 @@ export function searchWorkspaceForUser(
         `SELECT DISTINCT c.id, c.name, c.grade, c.join_code
          FROM classrooms c
          JOIN classroom_students cs ON cs.classroom_id = c.id
-         WHERE cs.user_id = ?
+         WHERE cs.user_id = ? AND c.deleted_at IS NULL
            AND (lower(c.name) LIKE ? OR lower(c.grade) LIKE ? OR lower(COALESCE(c.join_code, '')) LIKE ?)
          ORDER BY c.created_at DESC
          LIMIT 5`
@@ -136,7 +136,7 @@ export function searchWorkspaceForUser(
     .prepare(
       `SELECT id, code, title, subject, total_questions, status
        FROM exams
-       WHERE owner_id = ?
+       WHERE owner_id = ? AND deleted_at IS NULL
          AND (lower(title) LIKE ? OR lower(code) LIKE ? OR lower(subject) LIKE ?)
        ORDER BY updated_at DESC
        LIMIT 6`
@@ -154,7 +154,7 @@ export function searchWorkspaceForUser(
     .prepare(
       `SELECT id, code, title, subject, status
        FROM assignments
-       WHERE owner_id = ?
+       WHERE owner_id = ? AND deleted_at IS NULL
          AND (lower(title) LIKE ? OR lower(code) LIKE ? OR lower(subject) LIKE ?)
        ORDER BY updated_at DESC
        LIMIT 5`
@@ -171,7 +171,7 @@ export function searchWorkspaceForUser(
     .prepare(
       `SELECT id, name, grade, join_code
        FROM classrooms
-       WHERE owner_id = ?
+       WHERE owner_id = ? AND deleted_at IS NULL
          AND (lower(name) LIKE ? OR lower(grade) LIKE ? OR lower(COALESCE(join_code, '')) LIKE ?)
        ORDER BY created_at DESC
        LIMIT 5`

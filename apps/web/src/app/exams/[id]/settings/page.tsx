@@ -1,10 +1,10 @@
 "use client";
 
-import { Keyboard, Loader2, Sigma, Type } from "lucide-react";
+import { Columns2, Focus, Keyboard, LayoutList, Loader2, Sigma, Type } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { DEFAULT_EXAM_CONFIG, type ExamDTO, type ExamOnlineConfig } from "@/lib/types";
+import { DEFAULT_EXAM_CONFIG, type ExamDTO, type ExamLayoutMode, type ExamOnlineConfig } from "@/lib/types";
 
 const TOC = [
   { id: "sec-mode", label: "Loại cấu hình" },
@@ -12,6 +12,8 @@ const TOC = [
   { id: "sec-security", label: "Bảo mật" },
   { id: "sec-shuffle", label: "Đảo câu hỏi và đáp án" },
   { id: "sec-keyboard", label: "Bàn phím nhập liệu" },
+  { id: "sec-room", label: "Giao diện phòng thi" },
+  { id: "sec-audio", label: "Bài nghe (Audio)" },
   { id: "sec-scale", label: "Thang điểm" },
   { id: "sec-result", label: "Điểm và đáp án" },
   { id: "sec-other", label: "Khác" },
@@ -163,8 +165,8 @@ export default function ExamSettingsPage() {
           <h1 className="text-xl font-bold text-azota-text">Cấu hình đề thi Online</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
-              Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề:{" "}
-              <span className="font-mono text-blue-300">{exam.code}</span>
+              Tên đề thi: <span className="text-azota-text">{exam.title}</span> - Mã đề:{" "}
+              <span className="font-mono text-blue-700 dark:text-blue-300">{exam.code}</span>
             </p>
           )}
         </div>
@@ -173,8 +175,8 @@ export default function ExamSettingsPage() {
           <div
             className={`rounded-xl px-4 py-2.5 text-xs border ${
               error
-                ? "bg-rose-500/15 border-rose-500/30 text-rose-200"
-                : "bg-emerald-500/15 border-emerald-500/30 text-emerald-200"
+                ? "bg-rose-500/15 border-rose-500/30 text-rose-700 dark:text-rose-200"
+                : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-200"
             }`}
           >
             {error || msg}
@@ -340,7 +342,7 @@ export default function ExamSettingsPage() {
                         onChange={() => setAccessMode(opt.val as ExamDTO["access_mode"])}
                         className="accent-blue-500"
                       />
-                      <span className="text-slate-200">{opt.label}</span>
+                      <span className="text-azota-text">{opt.label}</span>
                     </label>
                   ))}
                 </div>
@@ -434,7 +436,7 @@ export default function ExamSettingsPage() {
                     <button
                       type="button"
                       onClick={() => setClearPassword((v) => !v)}
-                      className="text-[11px] text-rose-300 hover:underline"
+                      className="text-[11px] text-rose-700 dark:text-rose-300 hover:underline"
                     >
                       {clearPassword ? "Giữ mật khẩu cũ" : "Gỡ mật khẩu"}
                     </button>
@@ -573,16 +575,199 @@ export default function ExamSettingsPage() {
                       onClick={() => toggleKeyboard(kb.id)}
                       className={`p-4 rounded-xl border text-left space-y-1.5 transition ${
                         active
-                          ? "bg-azota-blue/15 border-azota-blue text-white"
-                          : "bg-azota-canvas border-azota-borderSubtle text-slate-300 hover:border-azota-border"
+                          ? "bg-azota-blue/15 border-azota-blue text-azota-text"
+                          : "bg-azota-canvas border-azota-borderSubtle text-azota-muted hover:border-azota-border"
                       }`}
                     >
-                      <Icon className="w-5 h-5 text-blue-300" />
+                      <Icon className="w-5 h-5 text-blue-700 dark:text-blue-300" />
                       <div className="text-sm font-semibold">{kb.title}</div>
                       <div className="text-[11px] text-azota-muted">{kb.desc}</div>
                     </button>
                   );
                 })}
+              </div>
+            </section>
+
+            {/* 5b. Giao diện phòng thi & Công cụ thí sinh */}
+            <section id="sec-room" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-azota-text">Giao diện phòng thi & Công cụ thí sinh</h2>
+                <p className="text-xs text-azota-muted mt-1">
+                  Chọn bố cục mặc định khi thí sinh mở bài thi và các công cụ hỗ trợ làm bài.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(
+                  [
+                    {
+                      id: "classic" as ExamLayoutMode,
+                      icon: LayoutList,
+                      title: "Cổ điển",
+                      desc: "Danh sách câu hỏi cuộn dọc kèm bảng câu hỏi bên phải",
+                    },
+                    {
+                      id: "ielts" as ExamLayoutMode,
+                      icon: Columns2,
+                      title: "IELTS Split-screen",
+                      desc: "Đoạn văn / đề đọc bên trái, câu hỏi bên phải, kéo chỉnh độ rộng",
+                    },
+                    {
+                      id: "focus" as ExamLayoutMode,
+                      icon: Focus,
+                      title: "Tập trung (Focus)",
+                      desc: "Hiển thị từng câu một, giảm xao nhãng tối đa",
+                    },
+                  ] as const
+                ).map((layout) => {
+                  const Icon = layout.icon;
+                  const active = (cfg.default_exam_layout || "classic") === layout.id;
+                  return (
+                    <button
+                      key={layout.id}
+                      type="button"
+                      onClick={() => setCfg({ ...cfg, default_exam_layout: layout.id })}
+                      aria-pressed={active}
+                      className={`p-4 rounded-xl border text-left space-y-1.5 transition ${
+                        active
+                          ? "bg-azota-blue/15 border-azota-blue text-azota-text"
+                          : "bg-azota-canvas border-azota-borderSubtle text-azota-muted hover:border-azota-border"
+                      }`}
+                    >
+                      <Icon className="w-5 h-5 text-blue-700 dark:text-blue-300" />
+                      <div className="text-sm font-semibold text-azota-text">{layout.title}</div>
+                      <div className="text-[11px] text-azota-muted">{layout.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-azota-borderSubtle">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Cho phép thí sinh tự đổi giao diện phòng thi</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Thí sinh có thể chuyển đổi qua lại giữa Cổ điển, IELTS và Tập trung trong lúc làm bài.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={cfg.allow_student_layout_switch}
+                    onChange={(v) => setCfg({ ...cfg, allow_student_layout_switch: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Cho phép tô sáng (Highlight 4 màu) và ghi chú</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Bôi đen đoạn văn hoặc đề bài để tô sáng 4 màu và gắn ghi chú nháp (tự lưu trên thiết bị).
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={cfg.enable_highlighter}
+                    onChange={(v) => setCfg({ ...cfg, enable_highlighter: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Cho phép gạch bỏ đáp án loại trừ</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Hiển thị nút gạch bỏ cho cả câu trắc nghiệm và các ý Đúng / Sai.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={cfg.enable_strikethrough}
+                    onChange={(v) => setCfg({ ...cfg, enable_strikethrough: v })}
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* 5c. Bài nghe (Listening Audio) */}
+            <section id="sec-audio" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-azota-text">Bài nghe (Audio Listening)</h2>
+                <p className="text-xs text-azota-muted mt-1">
+                  Quy chế mặc định cho các file âm thanh (MP3, WAV, M4A, OGG...) chèn trong đề thi.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="audio-max-plays" className="block text-xs text-azota-muted mb-1">
+                  Số lượt nghe tối đa mặc định
+                </label>
+                <input
+                  id="audio-max-plays"
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={cfg.audio_max_plays ?? 2}
+                  onChange={(e) =>
+                    setCfg({
+                      ...cfg,
+                      audio_max_plays: Math.max(0, Math.min(20, Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="w-full sm:w-48 h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
+                />
+                <p className="text-[11px] text-azota-muted mt-1">
+                  Nhập 0 để không giới hạn lượt nghe. Có thể ghi đè từng file bằng cú pháp [audio:$id$|max=2].
+                </p>
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-azota-borderSubtle">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Khóa thanh tua</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Không cho phép thí sinh kéo tua tiến/lùi khi đang làm bài thi nghe.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={Boolean(cfg.audio_lock_seek)}
+                    onChange={(v) => setCfg({ ...cfg, audio_lock_seek: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Khóa nút tạm dừng khi đang phát</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Mô phỏng phòng thi nghe thật: phát liên tục cho tới hết lượt.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={Boolean(cfg.audio_lock_pause)}
+                    onChange={(v) => setCfg({ ...cfg, audio_lock_pause: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Cho phép đổi tốc độ phát (0.75x - 1.5x)</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Phù hợp cho đề luyện tập nghe tiếng Anh.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={cfg.audio_allow_speed !== false}
+                    onChange={(v) => setCfg({ ...cfg, audio_allow_speed: v })}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-azota-text">Hiển thị lời thoại (Transcript) sau khi nộp bài</div>
+                    <div className="text-[11px] text-azota-muted">
+                      Thí sinh chỉ xem được lời thoại khi đã nộp bài và được phép xem đáp án.
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={cfg.audio_show_transcript_after_submit !== false}
+                    onChange={(v) => setCfg({ ...cfg, audio_show_transcript_after_submit: v })}
+                  />
+                </div>
               </div>
             </section>
 
@@ -595,7 +780,7 @@ export default function ExamSettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 {([1, 2, 3, 4] as const).map((k) => (
                   <div key={k} className="flex items-center gap-3">
-                    <span className="w-32 text-xs text-slate-300">Trả lời đúng {k} ý</span>
+                    <span className="w-32 text-xs text-azota-muted">Trả lời đúng {k} ý</span>
                     <div className="flex-1 flex items-center rounded-xl bg-azota-canvas border border-azota-border overflow-hidden">
                       <input
                         type="number"
@@ -611,7 +796,7 @@ export default function ExamSettingsPage() {
                             },
                           })
                         }
-                        className="flex-1 h-9 bg-transparent px-3 text-sm text-azota-text focus:outline-none"
+                        className="flex-1 h-9 bg-transparent px-3 text-sm text-azota-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                       />
                       <span className="px-3 text-xs text-azota-muted">%</span>
                     </div>
@@ -625,7 +810,7 @@ export default function ExamSettingsPage() {
               <h2 className="text-sm font-semibold text-azota-text">Điểm và đáp án khi làm xong</h2>
 
               <div className="space-y-1.5">
-                <div className="text-xs text-slate-300 font-medium">Cho xem điểm</div>
+                <div className="text-xs text-azota-muted font-medium">Cho xem điểm</div>
                 <div className="flex flex-wrap gap-4 text-xs">
                   {[
                     { val: "never", label: "Không" },
@@ -647,7 +832,7 @@ export default function ExamSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs text-slate-300 font-medium">Cho xem đề thi và đáp án</div>
+                <div className="text-xs text-azota-muted font-medium">Cho xem đề thi và đáp án</div>
                 <div className="flex flex-wrap gap-4 text-xs">
                   {[
                     { val: "never", label: "Không" },
@@ -729,7 +914,7 @@ export default function ExamSettingsPage() {
 
           {/* Right sticky MỤC LỤC matching Azota screenshots 5-9 */}
           <aside className="lg:sticky lg:top-[76px] rounded-2xl bg-azota-card border border-azota-border p-4 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider text-azota-muted px-2">
+            <div className="text-xs font-bold  text-azota-muted px-2">
               Mục lục
             </div>
             <nav className="space-y-1">
@@ -740,8 +925,8 @@ export default function ExamSettingsPage() {
                   onClick={() => setActiveSec(item.id)}
                   className={`block px-3 py-2 rounded-lg text-xs font-medium transition ${
                     activeSec === item.id
-                      ? "bg-azota-blue/20 text-blue-300"
-                      : "text-slate-300 hover:bg-white/5 hover:text-azota-text"
+                      ? "bg-azota-blue/20 text-blue-700 dark:text-blue-300"
+                      : "text-azota-muted hover:bg-white/5 hover:text-azota-text"
                   }`}
                 >
                   {item.label}

@@ -39,7 +39,7 @@ export async function GET(
   const db = getDb();
 
   const aRow = db
-    .prepare("SELECT * FROM assignments WHERE id = ? OR LOWER(code) = LOWER(?)")
+    .prepare("SELECT * FROM assignments WHERE (id = ? OR LOWER(code) = LOWER(?)) AND deleted_at IS NULL")
     .get(id, id) as Record<string, unknown> | undefined;
   if (!aRow) {
     return NextResponse.json({ error: "Không tìm thấy bài tập." }, { status: 404 });
@@ -111,7 +111,7 @@ export async function POST(
   const db = getDb();
 
   const aRow = db
-    .prepare("SELECT * FROM assignments WHERE id = ? OR LOWER(code) = LOWER(?)")
+    .prepare("SELECT * FROM assignments WHERE (id = ? OR LOWER(code) = LOWER(?)) AND deleted_at IS NULL")
     .get(id, id) as Record<string, unknown> | undefined;
   if (!aRow) {
     return NextResponse.json({ error: "Không tìm thấy bài tập." }, { status: 404 });

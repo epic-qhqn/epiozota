@@ -156,7 +156,7 @@ function UnitConverterPanel() {
 
       {Number.isFinite(numVal) && inputVal.trim() !== "" && (
         <div className="pt-3 border-t border-azota-borderSubtle space-y-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+          <div className="text-[11px] font-bold  text-azota-muted">
             Bảng quy đổi nhanh
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -488,7 +488,7 @@ export default function FormulasPage() {
                       >
                         {m.hot && (
                           <span
-                            className="absolute -top-2 right-0.5 px-1 rounded bg-orange-500 text-[8px] font-black leading-tight"
+                            className="absolute -top-2 right-0.5 px-1 rounded bg-orange-500 text-[8px] font-bold leading-tight"
                             style={{ color: "#ffffff" }}
                           >
                             HOT
@@ -749,7 +749,7 @@ export default function FormulasPage() {
                           className={`w-8 h-8 rounded-full border-2 transition ${
                             active
                               ? "border-azota-purple scale-110 ring-2 ring-azota-purple/30"
-                              : "border-azota-border hover:scale-105"
+                              : "border-azota-border "
                           }`}
                           style={{ background: t.swatch }}
                         />
@@ -807,7 +807,7 @@ export default function FormulasPage() {
             {/* Pinned formulas */}
             {pinnedFormulas.length > 0 && (
               <section className="rounded-2xl bg-azota-card border border-amber-500/35 p-5 shadow-card space-y-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <h2 className="text-xs font-bold  text-amber-400 flex items-center gap-1.5">
                   <Star className="w-3.5 h-3.5 fill-amber-400" />
                   <span>Công thức đã ghim ({pinnedFormulas.length})</span>
                 </h2>

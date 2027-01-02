@@ -443,7 +443,7 @@ export default function StudentAssignedPage() {
 
             {showFilter && (
               <>
-                <div className="fixed inset-0 z-30" onClick={() => setShowFilter(false)} />
+                <div role="presentation" className="fixed inset-0 z-30" onClick={() => setShowFilter(false)} />
                 <div className="absolute right-0 top-11 z-40 w-[min(320px,calc(100vw-28px))] rounded-2xl bg-azota-card border border-azota-border p-4 shadow-2xl space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-azota-text">Bộ lọc & Nhập mã đề</span>

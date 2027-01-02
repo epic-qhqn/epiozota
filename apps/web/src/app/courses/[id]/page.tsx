@@ -204,7 +204,7 @@ export default function CourseDetailPage() {
                   </div>
                   <div className="h-2 rounded-full bg-azota-canvas overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-azota-purple transition-all"
+                      className="h-full rounded-full bg-azota-purple transition-[width]"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>

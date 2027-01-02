@@ -81,8 +81,11 @@ const EXPLANATION_RE = /^(?:Lời\s*giải|Giải\s*thích|Hướng\s*dẫn\s*gi
 const SHORT_ANS_RE = /^(?:Đáp\s*án|Đáp\s*số)\s*[:\.]\s*(.*)$/i;
 const ESSAY_TAG_RE = /^\[Tự\s*luận\]$/i;
 const FIXED_GROUP_RE = /^\[!fixed\]$/i;
+const TRANSCRIPT_SINGLE_RE = /^\[!transcript:\$(.+)\$\]$/i;
+const TRANSCRIPT_OPEN_RE = /^\[!transcript:\$(.*)$/i;
 
-const TOKEN_RE = /(\[img:\$([A-Za-z0-9_.-]+)\$\]|\$\$(.+?)\$\$|(?<!\\)\$([^\s$](?:[^$\n]*?[^\s$])?)\$)/g;
+const TOKEN_RE =
+  /(\[img:\$([A-Za-z0-9_.-]+)\$\]|\[audio:\$([A-Za-z0-9_.-]+)\$(?:\|([^\]]*))?\]|\$\$(.+?)\$\$|(?<!\\)\$([^\s$](?:[^$\n]*?[^\s$])?)\$)/g;
 const INLINE_TABLE_RE = /\[tbl:\$([A-Za-z0-9_.-]+)\$\]/g;
 
 export function parseInlineTokens(
@@ -109,9 +112,34 @@ export function parseInlineTokens(
           image_id: imgId,
           image_url: mediaManifest[imgId] || undefined,
         });
-      } else if (m[3] || m[4]) {
-        const latex = (m[3] || m[4]).trim();
-        if (m[4] && /^\d+(?:[.,]\d+)?$/.test(latex)) {
+      } else if (m[3]) {
+        const audioId = m[3];
+        const rawMeta = m[4] || "";
+        let maxPlays: number | null = null;
+        let audioTitle: string | null = null;
+        for (const part of rawMeta.split("|")) {
+          const kv = part.trim();
+          const maxMatch = /^max=(\d+)$/i.exec(kv);
+          if (maxMatch) {
+            const parsed = Number(maxMatch[1]);
+            if (Number.isFinite(parsed)) maxPlays = Math.max(0, Math.min(20, Math.round(parsed)));
+            continue;
+          }
+          const titleMatch = /^title=(.+)$/i.exec(kv);
+          if (titleMatch) {
+            audioTitle = titleMatch[1].trim();
+          }
+        }
+        out.push({
+          kind: "audio",
+          audio_id: audioId,
+          audio_url: mediaManifest[audioId] || undefined,
+          audio_max_plays: maxPlays,
+          audio_title: audioTitle,
+        });
+      } else if (m[5] || m[6]) {
+        const latex = (m[5] || m[6]).trim();
+        if (m[6] && /^\d+(?:[.,]\d+)?$/.test(latex)) {
           out.push({ kind: "text", text: m[0] });
         } else {
           out.push({ kind: "math", text: latex, latex });
@@ -245,7 +273,21 @@ export function parseDslToGroups(
   let curStemRawLines: string[] = [];
   let curExplLines: string[] = [];
   let inExpl = false;
+  let inTranscript: "group" | "question" | null = null;
+  let transcriptBuf: string[] = [];
   let globalIdx = 0;
+
+  const flushTranscript = () => {
+    if (!inTranscript) return;
+    const text = transcriptBuf.join("\n").trim();
+    if (inTranscript === "question" && curQ) {
+      curQ.transcript = curQ.transcript ? `${curQ.transcript}\n${text}` : text;
+    } else if (inTranscript === "group" && curGroup) {
+      curGroup.transcript = curGroup.transcript ? `${curGroup.transcript}\n${text}` : text;
+    }
+    inTranscript = null;
+    transcriptBuf = [];
+  };
 
   const ensureGroup = (): GroupDTO => {
     if (!curGroup) {
@@ -324,8 +366,38 @@ export function parseDslToGroups(
   for (let li = 0; li < rawLines.length; li++) {
     const raw = rawLines[li];
     const trimmed = raw.trim();
+
+    if (inTranscript) {
+      const closeIdx = raw.lastIndexOf("$]");
+      if (closeIdx >= 0) {
+        const piece = raw.slice(0, closeIdx).trim();
+        if (piece) transcriptBuf.push(piece);
+        flushTranscript();
+      } else {
+        transcriptBuf.push(raw.trimEnd());
+      }
+      continue;
+    }
+
     if (!trimmed) {
       if (inExpl && curExplLines.length) curExplLines.push("");
+      continue;
+    }
+
+    const trSingle = trimmed.match(TRANSCRIPT_SINGLE_RE);
+    if (trSingle) {
+      const content = trSingle[1].trim();
+      if (curQ) {
+        curQ.transcript = curQ.transcript ? `${curQ.transcript}\n${content}` : content;
+      } else if (curGroup) {
+        curGroup.transcript = curGroup.transcript ? `${curGroup.transcript}\n${content}` : content;
+      }
+      continue;
+    }
+    const trOpen = trimmed.match(TRANSCRIPT_OPEN_RE);
+    if (trOpen) {
+      inTranscript = curQ ? "question" : "group";
+      transcriptBuf = trOpen[1].trim() ? [trOpen[1].trim()] : [];
       continue;
     }
 
@@ -461,6 +533,7 @@ export function parseDslToGroups(
     }
   }
 
+  flushTranscript();
   flushQ();
   return groups.filter((g) => g.questions.length > 0 || groups.length === 1);
 }
@@ -474,6 +547,18 @@ function segmentsToDsl(segs?: ContentSegment[], fallback?: string): string {
       if (s.kind === "br") return "\n";
       if (s.kind === "math") return `$${(s.latex || s.text || "").trim()}$`;
       if (s.kind === "image") return s.image_id ? `[img:$${s.image_id}$]` : "";
+      if (s.kind === "audio" && s.audio_id) {
+        const meta: string[] = [];
+        if (s.audio_max_plays !== null && s.audio_max_plays !== undefined) {
+          meta.push(`max=${s.audio_max_plays}`);
+        }
+        if (s.audio_title) {
+          meta.push(`title=${s.audio_title}`);
+        }
+        return meta.length > 0
+          ? `[audio:$${s.audio_id}$|${meta.join("|")}]`
+          : `[audio:$${s.audio_id}$]`;
+      }
       return "";
     })
     .join("")
@@ -502,6 +587,9 @@ export function serializeGroupsToDsl(
     if (g.passage_text || g.passage_segments?.length) {
       lines.push(segmentsToDsl(g.passage_segments, g.passage_text));
     }
+    if (g.transcript && g.transcript.trim()) {
+      lines.push(`[!transcript:$${g.transcript.trim()}$]`);
+    }
     (g.passage_tables || []).forEach((t) => lines.push(regTbl(t)));
 
     for (const q of g.questions) {
@@ -527,6 +615,9 @@ export function serializeGroupsToDsl(
         lines.push("  [Tự luận]");
       }
       if (q.explanation_text) lines.push(`  Lời giải: ${q.explanation_text}`);
+      if (q.transcript && q.transcript.trim()) {
+        lines.push(`  [!transcript:$${q.transcript.trim()}$]`);
+      }
       lines.push("");
     }
   });
@@ -667,5 +758,18 @@ Câu 2: (1đ) Xét khí lí tưởng:
 [!b:$PHẦN III. Trả lời ngắn:$]
 Câu 3: (0.5đ) Một cảm biến có $x = 0,8t + 18$. Khi $x = 45$ thì $t$ bằng bao nhiêu?
   Đáp án: 33,75; 33.75`,
+  },
+  {
+    id: "m7",
+    label: "Mẫu 7 (Listening)",
+    content: `[!b:$PART 1. LISTENING:$]
+[!sub:$Listen to the recording and answer questions 1-2.$]
+[audio:$aud_u_demo$|max=2]
+[!transcript:$Speaker A: Welcome to the city museum tour starting at 9 AM.$]
+Câu 1: When does the tour start?
+  *A. 9 AM
+  B. 10 AM
+  C. 11 AM
+  D. 12 PM`,
   },
 ];

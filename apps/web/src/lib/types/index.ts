@@ -1,9 +1,13 @@
 export interface ContentSegment {
-  kind: "text" | "math" | "image" | "tab" | "br";
+  kind: "text" | "math" | "image" | "audio" | "tab" | "br";
   text?: string;
   latex?: string;
   image_id?: string | null;
   image_url?: string | null;
+  audio_id?: string | null;
+  audio_url?: string | null;
+  audio_max_plays?: number | null;
+  audio_title?: string | null;
   is_ole?: boolean;
   ole_prog_id?: string | null;
   bold?: boolean;
@@ -62,6 +66,7 @@ export interface QuestionDTO {
   sub_items: ExamSubItem[];
   accepted_answers: string[];
   explanation_text: string;
+  transcript?: string;
   confidence: number;
   warnings: string[];
 }
@@ -74,6 +79,7 @@ export interface GroupDTO {
   passage_text: string;
   passage_segments: ContentSegment[];
   passage_tables: RichTable[];
+  transcript?: string;
   question_type_hint?: string | null;
   fixed_order?: boolean;
   questions: QuestionDTO[];
@@ -113,6 +119,8 @@ export const DEFAULT_GRADING_CONFIG: GradingConfig = {
   short_answer_points: 0.5,
 };
 
+export type ExamLayoutMode = "classic" | "ielts" | "focus";
+
 export interface ExamOnlineConfig {
   mode: "exam" | "practice";
   grade_level: string;
@@ -130,6 +138,15 @@ export interface ExamOnlineConfig {
   hide_group_titles: boolean;
   reset_numbering_per_group: boolean;
   input_keyboards: ("basic" | "math_fx" | "rich_text")[];
+  default_exam_layout: ExamLayoutMode;
+  allow_student_layout_switch: boolean;
+  enable_highlighter: boolean;
+  enable_strikethrough: boolean;
+  audio_max_plays: number;
+  audio_lock_seek: boolean;
+  audio_lock_pause: boolean;
+  audio_allow_speed: boolean;
+  audio_show_transcript_after_submit: boolean;
   tf_scale_percent: { 1: number; 2: number; 3: number; 4: number };
   show_score_policy: "never" | "after_submit" | "after_close";
   show_answer_policy: "never" | "after_submit" | "after_close" | "min_score";
@@ -158,6 +175,15 @@ export const DEFAULT_EXAM_CONFIG: ExamOnlineConfig = {
   hide_group_titles: false,
   reset_numbering_per_group: false,
   input_keyboards: ["basic"],
+  default_exam_layout: "classic",
+  allow_student_layout_switch: true,
+  enable_highlighter: true,
+  enable_strikethrough: true,
+  audio_max_plays: 2,
+  audio_lock_seek: false,
+  audio_lock_pause: false,
+  audio_allow_speed: true,
+  audio_show_transcript_after_submit: true,
   tf_scale_percent: { 1: 10, 2: 25, 3: 50, 4: 100 },
   show_score_policy: "after_submit",
   show_answer_policy: "after_submit",

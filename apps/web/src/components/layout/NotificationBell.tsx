@@ -124,7 +124,7 @@ export function NotificationBell({ user }: { user: UserDTO | null }) {
       <button
         type="button"
         onClick={handleToggle}
-        className="relative p-2 rounded-lg text-slate-300 hover:text-azota-text hover:bg-white/5 transition"
+        className="relative p-2 rounded-lg text-azota-muted hover:text-azota-text hover:bg-white/5 transition"
         title="Thông báo"
       >
         <Bell className="w-[18px] h-[18px]" />
@@ -137,7 +137,7 @@ export function NotificationBell({ user }: { user: UserDTO | null }) {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div role="presentation" className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-azota-card border border-azota-border shadow-2xl z-50 overflow-hidden">
             <div className="px-4 py-3 border-b border-azota-borderSubtle flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">

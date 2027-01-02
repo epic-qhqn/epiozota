@@ -19,7 +19,7 @@ import {
   Settings2,
   Shield,
   ShieldCheck,
-  Sparkles,
+  Bot,
   Trash2,
   Unlock,
   Users,
@@ -770,7 +770,7 @@ export default function AdminDashboardPage() {
                             {u.has_ai_key ? (
                               <div className="space-y-0.5">
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400">
-                                  <Sparkles className="w-3 h-3" /> {u.ai_model}
+                                  <Bot className="w-3 h-3" /> {u.ai_model}
                                 </span>
                                 <div className="text-[10px] text-azota-muted font-mono">
                                   {u.ai_key_hint}
@@ -879,7 +879,7 @@ export default function AdminDashboardPage() {
 
             {tab === "archive" && (
               <div className="space-y-4">
-                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-300 flex items-start gap-2.5">
+                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2.5">
                   <Archive className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
                     Tài khoản bị xóa sẽ nằm tại đây trong <strong>30 ngày</strong> trước khi hệ
@@ -1484,8 +1484,8 @@ export default function AdminDashboardPage() {
 
       {/* Ban modal */}
       {banTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65  p-4"
           onClick={() => setBanTarget(null)}
         >
           <div
@@ -1553,8 +1553,8 @@ export default function AdminDashboardPage() {
 
       {/* Soft-delete to 30-day archive modal */}
       {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65  p-4"
           onClick={() => setDeleteTarget(null)}
         >
           <div
@@ -1610,8 +1610,8 @@ export default function AdminDashboardPage() {
 
       {/* Edit profile & Reset password modal */}
       {editTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65  p-4"
           onClick={() => setEditTarget(null)}
         >
           <div

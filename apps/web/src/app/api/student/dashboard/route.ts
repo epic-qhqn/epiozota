@@ -67,8 +67,8 @@ export async function GET() {
          FROM classroom_students cs
          JOIN classrooms c ON c.id = cs.classroom_id
          LEFT JOIN users u ON u.id = c.owner_id
-         WHERE cs.user_id = ?
-            OR (cs.user_id IS NULL AND lower(cs.full_name) = lower(?))
+         WHERE c.deleted_at IS NULL AND (cs.user_id = ?
+            OR (cs.user_id IS NULL AND lower(cs.full_name) = lower(?)))
          ORDER BY c.name ASC`
       )
       .all(user.id, (user.display_name || "").trim()) as unknown as EnrolledClassRow[];
@@ -102,7 +102,7 @@ export async function GET() {
   }
 
   const enrolledClassIds = new Set(enrolledClasses.map((c) => c.id));
-  const allClassRows = db.prepare("SELECT id, name FROM classrooms").all() as {
+  const allClassRows = db.prepare("SELECT id, name FROM classrooms WHERE deleted_at IS NULL").all() as {
     id: string;
     name: string;
   }[];
@@ -125,7 +125,7 @@ export async function GET() {
               u.display_name AS owner_name
        FROM exams e
        LEFT JOIN users u ON u.id = e.owner_id
-       WHERE e.status = 'published' AND e.access_mode != 'private'
+       WHERE e.status = 'published' AND e.access_mode != 'private' AND e.deleted_at IS NULL
        ORDER BY e.updated_at DESC
        LIMIT 80`
     )
@@ -163,7 +163,7 @@ export async function GET() {
               u.display_name AS owner_name
        FROM assignments a
        LEFT JOIN users u ON u.id = a.owner_id
-       WHERE a.status = 'published'
+       WHERE a.status = 'published' AND a.deleted_at IS NULL
        ORDER BY a.updated_at DESC
        LIMIT 80`
     )

@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     extend: {
@@ -10,6 +11,8 @@ const config: Config = {
           railActive: "rgb(var(--az-canvas) / <alpha-value>)",
           canvas: "rgb(var(--az-canvas) / <alpha-value>)",
           canvasDeep: "rgb(var(--az-canvas-deep) / <alpha-value>)",
+          surfaceSubtle: "rgb(var(--az-surface-subtle) / <alpha-value>)",
+          tableHead: "rgb(var(--az-table-head) / <alpha-value>)",
           card: "rgb(var(--az-card) / <alpha-value>)",
           cardHover: "rgb(var(--az-card-hover) / <alpha-value>)",
           pill: "rgb(var(--az-pill) / <alpha-value>)",

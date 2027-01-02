@@ -44,7 +44,7 @@ export function PdfReferencePane({
       <section className="flex flex-col items-center justify-center p-6 bg-azota-canvas border-b lg:border-b-0 lg:border-r border-azota-borderSubtle min-h-0 overflow-y-auto">
         {hiddenInput}
         <div className="max-w-md w-full rounded-2xl border-2 border-dashed border-azota-border bg-azota-card p-8 text-center space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-300">
+          <div className="mx-auto w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-300">
             <FileText className="w-6 h-6" />
           </div>
           <div className="space-y-1">
@@ -72,7 +72,7 @@ export function PdfReferencePane({
   return (
     <section className="flex flex-col min-h-0 bg-azota-canvas border-b lg:border-b-0 lg:border-r border-azota-borderSubtle">
       {hiddenInput}
-      <div className="bg-azota-rail border-b border-azota-borderSubtle px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+      <div className="bg-azota-surfaceSubtle border-b border-azota-borderSubtle px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <FileText className="w-4 h-4 text-rose-400 shrink-0" />
           <span
@@ -142,7 +142,7 @@ export function PdfReferencePane({
           <button
             type="button"
             onClick={onRemovePdf}
-            className="h-7 px-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 inline-flex items-center gap-1"
+            className="h-7 px-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-700 dark:text-rose-300 inline-flex items-center gap-1"
             title="Gỡ liên kết PDF gốc"
           >
             <Trash2 className="w-3.5 h-3.5" />

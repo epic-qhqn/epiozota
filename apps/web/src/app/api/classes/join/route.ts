@@ -38,7 +38,7 @@ export async function GET(req: Request) {
               u.display_name AS teacher_name
        FROM classrooms c
        LEFT JOIN users u ON u.id = c.owner_id
-       WHERE UPPER(c.join_code) = UPPER(?)`
+       WHERE UPPER(c.join_code) = UPPER(?) AND c.deleted_at IS NULL`
     )
     .get(code) as ClassLookupRow | undefined;
 
@@ -98,7 +98,7 @@ export async function POST(req: Request) {
               u.display_name AS teacher_name
        FROM classrooms c
        LEFT JOIN users u ON u.id = c.owner_id
-       WHERE UPPER(c.join_code) = UPPER(?)`
+       WHERE UPPER(c.join_code) = UPPER(?) AND c.deleted_at IS NULL`
     )
     .get(code) as ClassLookupRow | undefined;
 

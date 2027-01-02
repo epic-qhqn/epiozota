@@ -502,7 +502,7 @@ export default function StudentFeedPage() {
 
       {/* Join class modal */}
       {showJoinModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
           onClick={() => setShowJoinModal(false)}
         >

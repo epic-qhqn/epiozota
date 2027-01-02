@@ -116,7 +116,7 @@ const TABS: { id: string; label: string; keys: FormulaKey[] }[] = [
   },
   {
     id: "physics",
-    label: "⚡ Vật lí",
+    label: "Vật lí",
     keys: [
       { label: "⃗v", latex: "\\vec{v}", highlight: true },
       { label: "⃗F", latex: "\\vec{F}", highlight: true },
@@ -233,7 +233,7 @@ export function MathFormulaModal({
   };
 
   return (
-    <div
+    <div role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       onClick={onClose}
     >
@@ -285,7 +285,7 @@ export function MathFormulaModal({
 
           {tab === "chem" ? (
             <div className="rounded-2xl bg-azota-canvas border border-azota-borderSubtle p-4 space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 <FlaskConical className="w-4 h-4" />
                 <span>Cân bằng phương trình hóa học tự động</span>
               </div>
@@ -300,7 +300,7 @@ export function MathFormulaModal({
                 <button
                   type="button"
                   onClick={() => setChemInput("")}
-                  className="h-10 px-3 rounded-xl bg-azota-card border border-azota-border text-xs text-slate-300 hover:text-azota-text"
+                  className="h-10 px-3 rounded-xl bg-azota-card border border-azota-border text-xs text-azota-muted hover:text-azota-text"
                 >
                   Xóa
                 </button>
@@ -312,7 +312,7 @@ export function MathFormulaModal({
                     key={s.label}
                     type="button"
                     onClick={() => setChemInput(s.eq)}
-                    className="px-2.5 py-1 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-borderSubtle text-[11px] text-slate-200"
+                    className="px-2.5 py-1 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-borderSubtle text-[11px] text-azota-text"
                   >
                     {s.label}
                   </button>
@@ -321,7 +321,7 @@ export function MathFormulaModal({
 
               {balanced.ok ? (
                 <div className="space-y-3">
-                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-sm font-bold text-emerald-200">
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-sm font-bold text-emerald-700 dark:text-emerald-200">
                     {balanced.plain}
                   </div>
                   <div className="rounded-xl border border-azota-borderSubtle overflow-hidden">
@@ -338,8 +338,8 @@ export function MathFormulaModal({
                         {balanced.checks.map((ch) => (
                           <tr key={ch.element}>
                             <td className="px-3 py-1.5 font-semibold text-azota-text">{ch.element}</td>
-                            <td className="px-3 py-1.5 text-center text-slate-200">{ch.left}</td>
-                            <td className="px-3 py-1.5 text-center text-slate-200">{ch.right}</td>
+                            <td className="px-3 py-1.5 text-center text-azota-text">{ch.left}</td>
+                            <td className="px-3 py-1.5 text-center text-azota-text">{ch.right}</td>
                             <td className="px-3 py-1.5 text-center">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 inline" />
                             </td>
@@ -350,7 +350,7 @@ export function MathFormulaModal({
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-200">
+                <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
                   {balanced.error}
                 </div>
               )}
@@ -376,7 +376,7 @@ export function MathFormulaModal({
                       setTab("basic");
                       setValue((prev) => prev + k.t);
                     }}
-                    className="px-2.5 py-1 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-borderSubtle text-xs text-purple-200"
+                    className="px-2.5 py-1 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-borderSubtle text-xs text-purple-700 dark:text-purple-200"
                   >
                     {k.l}
                   </button>
@@ -396,7 +396,7 @@ export function MathFormulaModal({
                 <button
                   type="button"
                   onClick={() => setValue((v) => v.slice(0, -1))}
-                  className="h-10 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300"
+                  className="h-10 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-700 dark:text-rose-300"
                   title="Xóa 1 ký tự"
                 >
                   <Delete className="w-4 h-4" />
@@ -404,7 +404,7 @@ export function MathFormulaModal({
                 <button
                   type="button"
                   onClick={() => setValue("")}
-                  className="h-10 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs text-slate-300"
+                  className="h-10 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs text-azota-muted"
                 >
                   Xóa
                 </button>
@@ -422,7 +422,7 @@ export function MathFormulaModal({
                         onClick={() => appendKey(k.latex)}
                         className={`h-10 rounded-xl border text-sm font-medium transition active:scale-95 ${
                           k.highlight
-                            ? "bg-azota-purple/15 border-azota-purple/40 text-purple-200 hover:bg-azota-purple/25"
+                            ? "bg-azota-purple/15 border-azota-purple/40 text-purple-700 dark:text-purple-200 hover:bg-azota-purple/25"
                             : "bg-azota-card border-azota-borderSubtle text-slate-100 hover:bg-azota-cardHover hover:border-azota-border"
                         }`}
                       >
@@ -437,7 +437,7 @@ export function MathFormulaModal({
                       className={`h-10 col-span-2 rounded-xl border text-xs font-semibold transition ${
                         upper
                           ? "bg-azota-purple text-white border-azota-purple"
-                          : "bg-azota-card border-azota-borderSubtle text-slate-300 hover:bg-azota-cardHover"
+                          : "bg-azota-card border-azota-borderSubtle text-azota-muted hover:bg-azota-cardHover"
                       }`}
                     >
                       {upper ? "Chữ HOA" : "Chữ thường"}
@@ -454,7 +454,7 @@ export function MathFormulaModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-slate-200"
+            className="h-10 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-azota-text"
           >
             Hủy
           </button>

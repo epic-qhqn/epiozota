@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
+import { fetchAuthMeCached, invalidateAuthMeCache } from "@/lib/auth/meClient";
 import type { UserDTO } from "@/lib/types";
 import { BrandLogo } from "../layout/BrandLogo";
 import { AuthModal } from "./AuthModal";
@@ -28,9 +29,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [oauthError, setOauthError] = useState("");
 
-  const refreshAuth = useCallback(() => {
-    fetch("/api/auth/me", { cache: "no-store" })
-      .then((r) => r.json())
+  const refreshAuth = useCallback((force = false) => {
+    fetchAuthMeCached(force)
       .then((d) => setUser(d.user || null))
       .catch(() => setUser(null))
       .finally(() => setChecked(true));
@@ -53,7 +53,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     } catch {}
 
     refreshAuth();
-    const onAuthChange = () => refreshAuth();
+    const onAuthChange = () => {
+      invalidateAuthMeCache();
+      refreshAuth(true);
+    };
     window.addEventListener("epiozota:auth-change", onAuthChange);
     return () => window.removeEventListener("epiozota:auth-change", onAuthChange);
   }, [refreshAuth]);
@@ -62,7 +65,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-azota-canvas flex flex-col items-center justify-center gap-3 p-4 text-azota-muted">
         <div className="w-11 h-11 rounded-2xl bg-azota-purple flex items-center justify-center shadow-lg">
-          <BrandLogo className="w-7 h-7" />
+          <BrandLogo className="w-9 h-9" />
         </div>
         <div className="text-xs font-medium">Đang kiểm tra phiên đăng nhập...</div>
       </div>

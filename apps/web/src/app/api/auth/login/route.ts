@@ -12,6 +12,7 @@ import {
   verifyPassword,
 } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 const LoginSchema = z.object({
   email: z.string().email(),
@@ -30,6 +31,21 @@ export async function POST(req: Request) {
     }
 
     purgeExpiredArchivedUsers();
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
+    const rl = checkRateLimit(
+      `login:${ip}:${parsed.data.email.trim().toLowerCase()}`,
+      20,
+      60_000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `Quá nhiều lần thử đăng nhập. Vui lòng chờ ${rl.retryAfterSec}s.` },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
     const db = getDb();
     const row = db
       .prepare(

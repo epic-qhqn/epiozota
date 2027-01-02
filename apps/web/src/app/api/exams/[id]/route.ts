@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 import { loadExamByIdOrCode, isUserInAnyClassroom } from "@/lib/exam/exams";
+import { permanentDeleteTrashItem, softDeleteItem } from "@/lib/trash/trashService";
 import { createBulkNotifications, getClassroomStudentUserIds } from "@/lib/notifications";
 import {
   DEFAULT_EXAM_CONFIG,
@@ -155,6 +156,13 @@ export async function PATCH(
       ...(body.config?.tf_scale_percent || {}),
     },
   };
+  if (!["classic", "ielts", "focus"].includes(mergedOnline.default_exam_layout)) {
+    mergedOnline.default_exam_layout = "classic";
+  }
+  const rawMaxPlays = Number(mergedOnline.audio_max_plays);
+  mergedOnline.audio_max_plays = Number.isFinite(rawMaxPlays)
+    ? Math.max(0, Math.min(20, Math.round(rawMaxPlays)))
+    : 2;
 
   // Optional password update
   let updatePw = false;
@@ -197,14 +205,14 @@ export async function PATCH(
     if (Array.isArray(body.groups)) {
       db.prepare("DELETE FROM exam_groups WHERE exam_id = ?").run(existing.id);
       const insertGroup = db.prepare(
-        `INSERT INTO exam_groups (id, exam_id, order_index, title, subtitle, passage_text, passage_segments_json, passage_tables_json, question_type_hint, fixed_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO exam_groups (id, exam_id, order_index, title, subtitle, passage_text, passage_segments_json, passage_tables_json, transcript, question_type_hint, fixed_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       const insertQ = db.prepare(
         `INSERT INTO questions (id, exam_id, group_id, global_index, display_number, cognitive_level, points, type,
                                 stem_text, stem_segments_json, stem_tables_json, options_json, sub_items_json,
-                                accepted_answers_json, explanation_text, confidence, warnings_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                accepted_answers_json, explanation_text, transcript, confidence, warnings_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       let gIdx = 0;
       let qGlobal = 0;
@@ -220,6 +228,7 @@ export async function PATCH(
           g.passage_text || "",
           JSON.stringify(g.passage_segments || []),
           JSON.stringify(g.passage_tables || []),
+          g.transcript || "",
           g.question_type_hint || null,
           g.fixed_order ? 1 : 0
         );
@@ -241,6 +250,7 @@ export async function PATCH(
             JSON.stringify(q.sub_items || []),
             JSON.stringify(q.accepted_answers || []),
             q.explanation_text || "",
+            q.transcript || "",
             typeof q.confidence === "number" ? q.confidence : 1.0,
             JSON.stringify(q.warnings || [])
           );
@@ -354,7 +364,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: Request,
+  req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
@@ -373,6 +383,11 @@ export async function DELETE(
   if (!row) return NextResponse.json({ error: "Không tìm thấy đề." }, { status: 404 });
   if (row.owner_id !== user.id) return NextResponse.json({ error: "Không có quyền xóa đề này." }, { status: 403 });
 
-  db.prepare("DELETE FROM exams WHERE id = ?").run(row.id);
-  return NextResponse.json({ ok: true });
+  const permanent = new URL(req.url).searchParams.get("permanent") === "1";
+  if (permanent) {
+    permanentDeleteTrashItem(user.id, "exam", row.id);
+    return NextResponse.json({ ok: true, permanent: true });
+  }
+  softDeleteItem(user.id, "exam", row.id);
+  return NextResponse.json({ ok: true, trashed: true });
 }

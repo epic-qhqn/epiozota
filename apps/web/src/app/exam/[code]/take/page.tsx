@@ -3,40 +3,70 @@
 import {
   AlertTriangle,
   ArrowUp,
-  Bold,
   Calculator,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
   Clock,
-  Eye,
+  Columns2,
   FileCheck2,
   Flag,
-  Italic,
+  Focus,
+  Highlighter,
+  LayoutList,
   List,
-  ListOrdered,
   Lock,
   Maximize2,
   Minimize2,
   Monitor,
   Send,
-  Sigma,
-  Strikethrough,
+  Trash2,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Drawer } from "vaul";
-import { MathFormulaModal } from "@/components/editor/MathFormulaModal";
-import { RichSegments, RichTableView } from "@/components/exam/RichContent";
-import { FloatingCasioWidget } from "@/components/tools/FloatingCasioWidget";
+import { AudioRoomProvider } from "@/components/exam/AudioRoomContext";
+import { ExamBottomNavigator, type NavQuestionItem } from "@/components/exam/ExamBottomNavigator";
+import { FocusQuestionLayout } from "@/components/exam/FocusQuestionLayout";
+import { HighlightableContent } from "@/components/exam/HighlightableContent";
+import { IeltsSplitLayout, type GroupMetaEntry } from "@/components/exam/IeltsSplitLayout";
+import { QuestionCard } from "@/components/exam/QuestionCard";
+import { RichTableView } from "@/components/exam/RichContent";
+import {
+  HIGHLIGHT_COLORS,
+  addHighlight,
+  removeHighlight,
+  sanitizeHighlights,
+  updateHighlightColor,
+  updateHighlightNote,
+  type HighlightColor,
+  type TextHighlight,
+} from "@/lib/exam/highlightStore";
 import { buildShuffledExamGroups } from "@/lib/exam/shuffle";
-import type { AttemptAnswerMap, ExamDTO, GroupDTO, QuestionDTO, ViolationLogEntry } from "@/lib/types";
+import {
+  DEFAULT_EXAM_CONFIG,
+  type AttemptAnswerMap,
+  type ExamDTO,
+  type ExamLayoutMode,
+  type GroupDTO,
+  type QuestionDTO,
+  type ViolationLogEntry,
+} from "@/lib/types";
 
-const MATH_SYMBOLS = ["π", "√", "²", "³", "±", "×", "÷", "≤", "≥", "≠", "°", "→", "α", "β", "Δ"];
+const FloatingCasioWidget = dynamic(
+  () => import("@/components/tools/FloatingCasioWidget").then((m) => m.FloatingCasioWidget),
+  { ssr: false }
+);
+
+const MathFormulaModal = dynamic(
+  () => import("@/components/editor/MathFormulaModal").then((m) => m.MathFormulaModal),
+  { ssr: false }
+);
 
 function formatTime(sec: number): string {
   const s = Math.max(0, sec);
@@ -82,6 +112,11 @@ function isAnswered(q: QuestionDTO, ans?: AttemptAnswerMap[string]): boolean {
   return getAnswerState(q, ans) !== "empty";
 }
 
+function normalizeLayoutMode(v: unknown): ExamLayoutMode {
+  if (v === "ielts" || v === "focus" || v === "classic") return v;
+  return "classic";
+}
+
 export default function ExamTakePage() {
   const params = useParams<{ code: string }>();
   const router = useRouter();
@@ -96,6 +131,11 @@ export default function ExamTakePage() {
   const [answers, setAnswers] = useState<AttemptAnswerMap>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
   const [eliminated, setEliminated] = useState<Record<string, string[]>>({});
+  const [highlights, setHighlights] = useState<TextHighlight[]>([]);
+  const [audioPlays, setAudioPlays] = useState<Record<string, number>>({});
+  const [layoutMode, setLayoutMode] = useState<ExamLayoutMode>("classic");
+  const [showNotesDrawer, setShowNotesDrawer] = useState(false);
+
   const [paletteFilter, setPaletteFilter] = useState<"all" | "unanswered" | "flagged">("all");
   const [activeQId, setActiveQId] = useState<string | null>(null);
   const [activeGroupIdx, setActiveGroupIdx] = useState(0);
@@ -135,12 +175,16 @@ export default function ExamTakePage() {
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || "Không tải được đề thi.");
-        const e: ExamDTO = d.exam;
+        const e: ExamDTO = {
+          ...d.exam,
+          config: { ...DEFAULT_EXAM_CONFIG, ...(d.exam?.config || {}) },
+        };
         const ownerFlag = Boolean(d.is_owner);
         if (!ownerFlag && e.config.max_attempts > 0 && (e.my_attempt_count ?? 0) >= e.config.max_attempts) {
           throw new Error(`Bạn đã hết ${e.config.max_attempts} lượt làm đề này.`);
         }
         setExam(e);
+        setLayoutMode(normalizeLayoutMode(e.config.default_exam_layout));
         if (e.duration_min === 0) {
           setHasTimer(false);
           setSecondsLeft(0);
@@ -161,7 +205,7 @@ export default function ExamTakePage() {
           }
         } catch {}
 
-        // Restore saved draft (including shuffle seed & start time) if available
+        // Restore saved draft (including shuffle seed, start time, highlights & layout choice)
         try {
           const raw = localStorage.getItem(`epiozota-draft-${e.code}`);
           if (raw) {
@@ -171,6 +215,8 @@ export default function ExamTakePage() {
               answers?: AttemptAnswerMap;
               flagged?: string[];
               eliminated?: Record<string, string[]>;
+              highlights?: unknown;
+              layoutMode?: unknown;
             };
             if (typeof parsed.seed === "number" && Number.isFinite(parsed.seed)) {
               setAttemptSeed(parsed.seed);
@@ -201,6 +247,12 @@ export default function ExamTakePage() {
               }
               setEliminated(cleanElim);
             }
+            if (parsed.highlights) {
+              setHighlights(sanitizeHighlights(parsed.highlights));
+            }
+            if (e.config.allow_student_layout_switch && parsed.layoutMode) {
+              setLayoutMode(normalizeLayoutMode(parsed.layoutMode));
+            }
           }
         } catch {
           // Ignore invalid localStorage draft
@@ -211,7 +263,7 @@ export default function ExamTakePage() {
       .catch((e) => setError(e.message));
   }, [params.code]);
 
-  // Persist draft (and shuffle seed) automatically to localStorage so F5 keeps exact order
+  // Persist draft (and shuffle seed / highlights / layoutMode) automatically to localStorage
   useEffect(() => {
     if (!draftKey || !exam || !draftHydratedRef.current) return;
     try {
@@ -223,13 +275,15 @@ export default function ExamTakePage() {
           answers,
           flagged: Array.from(flagged),
           eliminated,
+          highlights,
+          layoutMode,
           updatedAt: Date.now(),
         })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [draftKey, exam, attemptSeed, answers, flagged, eliminated]);
+  }, [draftKey, exam, attemptSeed, answers, flagged, eliminated, highlights, layoutMode]);
 
   useEffect(() => {
     try {
@@ -237,14 +291,25 @@ export default function ExamTakePage() {
     } catch {}
   }, [zoom]);
 
-  // Apply deterministic shuffle once per attempt
+  // Fetch persisted server-side audio play counts (anti-F5) once exam is unlocked
+  useEffect(() => {
+    if (!exam || !gateUnlocked || !draftHydratedRef.current) return;
+    fetch(`/api/exams/${exam.code}/audio-play?seed=${attemptSeed}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.plays && typeof d.plays === "object") {
+          setAudioPlays((prev) => ({ ...prev, ...d.plays }));
+        }
+      })
+      .catch(() => {});
+  }, [exam, gateUnlocked, attemptSeed]);
+
   const displayGroups: GroupDTO[] = useMemo(() => {
     if (!exam) return [];
     return buildShuffledExamGroups(exam.groups, exam.config, attemptSeed);
   }, [exam, attemptSeed]);
 
-  // Compute display numbering & ranges for each group
-  const groupMeta = useMemo(() => {
+  const groupMeta: GroupMetaEntry[] = useMemo(() => {
     let running = 0;
     return displayGroups.map((g, gIdx) => {
       const numbers = g.questions.map((_, qi) => {
@@ -264,7 +329,18 @@ export default function ExamTakePage() {
     });
   }, [displayGroups, exam]);
 
-  // Summary counts for sidebar and submit modal
+  const navItems: NavQuestionItem[] = useMemo(() => {
+    const list: NavQuestionItem[] = [];
+    groupMeta.forEach((gm) => {
+      gm.group.questions.forEach((q, qi) => {
+        list.push({ q, labelNum: gm.numbers[qi], groupIdx: gm.index });
+      });
+    });
+    return list;
+  }, [groupMeta]);
+
+  const flatQuestions = useMemo(() => navItems.map((it) => it.q), [navItems]);
+
   const progressStats = useMemo(() => {
     const unanswered: Array<{ q: QuestionDTO; label: string }> = [];
     let answeredCount = 0;
@@ -287,9 +363,9 @@ export default function ExamTakePage() {
     return { totalCount, answeredCount, unanswered };
   }, [groupMeta, answers, exam]);
 
-  // Track which group is currently visible for sticky group banner
+  // Track which group is currently visible for sticky group banner (Classic mode only)
   useEffect(() => {
-    if (!gateUnlocked || displayGroups.length === 0) return;
+    if (!gateUnlocked || layoutMode !== "classic" || displayGroups.length === 0) return;
     const onScroll = () => {
       const threshold = 150;
       let current = 0;
@@ -311,7 +387,7 @@ export default function ExamTakePage() {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
-  }, [gateUnlocked, displayGroups]);
+  }, [gateUnlocked, layoutMode, displayGroups]);
 
   // Anti-cheat tab switch / blur monitoring
   useEffect(() => {
@@ -412,7 +488,6 @@ export default function ExamTakePage() {
     }
   }, [exam, submitting, participantName, studentClass, passwordInput, answers, attemptSeed, violations, router]);
 
-  // Countdown timer
   useEffect(() => {
     if (!exam || !gateUnlocked || !hasTimer || secondsLeft <= 0) return;
     const t = setInterval(() => {
@@ -484,10 +559,47 @@ export default function ExamTakePage() {
     setAnswers((prev) => ({ ...prev, [qid]: { type, value } }));
   };
 
-  const scrollToQ = (q: QuestionDTO) => {
-    setActiveQId(q.id);
-    document.getElementById(`q-card-${q.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const toggleRichPreview = (qid: string) => {
+    setRichPreviewIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(qid)) next.delete(qid);
+      else next.add(qid);
+      return next;
+    });
   };
+
+  const handleAddHighlight = useCallback((hl: TextHighlight) => {
+    setHighlights((prev) => addHighlight(prev, hl));
+  }, []);
+
+  const handleUpdateHighlightNote = useCallback((id: string, note: string) => {
+    setHighlights((prev) => updateHighlightNote(prev, id, note));
+  }, []);
+
+  const handleUpdateHighlightColor = useCallback((id: string, color: HighlightColor) => {
+    setHighlights((prev) => updateHighlightColor(prev, id, color));
+  }, []);
+
+  const handleRemoveHighlight = useCallback((id: string) => {
+    setHighlights((prev) => removeHighlight(prev, id));
+  }, []);
+
+  const scrollToQ = useCallback(
+    (q: QuestionDTO, targetGroupIdx?: number) => {
+      setActiveQId(q.id);
+      const gIdx =
+        targetGroupIdx !== undefined
+          ? targetGroupIdx
+          : groupMeta.findIndex((gm) => gm.group.questions.some((x) => x.id === q.id));
+      if (gIdx >= 0) {
+        setActiveGroupIdx(gIdx);
+      }
+      setTimeout(() => {
+        document.getElementById(`q-card-${q.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 40);
+    },
+    [groupMeta]
+  );
 
   const scrollToActiveGroupTop = () => {
     const gm = groupMeta[activeGroupIdx];
@@ -496,16 +608,9 @@ export default function ExamTakePage() {
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const flatQuestions = useMemo(
-    () => groupMeta.flatMap((gm) => gm.group.questions),
-    [groupMeta]
-  );
-
   const jumpToNextUnanswered = useCallback(() => {
     if (!flatQuestions.length) return;
-    const startIdx = activeQId
-      ? flatQuestions.findIndex((q) => q.id === activeQId)
-      : -1;
+    const startIdx = activeQId ? flatQuestions.findIndex((q) => q.id === activeQId) : -1;
     for (let step = 1; step <= flatQuestions.length; step++) {
       const idx = (startIdx + step + flatQuestions.length) % flatQuestions.length;
       const cand = flatQuestions[idx];
@@ -514,11 +619,50 @@ export default function ExamTakePage() {
         return;
       }
     }
-  }, [flatQuestions, activeQId, answers]);
+  }, [flatQuestions, activeQId, answers, scrollToQ]);
+
+  const jumpToScope = (scopeId: string) => {
+    setShowNotesDrawer(false);
+    if (scopeId.startsWith("q-stem-")) {
+      const qid = scopeId.slice("q-stem-".length);
+      const found = flatQuestions.find((q) => q.id === qid);
+      if (found) scrollToQ(found);
+      return;
+    }
+    if (scopeId.startsWith("g-passage-")) {
+      const gid = scopeId.slice("g-passage-".length);
+      const gm = groupMeta.find((g) => g.group.id === gid);
+      if (gm) {
+        setActiveGroupIdx(gm.index);
+        if (gm.firstQuestionId) setActiveQId(gm.firstQuestionId);
+        setTimeout(() => {
+          document.getElementById(`g-block-${gid}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 40);
+      }
+    }
+  };
+
+  const activeNavIdx = useMemo(() => {
+    if (!navItems.length) return 0;
+    const idx = activeQId ? navItems.findIndex((it) => it.q.id === activeQId) : 0;
+    return idx >= 0 ? idx : 0;
+  }, [navItems, activeQId]);
+
+  const goPrevQuestion = () => {
+    if (activeNavIdx <= 0) return;
+    const prev = navItems[activeNavIdx - 1];
+    scrollToQ(prev.q, prev.groupIdx);
+  };
+
+  const goNextQuestion = () => {
+    if (activeNavIdx >= navItems.length - 1) return;
+    const next = navItems[activeNavIdx + 1];
+    scrollToQ(next.q, next.groupIdx);
+  };
 
   // Exam room keyboard shortcuts (disabled inside text inputs / modals)
   useEffect(() => {
-    if (!exam || !gateUnlocked || showSubmitModal || formulaTargetQ) return;
+    if (!exam || !gateUnlocked || showSubmitModal || formulaTargetQ || showNotesDrawer) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -575,7 +719,7 @@ export default function ExamTakePage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [exam, gateUnlocked, showSubmitModal, formulaTargetQ, flatQuestions, activeQId]);
+  }, [exam, gateUnlocked, showSubmitModal, formulaTargetQ, showNotesDrawer, flatQuestions, activeQId, scrollToQ]);
 
   if (error) {
     return (
@@ -596,7 +740,6 @@ export default function ExamTakePage() {
     );
   }
 
-  // Gate screen (password and/or student info verification)
   if (!gateUnlocked) {
     return (
       <div className="min-h-screen bg-azota-canvas flex items-center justify-center p-4">
@@ -674,48 +817,99 @@ export default function ExamTakePage() {
     progressStats.totalCount > 0
       ? Math.round((progressStats.answeredCount / progressStats.totalCount) * 100)
       : 0;
+  const allowHighlight = exam.config.enable_highlighter !== false;
+  const activeNavItem = navItems[activeNavIdx];
 
   return (
+    <AudioRoomProvider
+      value={{
+        mode: "exam",
+        examCode: exam.code,
+        attemptSeed,
+        config: exam.config,
+        playCounts: audioPlays,
+        onPlayCountUpdate: (audioId, count) =>
+          setAudioPlays((prev) => ({ ...prev, [audioId]: count })),
+      }}
+    >
     <div className="min-h-screen bg-azota-canvas text-azota-text flex flex-col">
-      <header className="h-[58px] shrink-0 px-2.5 sm:px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-1.5 sm:gap-3 sticky top-0 z-30">
-        <Link
-          href={`/exam/${exam.code}`}
-          onClick={(e) => {
-            if (progressStats.answeredCount > 0) {
-              const ok = window.confirm("Bạn đang làm dở bài thi (nháp đã được lưu tự động). Vẫn quay lại?");
-              if (!ok) e.preventDefault();
-            }
-          }}
-          className="inline-flex items-center justify-center gap-1 h-9 px-2 sm:px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text shrink-0"
-          title="Quay lại"
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span className="hidden sm:inline">Quay lại</span>
-        </Link>
+      <header className="h-[58px] shrink-0 px-2.5 sm:px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <Link
+            href={`/exam/${exam.code}`}
+            onClick={(e) => {
+              if (progressStats.answeredCount > 0) {
+                const ok = window.confirm("Bạn đang làm dở bài thi (nháp đã được lưu tự động). Vẫn quay lại?");
+                if (!ok) e.preventDefault();
+              }
+            }}
+            className="inline-flex items-center justify-center gap-1 h-9 px-2 sm:px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text shrink-0"
+            title="Quay lại"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Quay lại</span>
+          </Link>
 
-        <div className="hidden md:flex items-center gap-2 text-sm text-azota-muted truncate">
-          <span>Thí sinh:</span>
-          <strong className="text-azota-text">{participantName}</strong>
-          {draftRestored && (
-            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[11px] font-medium">
-              Đã khôi phục nháp
-            </span>
-          )}
-          {exam.config.lab_mode && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[11px] font-medium">
-              <Monitor className="w-3 h-3" /> Phòng máy
-            </span>
-          )}
-          {violations.length > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[11px]">
-              <AlertTriangle className="w-3 h-3" /> Rời màn hình: {violations.length}
-            </span>
-          )}
+          <div className="hidden xl:flex items-center gap-2 text-xs text-azota-muted truncate">
+            <span>Thí sinh:</span>
+            <strong className="text-azota-text">{participantName}</strong>
+            {draftRestored && (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-medium">
+                Đã khôi phục nháp
+              </span>
+            )}
+            {exam.config.lab_mode && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-medium">
+                <Monitor className="w-3 h-3" /> Phòng máy
+              </span>
+            )}
+            {violations.length > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px]">
+                <AlertTriangle className="w-3 h-3" /> Rời màn hình: {violations.length}
+              </span>
+            )}
+          </div>
         </div>
+
+        {/* Layout Switcher */}
+        {exam.config.allow_student_layout_switch && (
+          <div
+            role="group"
+            aria-label="Chế độ giao diện phòng thi"
+            className="hidden md:inline-flex items-center rounded-lg bg-azota-canvas border border-azota-borderSubtle p-0.5 gap-0.5 shrink-0"
+          >
+            {(
+              [
+                { id: "classic" as ExamLayoutMode, label: "Cổ điển", icon: LayoutList },
+                { id: "ielts" as ExamLayoutMode, label: "IELTS", icon: Columns2 },
+                { id: "focus" as ExamLayoutMode, label: "Tập trung", icon: Focus },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = layoutMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setLayoutMode(opt.id)}
+                  className={`h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition ${
+                    active
+                      ? "bg-azota-card text-blue-700 dark:text-blue-300 shadow-sm border border-azota-borderSubtle"
+                      : "text-azota-muted hover:text-azota-text border border-transparent"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1 sm:px-2.5 h-9 text-xs sm:text-sm font-mono font-semibold whitespace-nowrap ${
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-1 sm:px-2 h-9 text-xs sm:text-sm font-mono font-semibold whitespace-nowrap ${
               isTimeLow ? "text-rose-500" : "text-azota-text"
             }`}
           >
@@ -740,6 +934,23 @@ export default function ExamTakePage() {
             <ZoomIn className="w-4 h-4" />
           </button>
 
+          {allowHighlight && (
+            <button
+              type="button"
+              onClick={() => setShowNotesDrawer(true)}
+              title="Danh sách tô sáng & ghi chú"
+              className="relative inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text transition"
+            >
+              <Highlighter className="w-4 h-4" />
+              <span className="hidden lg:inline">Ghi chú</span>
+              {highlights.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400/30 text-amber-800 dark:text-amber-200 text-[10px] font-bold">
+                  {highlights.length}
+                </span>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowCalc((v) => !v)}
@@ -751,46 +962,47 @@ export default function ExamTakePage() {
             style={showCalc ? { color: "#ffffff" } : undefined}
             title="Mở máy tính Casio online"
           >
-            <Calculator className="w-3.5 h-3.5" />
+            <Calculator className="w-4 h-4" />
             <span className="hidden sm:inline">Máy tính</span>
           </button>
 
           <button
             type="button"
             onClick={toggleFlagCurrent}
-            className={`hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
+            className={`hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border text-xs font-medium transition ${
               activeQId && flagged.has(activeQId)
-                ? "bg-amber-400/25 border-amber-400 text-amber-700 dark:text-amber-200"
+                ? "bg-amber-400/25 border-amber-400 text-amber-800 dark:text-amber-200"
                 : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
             }`}
+            title="Đánh dấu câu đang xem (phím F)"
           >
-            <Flag className="w-3.5 h-3.5" />
-            <span>Đánh dấu</span>
+            <Flag className="w-4 h-4" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (typeof window !== "undefined" && window.innerWidth < 1024) {
-                setMobileSheetOpen(true);
-              } else {
-                setShowSidebar((v) => !v);
-              }
-            }}
-            title="Ẩn/hiện danh sách câu hỏi"
-            className="w-9 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
-          >
-            <List className="w-4 h-4" />
-          </button>
+          {layoutMode === "classic" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                  setMobileSheetOpen(true);
+                } else {
+                  setShowSidebar((v) => !v);
+                }
+              }}
+              title="Ẩn/hiện danh sách câu hỏi"
+              className="w-9 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
+            >
+              <List className="w-4 h-4" />
+            </button>
+          )}
 
           <button
             type="button"
             onClick={toggleFullscreen}
             title={isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
-            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text"
+            className="hidden sm:inline-flex w-9 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border items-center justify-center text-azota-text"
           >
-            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            <span className="hidden xl:inline">Toàn màn hình</span>
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
 
           <button
@@ -806,93 +1018,220 @@ export default function ExamTakePage() {
         </div>
       </header>
 
-      <div
-        className={`flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid gap-4 items-start ${
-          showSidebar ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]" : "grid-cols-1"
-        }`}
-      >
-        <div className="space-y-4 min-w-0">
-          {activeGroupMeta && (
-            <div className="sticky top-[66px] z-20 rounded-xl bg-azota-card border border-azota-borderSubtle border-l-4 border-l-azota-blue shadow-sm px-4 py-2.5">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 text-xs font-bold">
-                    Nhóm {activeGroupMeta.roman}
-                  </span>
-                  <span className="shrink-0 text-xs font-semibold text-azota-muted">
-                    {activeGroupMeta.rangeLabel}
-                  </span>
-                  <span className="text-xs text-azota-text truncate">
-                    {activeGroupMeta.group.subtitle || activeGroupMeta.group.title}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedGroupBanner((v) => !v)}
-                    className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-blue-600 dark:text-blue-300"
-                  >
-                    <span>{expandedGroupBanner ? "Thu gọn" : "Xem"}</span>
-                    {expandedGroupBanner ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={scrollToActiveGroupTop}
-                    title="Lên đầu nhóm"
-                    className="w-7 h-7 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-borderSubtle inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
+      {/* Mobile layout switcher */}
+      {exam.config.allow_student_layout_switch && (
+        <div className="md:hidden bg-azota-card/80 border-b border-azota-borderSubtle px-3 py-1.5 grid grid-cols-3 gap-1">
+          {(
+            [
+              { id: "classic" as ExamLayoutMode, label: "Cổ điển" },
+              { id: "ielts" as ExamLayoutMode, label: "IELTS" },
+              { id: "focus" as ExamLayoutMode, label: "Tập trung" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={`mob-l-${opt.id}`}
+              type="button"
+              aria-pressed={layoutMode === opt.id}
+              onClick={() => setLayoutMode(opt.id)}
+              className={`h-8 rounded-lg text-xs font-semibold transition ${
+                layoutMode === opt.id
+                  ? "bg-azota-blue text-white"
+                  : "bg-azota-canvas text-azota-muted border border-azota-borderSubtle"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-              {expandedGroupBanner && (
-                <div className="mt-3 pt-3 border-t border-azota-borderSubtle space-y-2 text-xs text-azota-text">
-                  <div className="font-bold text-sm">{activeGroupMeta.group.title}</div>
-                  {activeGroupMeta.group.subtitle && (
-                    <div className="italic text-azota-muted">{activeGroupMeta.group.subtitle}</div>
-                  )}
-                  {(activeGroupMeta.group.passage_text ||
-                    activeGroupMeta.group.passage_segments?.length > 0) && (
-                    <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 text-[13px] leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
-                      <RichSegments
-                        segments={activeGroupMeta.group.passage_segments}
-                        fallbackText={activeGroupMeta.group.passage_text}
-                      />
-                      {activeGroupMeta.group.passage_tables?.map((t, ti) => (
-                        <RichTableView key={ti} table={t} />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+      {/* Body based on active layout */}
+      {layoutMode === "ielts" && (
+        <>
+          <IeltsSplitLayout
+            groupMeta={groupMeta}
+            activeGroupIdx={activeGroupIdx}
+            onSelectGroup={(idx) => {
+              setActiveGroupIdx(idx);
+              const firstQ = groupMeta[idx]?.firstQuestionId;
+              if (firstQ) setActiveQId(firstQ);
+            }}
+            examConfig={exam.config}
+            answers={answers}
+            flagged={flagged}
+            eliminated={eliminated}
+            highlights={highlights}
+            activeQId={activeQId}
+            richPreviewIds={richPreviewIds}
+            zoom={zoom}
+            onActivateQ={setActiveQId}
+            onToggleFlag={toggleFlag}
+            onToggleEliminate={toggleEliminate}
+            onSetMcq={setMcq}
+            onSetTf={setTf}
+            onSetTextAns={setTextAns}
+            onOpenFormulaModal={setFormulaTargetQ}
+            onToggleRichPreview={toggleRichPreview}
+            onAddHighlight={handleAddHighlight}
+            onUpdateHighlightNote={handleUpdateHighlightNote}
+            onUpdateHighlightColor={handleUpdateHighlightColor}
+            onRemoveHighlight={handleRemoveHighlight}
+            onSwitchToClassic={
+              exam.config.allow_student_layout_switch ? () => setLayoutMode("classic") : undefined
+            }
+          />
+          <ExamBottomNavigator
+            items={navItems}
+            answers={answers}
+            flagged={flagged}
+            activeQId={activeQId}
+            paletteFilter={paletteFilter}
+            answeredCount={progressStats.answeredCount}
+            totalCount={progressStats.totalCount}
+            unansweredCount={progressStats.unanswered.length}
+            onChangeFilter={setPaletteFilter}
+            onSelectQuestion={scrollToQ}
+            onPrev={goPrevQuestion}
+            onNext={goNextQuestion}
+            canPrev={activeNavIdx > 0}
+            canNext={activeNavIdx < navItems.length - 1}
+          />
+        </>
+      )}
 
-          <div className="space-y-4" style={{ fontSize: `${zoom}%` }}>
-            {groupMeta.map(({ group: g, numbers }) => (
-              <div key={g.id} id={`g-block-${g.id}`} className="space-y-4 scroll-mt-[132px]">
-                {g.questions.map((q, qIdx) => {
-                  const displayIdx = numbers[qIdx];
-                  const ans = answers[q.id];
-                  const isFirstInGroup = qIdx === 0;
-                  const showMathKb = exam.config.input_keyboards.includes("math_fx");
-                  const isFlagged = flagged.has(q.id);
+      {layoutMode === "focus" && activeNavItem && (
+        <>
+          <FocusQuestionLayout
+            group={groupMeta[activeNavItem.groupIdx]?.group || displayGroups[0]}
+            groupRoman={groupMeta[activeNavItem.groupIdx]?.roman || "I"}
+            question={activeNavItem.q}
+            displayNumber={activeNavItem.labelNum}
+            positionIdx={activeNavIdx}
+            totalCount={navItems.length}
+            examConfig={exam.config}
+            answer={answers[activeNavItem.q.id]}
+            isFlagged={flagged.has(activeNavItem.q.id)}
+            eliminatedKeys={eliminated[activeNavItem.q.id] || []}
+            highlights={highlights}
+            isRichPreview={richPreviewIds.has(activeNavItem.q.id)}
+            zoom={zoom}
+            onToggleFlag={() => toggleFlag(activeNavItem.q.id)}
+            onToggleEliminate={(optKey) => toggleEliminate(activeNavItem.q.id, optKey)}
+            onSetMcq={(choice) => setMcq(activeNavItem.q.id, choice)}
+            onSetTf={(key, val) => setTf(activeNavItem.q.id, key, val)}
+            onSetTextAns={(type, value) => setTextAns(activeNavItem.q.id, type, value)}
+            onOpenFormulaModal={(type) => setFormulaTargetQ({ id: activeNavItem.q.id, type })}
+            onToggleRichPreview={() => toggleRichPreview(activeNavItem.q.id)}
+            onAddHighlight={handleAddHighlight}
+            onUpdateHighlightNote={handleUpdateHighlightNote}
+            onUpdateHighlightColor={handleUpdateHighlightColor}
+            onRemoveHighlight={handleRemoveHighlight}
+            onPrev={goPrevQuestion}
+            onNext={goNextQuestion}
+            canPrev={activeNavIdx > 0}
+            canNext={activeNavIdx < navItems.length - 1}
+          />
+          <ExamBottomNavigator
+            items={navItems}
+            answers={answers}
+            flagged={flagged}
+            activeQId={activeQId}
+            paletteFilter={paletteFilter}
+            answeredCount={progressStats.answeredCount}
+            totalCount={progressStats.totalCount}
+            unansweredCount={progressStats.unanswered.length}
+            onChangeFilter={setPaletteFilter}
+            onSelectQuestion={scrollToQ}
+            onPrev={goPrevQuestion}
+            onNext={goNextQuestion}
+            canPrev={activeNavIdx > 0}
+            canNext={activeNavIdx < navItems.length - 1}
+          />
+        </>
+      )}
 
-                  return (
-                    <article
-                      id={`q-card-${q.id}`}
-                      key={q.id}
-                      onClick={() => setActiveQId(q.id)}
-                      className={`rounded-xl bg-azota-card border p-5 space-y-4 scroll-mt-[132px] transition shadow-sm ${
-                        activeQId === q.id ? "border-azota-blue/60" : "border-azota-borderSubtle"
-                      }`}
+      {layoutMode === "classic" && (
+        <div
+          className={`flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid gap-4 items-start ${
+            showSidebar ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]" : "grid-cols-1"
+          }`}
+        >
+          <div className="space-y-4 min-w-0">
+            {activeGroupMeta && (
+              <div className="sticky top-[66px] z-20 rounded-xl bg-azota-card border border-azota-borderSubtle border-l-4 border-l-azota-blue shadow-sm px-4 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 text-xs font-bold">
+                      Nhóm {activeGroupMeta.roman}
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-azota-muted">
+                      {activeGroupMeta.rangeLabel}
+                    </span>
+                    <span className="text-xs text-azota-text truncate">
+                      {activeGroupMeta.group.subtitle || activeGroupMeta.group.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedGroupBanner((v) => !v)}
+                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-blue-700 dark:text-blue-300"
                     >
-                      {isFirstInGroup && (!exam.config.hide_group_titles || g.passage_text) && (
+                      <span>{expandedGroupBanner ? "Thu gọn" : "Xem"}</span>
+                      {expandedGroupBanner ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={scrollToActiveGroupTop}
+                      title="Lên đầu nhóm"
+                      className="w-8 h-8 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-borderSubtle inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {expandedGroupBanner && (
+                  <div className="mt-3 pt-3 border-t border-azota-borderSubtle space-y-2 text-xs text-azota-text">
+                    <div className="font-bold text-sm">{activeGroupMeta.group.title}</div>
+                    {activeGroupMeta.group.subtitle && (
+                      <div className="italic text-azota-muted">{activeGroupMeta.group.subtitle}</div>
+                    )}
+                    {(activeGroupMeta.group.passage_text ||
+                      activeGroupMeta.group.passage_segments?.length > 0) && (
+                      <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 text-[13px] leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto">
+                        <HighlightableContent
+                          scopeId={`g-passage-${activeGroupMeta.group.id}`}
+                          segments={activeGroupMeta.group.passage_segments}
+                          fallbackText={activeGroupMeta.group.passage_text}
+                          enabled={allowHighlight}
+                          highlights={highlights}
+                          onAddHighlight={handleAddHighlight}
+                          onUpdateHighlightNote={handleUpdateHighlightNote}
+                          onUpdateHighlightColor={handleUpdateHighlightColor}
+                          onRemoveHighlight={handleRemoveHighlight}
+                        />
+                        {activeGroupMeta.group.passage_tables?.map((t, ti) => (
+                          <RichTableView key={ti} table={t} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-4" style={{ fontSize: `${zoom}%` }}>
+              {groupMeta.map(({ group: g, numbers }) => (
+                <div key={g.id} id={`g-block-${g.id}`} className="space-y-4 scroll-mt-[132px]">
+                  {g.questions.map((q, qIdx) => {
+                    const isFirstInGroup = qIdx === 0;
+                    const groupHeader =
+                      isFirstInGroup && (!exam.config.hide_group_titles || g.passage_text) ? (
                         <div className="space-y-1 pb-2">
                           {!exam.config.hide_group_titles && (
                             <>
@@ -904,423 +1243,164 @@ export default function ExamTakePage() {
                           )}
                           {(g.passage_text || g.passage_segments?.length > 0) && (
                             <div className="mt-2 rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-4 text-[14px] leading-relaxed text-azota-text whitespace-pre-wrap">
-                              <RichSegments segments={g.passage_segments} fallbackText={g.passage_text} />
+                              <HighlightableContent
+                                scopeId={`g-passage-${g.id}`}
+                                segments={g.passage_segments}
+                                fallbackText={g.passage_text}
+                                enabled={allowHighlight}
+                                highlights={highlights}
+                                onAddHighlight={handleAddHighlight}
+                                onUpdateHighlightNote={handleUpdateHighlightNote}
+                                onUpdateHighlightColor={handleUpdateHighlightColor}
+                                onRemoveHighlight={handleRemoveHighlight}
+                              />
                               {g.passage_tables?.map((t, ti) => (
                                 <RichTableView key={ti} table={t} />
                               ))}
                             </div>
                           )}
                         </div>
-                      )}
+                      ) : undefined;
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 font-bold text-azota-text text-[14px]">
-                            <span>Câu {displayIdx}</span>
-                            {isFlagged && (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-700 dark:text-amber-200 text-[10px] font-semibold">
-                                Đánh dấu
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleFlag(q.id);
-                            }}
-                            title={isFlagged ? "Bỏ đánh dấu câu này" : "Đánh dấu câu này"}
-                            className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition ${
-                              isFlagged
-                                ? "bg-amber-400/25 border-amber-400 text-amber-600 dark:text-amber-300"
-                                : "border-transparent hover:bg-azota-pill text-azota-muted hover:text-azota-text"
-                            }`}
-                          >
-                            <Flag className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                    return (
+                      <QuestionCard
+                        key={q.id}
+                        question={q}
+                        displayNumber={numbers[qIdx]}
+                        examConfig={exam.config}
+                        answer={answers[q.id]}
+                        isActive={activeQId === q.id}
+                        isFlagged={flagged.has(q.id)}
+                        eliminatedKeys={eliminated[q.id] || []}
+                        highlights={highlights}
+                        isRichPreview={richPreviewIds.has(q.id)}
+                        groupHeader={groupHeader}
+                        onActivate={() => setActiveQId(q.id)}
+                        onToggleFlag={() => toggleFlag(q.id)}
+                        onToggleEliminate={(optKey) => toggleEliminate(q.id, optKey)}
+                        onSetMcq={(choice) => setMcq(q.id, choice)}
+                        onSetTf={(key, val) => setTf(q.id, key, val)}
+                        onSetTextAns={(type, value) => setTextAns(q.id, type, value)}
+                        onOpenFormulaModal={(type) => setFormulaTargetQ({ id: q.id, type })}
+                        onToggleRichPreview={() => toggleRichPreview(q.id)}
+                        onAddHighlight={handleAddHighlight}
+                        onUpdateHighlightNote={handleUpdateHighlightNote}
+                        onUpdateHighlightColor={handleUpdateHighlightColor}
+                        onRemoveHighlight={handleRemoveHighlight}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
 
-                        <div className="text-[14px] leading-relaxed text-azota-text">
-                          {q.points != null && (
-                            <span className="italic text-azota-muted mr-1.5">
-                              ({String(q.points).replace(".", ",")} điểm)
-                            </span>
-                          )}
-                          <RichSegments segments={q.stem_segments} fallbackText={q.stem_text} />
-                        </div>
-                        {q.stem_tables?.map((tbl, ti) => (
-                          <RichTableView key={ti} table={tbl} />
-                        ))}
-                      </div>
+          {showSidebar && (
+            <aside className="hidden lg:block lg:sticky lg:top-[74px] rounded-xl bg-azota-card border border-azota-borderSubtle p-4 space-y-4 shadow-sm">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold text-azota-text">Danh sách câu hỏi</h2>
+                  <span className="text-xs font-medium text-azota-muted">
+                    Đã làm {progressStats.answeredCount}/{progressStats.totalCount}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-azota-canvas overflow-hidden">
+                  <div
+                    className="h-full bg-azota-blue transition-[width] duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-1 rounded-lg bg-azota-canvas p-0.5 border border-azota-borderSubtle text-[10px]">
+                  {(
+                    [
+                      { id: "all", label: "Tất cả" },
+                      { id: "unanswered", label: `Chưa (${progressStats.unanswered.length})` },
+                      { id: "flagged", label: `Cờ (${flagged.size})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setPaletteFilter(f.id)}
+                      className={`py-1 rounded-md font-semibold transition ${
+                        paletteFilter === f.id
+                          ? "bg-azota-card text-azota-text shadow-sm"
+                          : "text-azota-muted hover:text-azota-text"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                {progressStats.unanswered.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={jumpToNextUnanswered}
+                    className="w-full h-8 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-[11px] font-medium text-azota-text transition"
+                  >
+                    Câu chưa làm tiếp
+                  </button>
+                )}
+              </div>
 
-                      <div className="flex items-center gap-3 text-xs text-azota-muted">
-                        <div className="flex-1 h-px bg-azota-borderSubtle" />
-                        <span>
-                          {q.type === "mcq"
-                            ? "Chọn một đáp án đúng"
-                            : q.type === "true_false"
-                            ? "Chọn đúng hoặc sai"
-                            : "Nhập đáp án"}
-                        </span>
-                        <div className="flex-1 h-px bg-azota-borderSubtle" />
-                      </div>
-
-                      {q.type === "mcq" && (
-                        <div className="space-y-2.5">
-                          {q.options.map((opt, optIdx) => {
-                            const displayLetter = exam.config.shuffle_options
-                              ? String.fromCharCode(65 + optIdx)
-                              : opt.key;
-                            const selected = ans?.type === "mcq" && ans.choice === opt.key;
-                            const isElim = (eliminated[q.id] || []).includes(opt.key);
-                            return (
-                              <div
-                                key={`${opt.key}-${optIdx}`}
-                                onContextMenu={(e) => {
-                                  e.preventDefault();
-                                  toggleEliminate(q.id, opt.key);
-                                }}
-                                className="flex items-center gap-2 group"
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => setMcq(q.id, opt.key)}
-                                  className="flex-1 min-w-0 text-left flex items-center gap-3"
-                                >
-                                  <span
-                                    className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold border transition ${
-                                      selected
-                                        ? "bg-[#1D4ED8] border-[#1D4ED8]"
-                                        : isElim
-                                        ? "bg-azota-canvas border-azota-borderSubtle text-azota-muted opacity-50"
-                                        : "bg-azota-card border-azota-border text-azota-text group-hover:border-blue-400"
-                                    }`}
-                                    style={selected ? { color: "#ffffff" } : undefined}
-                                  >
-                                    {displayLetter}
-                                  </span>
-                                  <span
-                                    className={`px-4 py-2.5 rounded-lg border text-[14px] transition max-w-full ${
-                                      selected
-                                        ? "bg-blue-500/10 border-blue-400/70 text-azota-text font-medium"
-                                        : isElim
-                                        ? "bg-azota-canvas/20 border-azota-borderSubtle text-azota-muted line-through opacity-45"
-                                        : "bg-azota-canvas/40 border-azota-borderSubtle text-azota-text group-hover:bg-azota-cardHover"
-                                    }`}
-                                  >
-                                    <RichSegments segments={opt.segments} fallbackText={opt.text} />
-                                  </span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleEliminate(q.id, opt.key)}
-                                  title={isElim ? "Bỏ gạch loại trừ" : "Gạch loại trừ đáp án (chuột phải)"}
-                                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition ${
-                                    isElim
-                                      ? "bg-rose-500/15 text-rose-400 opacity-100"
-                                      : "text-azota-muted opacity-40 hover:opacity-100 hover:bg-azota-pill"
-                                  }`}
-                                >
-                                  <Strikethrough className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {q.type === "true_false" && (
-                        <div className="space-y-2.5">
-                          {q.sub_items.map((si, siIdx) => {
-                            const curVal = ans?.type === "true_false" ? ans.choices[si.key] : undefined;
-                            return (
-                              <div key={`${si.key}-${siIdx}`} className="flex flex-wrap items-center gap-2.5">
-                                <div className="px-4 py-2.5 rounded-lg bg-azota-canvas/40 border border-azota-borderSubtle text-[14px] text-azota-text leading-snug max-w-full">
-                                  <span className="font-semibold mr-1.5">{si.key})</span>
-                                  <RichSegments segments={si.segments} fallbackText={si.text} />
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setTf(q.id, si.key, true)}
-                                  className={`w-10 h-10 rounded-full shrink-0 text-[11px] font-semibold border transition ${
-                                    curVal === true
-                                      ? "bg-[#EA8C16] border-[#EA8C16] font-bold"
-                                      : "bg-azota-card border-azota-border text-azota-text hover:border-[#EA8C16]"
-                                  }`}
-                                  style={curVal === true ? { color: "#ffffff" } : undefined}
-                                >
-                                  Đúng
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setTf(q.id, si.key, false)}
-                                  className={`w-10 h-10 rounded-full shrink-0 text-[11px] font-semibold border transition ${
-                                    curVal === false
-                                      ? "bg-[#EA8C16] border-[#EA8C16] font-bold"
-                                      : "bg-azota-card border-azota-border text-azota-text hover:border-[#EA8C16]"
-                                  }`}
-                                  style={curVal === false ? { color: "#ffffff" } : undefined}
-                                >
-                                  Sai
-                                </button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {(q.type === "short_answer" || q.type === "essay") && (() => {
-                        const showRichKb = exam.config.input_keyboards.includes("rich_text");
-                        const currentVal =
-                          ans && (ans.type === "short_answer" || ans.type === "essay")
-                            ? ans.value
-                            : "";
-                        const appendText = (snippet: string) => {
-                          setTextAns(
-                            q.id,
-                            q.type as "short_answer" | "essay",
-                            currentVal + snippet
+              <div className="space-y-4 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+                {groupMeta.map(({ group: g, index: gIdx, numbers }) => {
+                  const visibleQs = g.questions
+                    .map((q, qi) => ({ q, labelNum: numbers[qi] }))
+                    .filter(({ q }) => {
+                      if (paletteFilter === "unanswered") return !isAnswered(q, answers[q.id]);
+                      if (paletteFilter === "flagged") return flagged.has(q.id);
+                      return true;
+                    });
+                  if (visibleQs.length === 0) return null;
+                  return (
+                    <div key={g.id} className="space-y-2">
+                      <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {visibleQs.map(({ q, labelNum }) => {
+                          const state = getAnswerState(q, answers[q.id]);
+                          const isFlag = flagged.has(q.id);
+                          const isActive = activeQId === q.id;
+                          let cls =
+                            "bg-azota-card border-azota-borderSubtle text-azota-text hover:border-blue-400";
+                          if (isFlag) {
+                            cls =
+                              "bg-amber-400/25 border-amber-400 text-amber-800 dark:text-amber-200 font-semibold";
+                          } else if (state === "done") {
+                            cls =
+                              "bg-blue-500/20 border-blue-400/60 text-blue-700 dark:text-blue-200 font-semibold";
+                          } else if (state === "partial") {
+                            cls =
+                              "bg-blue-500/10 border-dashed border-amber-400/80 text-azota-text font-semibold";
+                          } else if (isActive) {
+                            cls = "bg-azota-pill border-azota-blue text-azota-text font-semibold";
+                          }
+                          return (
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => scrollToQ(q, gIdx)}
+                              className={`relative h-9 rounded-md border text-xs transition ${cls}`}
+                            >
+                              {String(labelNum).padStart(2, "0")}
+                              {isFlag && (
+                                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA8C16]" />
+                              )}
+                            </button>
                           );
-                        };
-                        const isPreviewing = richPreviewIds.has(q.id);
-                        return (
-                          <div className="space-y-2">
-                            {(showMathKb || showRichKb) && (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {showRichKb && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("**chữ đậm**")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
-                                      title="Chữ đậm"
-                                    >
-                                      <Bold className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("*chữ nghiêng*")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
-                                      title="Chữ nghiêng"
-                                    >
-                                      <Italic className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("\n- ")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
-                                      title="Danh sách gạch đầu dòng"
-                                    >
-                                      <List className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("\n1. ")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text inline-flex items-center gap-1"
-                                      title="Danh sách đánh số"
-                                    >
-                                      <ListOrdered className="w-3.5 h-3.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("$x^{2}$")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
-                                      title="Số mũ"
-                                    >
-                                      x²
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => appendText("$x_{1}$")}
-                                      className="h-7 px-2 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
-                                      title="Chỉ số dưới"
-                                    >
-                                      x₁
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setRichPreviewIds((prev) => {
-                                          const next = new Set(prev);
-                                          if (next.has(q.id)) next.delete(q.id);
-                                          else next.add(q.id);
-                                          return next;
-                                        })
-                                      }
-                                      className={`h-7 px-2.5 rounded border text-xs inline-flex items-center gap-1 ${
-                                        isPreviewing
-                                          ? "bg-azota-purple border-azota-purple text-white"
-                                          : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-text"
-                                      }`}
-                                    >
-                                      <Eye className="w-3 h-3" />
-                                      <span>Xem trước</span>
-                                    </button>
-                                  </>
-                                )}
-                                {showMathKb && (
-                                  <>
-                                    {MATH_SYMBOLS.map((sym) => (
-                                      <button
-                                        key={sym}
-                                        type="button"
-                                        onClick={() => appendText(sym)}
-                                        className="w-8 h-7 rounded bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-azota-text"
-                                      >
-                                        {sym}
-                                      </button>
-                                    ))}
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setFormulaTargetQ({
-                                          id: q.id,
-                                          type: q.type as "short_answer" | "essay",
-                                        })
-                                      }
-                                      className="h-7 px-2.5 rounded bg-azota-purple/15 hover:bg-azota-purple/25 border border-azota-purple/40 text-xs font-medium text-purple-300 inline-flex items-center gap-1"
-                                    >
-                                      <Sigma className="w-3 h-3" />
-                                      <span>Công thức</span>
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                            <textarea
-                              value={currentVal}
-                              onChange={(e) =>
-                                setTextAns(
-                                  q.id,
-                                  q.type as "short_answer" | "essay",
-                                  e.target.value
-                                )
-                              }
-                              rows={q.type === "essay" ? 4 : 3}
-                              placeholder="Đáp án của bạn"
-                              className="w-full rounded-lg bg-azota-canvas border border-azota-borderSubtle px-3.5 py-2.5 text-[14px] text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-blue resize-y"
-                            />
-                            {isPreviewing && currentVal.trim() && (
-                              <div className="rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-3 text-sm text-azota-text whitespace-pre-wrap">
-                                <RichSegments segments={[]} fallbackText={currentVal} />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </article>
+                        })}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
-            ))}
-          </div>
+            </aside>
+          )}
         </div>
+      )}
 
-        {showSidebar && (
-          <aside className="hidden lg:block lg:sticky lg:top-[74px] rounded-xl bg-azota-card border border-azota-borderSubtle p-4 space-y-4 shadow-sm">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-azota-text">Danh sách câu hỏi</h2>
-                <span className="text-xs font-medium text-azota-muted">
-                  Đã làm {progressStats.answeredCount}/{progressStats.totalCount}
-                </span>
-              </div>
-              <div className="w-full h-1.5 rounded-full bg-azota-canvas overflow-hidden">
-                <div
-                  className="h-full bg-azota-blue transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-azota-canvas p-0.5 border border-azota-borderSubtle text-[10px]">
-                {(
-                  [
-                    { id: "all", label: "Tất cả" },
-                    { id: "unanswered", label: `Chưa (${progressStats.unanswered.length})` },
-                    { id: "flagged", label: `Cờ (${flagged.size})` },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setPaletteFilter(f.id)}
-                    className={`py-1 rounded-md font-semibold transition ${
-                      paletteFilter === f.id
-                        ? "bg-azota-card text-azota-text shadow-sm"
-                        : "text-azota-muted hover:text-azota-text"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-              {progressStats.unanswered.length > 0 && (
-                <button
-                  type="button"
-                  onClick={jumpToNextUnanswered}
-                  className="w-full h-7 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-[11px] font-medium text-azota-text transition"
-                >
-                  Câu chưa làm tiếp
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-4 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
-              {groupMeta.map(({ group: g, index: gIdx, numbers }) => {
-                const visibleQs = g.questions
-                  .map((q, qi) => ({ q, labelNum: numbers[qi] }))
-                  .filter(({ q }) => {
-                    if (paletteFilter === "unanswered") return !isAnswered(q, answers[q.id]);
-                    if (paletteFilter === "flagged") return flagged.has(q.id);
-                    return true;
-                  });
-                if (visibleQs.length === 0) return null;
-                return (
-                <div key={g.id} className="space-y-2">
-                  <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {visibleQs.map(({ q, labelNum }) => {
-                      const state = getAnswerState(q, answers[q.id]);
-                      const isFlag = flagged.has(q.id);
-                      const isActive = activeQId === q.id;
-                      let cls =
-                        "bg-azota-card border-azota-borderSubtle text-azota-text hover:border-blue-400";
-                      if (isFlag) {
-                        cls =
-                          "bg-amber-400/25 border-amber-400 text-amber-700 dark:text-amber-200 font-semibold";
-                      } else if (state === "done") {
-                        cls =
-                          "bg-blue-500/20 border-blue-400/60 text-blue-600 dark:text-blue-200 font-semibold";
-                      } else if (state === "partial") {
-                        cls =
-                          "bg-blue-500/10 border-dashed border-amber-400/80 text-azota-text font-semibold";
-                      } else if (isActive) {
-                        cls = "bg-azota-pill border-azota-blue text-azota-text font-semibold";
-                      }
-                      return (
-                        <button
-                          key={q.id}
-                          type="button"
-                          onClick={() => scrollToQ(q)}
-                          className={`relative h-8 rounded-md border text-xs transition ${cls}`}
-                        >
-                          {String(labelNum).padStart(2, "0")}
-                          {isFlag && (
-                            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA8C16]" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                );
-              })}
-            </div>
-          </aside>
-        )}
-      </div>
-
-      {/* Mobile floating quick-open question sheet pill */}
-      {!showCalc && (
+      {/* Mobile floating quick-open question sheet pill (Classic mode) */}
+      {layoutMode === "classic" && !showCalc && (
         <button
           type="button"
           onClick={() => setMobileSheetOpen(true)}
@@ -1338,7 +1418,7 @@ export default function ExamTakePage() {
       <Drawer.Root open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs" />
-          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[78vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col outline-none shadow-2xl">
+          <Drawer.Content className="fixed inset-x-0 bottom-0 z-50 max-h-[78vh] rounded-t-3xl bg-azota-card border-t border-azota-border flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue shadow-2xl">
             <div className="mx-auto mt-3 mb-1 h-1.5 w-12 rounded-full bg-azota-border" />
             <div className="px-5 py-2.5 border-b border-azota-borderSubtle flex items-center justify-between">
               <Drawer.Title className="text-sm font-bold text-azota-text">
@@ -1354,7 +1434,7 @@ export default function ExamTakePage() {
             </div>
             <div className="overflow-y-auto px-5 py-4 space-y-4">
               <div className="w-full h-2 rounded-full bg-azota-canvas overflow-hidden">
-                <div className="h-full bg-azota-blue transition-all" style={{ width: `${pct}%` }} />
+                <div className="h-full bg-azota-blue transition-[width]" style={{ width: `${pct}%` }} />
               </div>
               <div className="grid grid-cols-3 gap-1 rounded-lg bg-azota-canvas p-0.5 border border-azota-borderSubtle text-[11px]">
                 {(
@@ -1388,49 +1468,139 @@ export default function ExamTakePage() {
                   });
                 if (visibleQs.length === 0) return null;
                 return (
-                <div key={`mob-g-${g.id}`} className="space-y-2">
-                  <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {visibleQs.map(({ q, labelNum }) => {
-                      const state = getAnswerState(q, answers[q.id]);
-                      const isFlag = flagged.has(q.id);
-                      const isActive = activeQId === q.id;
-                      let cls =
-                        "bg-azota-canvas border-azota-borderSubtle text-azota-text";
-                      if (isFlag) {
-                        cls = "bg-amber-400/25 border-amber-400 text-amber-700 dark:text-amber-200 font-semibold";
-                      } else if (state === "done") {
-                        cls = "bg-blue-500/20 border-blue-400/60 text-blue-600 dark:text-blue-200 font-semibold";
-                      } else if (state === "partial") {
-                        cls = "bg-blue-500/10 border-dashed border-amber-400/80 text-azota-text font-semibold";
-                      } else if (isActive) {
-                        cls = "bg-azota-pill border-azota-blue text-azota-text font-semibold";
-                      }
-                      return (
-                        <button
-                          key={`mob-q-${q.id}`}
-                          type="button"
-                          onClick={() => {
-                            setMobileSheetOpen(false);
-                            setTimeout(() => scrollToQ(q), 80);
-                          }}
-                          className={`relative h-10 rounded-xl border text-xs transition ${cls}`}
-                        >
-                          {String(labelNum).padStart(2, "0")}
-                          {isFlag && (
-                            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA8C16]" />
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div key={`mob-g-${g.id}`} className="space-y-2">
+                    <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {visibleQs.map(({ q, labelNum }) => {
+                        const state = getAnswerState(q, answers[q.id]);
+                        const isFlag = flagged.has(q.id);
+                        const isActive = activeQId === q.id;
+                        let cls = "bg-azota-canvas border-azota-borderSubtle text-azota-text";
+                        if (isFlag) {
+                          cls = "bg-amber-400/25 border-amber-400 text-amber-800 dark:text-amber-200 font-semibold";
+                        } else if (state === "done") {
+                          cls = "bg-blue-500/20 border-blue-400/60 text-blue-700 dark:text-blue-200 font-semibold";
+                        } else if (state === "partial") {
+                          cls = "bg-blue-500/10 border-dashed border-amber-400/80 text-azota-text font-semibold";
+                        } else if (isActive) {
+                          cls = "bg-azota-pill border-azota-blue text-azota-text font-semibold";
+                        }
+                        return (
+                          <button
+                            key={`mob-q-${q.id}`}
+                            type="button"
+                            onClick={() => {
+                              setMobileSheetOpen(false);
+                              setTimeout(() => scrollToQ(q, gIdx), 80);
+                            }}
+                            className={`relative h-10 rounded-xl border text-xs transition ${cls}`}
+                          >
+                            {String(labelNum).padStart(2, "0")}
+                            {isFlag && (
+                              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#EA8C16]" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
                 );
               })}
             </div>
           </Drawer.Content>
         </Drawer.Portal>
       </Drawer.Root>
+
+      {/* Highlights & Sticky Notes Slide-over Drawer */}
+      {showNotesDrawer && (
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex justify-end bg-black/50"
+          onClick={() => setShowNotesDrawer(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Danh sách tô sáng và ghi chú"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-azota-card border-l border-azota-border h-full flex flex-col shadow-2xl"
+          >
+            <div className="px-4 py-3 border-b border-azota-borderSubtle flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-sm text-azota-text">
+                <Highlighter className="w-4 h-4 text-amber-500" />
+                <span>Tô sáng & Ghi chú ({highlights.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotesDrawer(false)}
+                className="w-8 h-8 rounded-lg text-azota-muted hover:text-azota-text hover:bg-azota-pill inline-flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {highlights.length === 0 ? (
+                <div className="text-center text-xs text-azota-muted py-10 space-y-2">
+                  <p>Chưa có đoạn tô sáng hoặc ghi chú nào.</p>
+                  <p>Bôi đen văn bản trong đề bài hoặc đoạn văn để tô màu và thêm ghi chú.</p>
+                </div>
+              ) : (
+                highlights.map((hl) => {
+                  const colorMeta = HIGHLIGHT_COLORS[hl.color];
+                  return (
+                    <div
+                      key={hl.id}
+                      className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 space-y-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => jumpToScope(hl.scopeId)}
+                        className="w-full text-left space-y-1.5"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className={`w-3 h-3 rounded-sm shrink-0 ${colorMeta.swatchClass}`} />
+                          <span className="text-[11px] font-medium text-azota-muted">
+                            {hl.scopeId.startsWith("g-passage-") ? "Đoạn văn" : "Câu hỏi"}
+                          </span>
+                        </div>
+                        <p className={`text-xs rounded px-1.5 py-1 line-clamp-3 ${colorMeta.bgClass}`}>
+                          {hl.quote || "(Đoạn đã tô)"}
+                        </p>
+                        {hl.note && (
+                          <p className="text-xs text-azota-text bg-azota-card border border-azota-borderSubtle rounded-lg px-2 py-1.5">
+                            {hl.note}
+                          </p>
+                        )}
+                      </button>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveHighlight(hl.id)}
+                          className="h-7 px-2 rounded-lg text-[11px] text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 inline-flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Xóa
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {highlights.length > 0 && (
+              <div className="p-3 border-t border-azota-borderSubtle">
+                <button
+                  type="button"
+                  onClick={() => setHighlights([])}
+                  className="w-full h-9 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-600 dark:text-rose-300"
+                >
+                  Xóa tất cả tô sáng
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Floating draggable & minimizable Casio calculator */}
       {showCalc && <FloatingCasioWidget onClose={() => setShowCalc(false)} />}
@@ -1452,7 +1622,7 @@ export default function ExamTakePage() {
 
       {/* Azota-style Submit Confirmation Modal */}
       {showSubmitModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setShowSubmitModal(false)}
         >
@@ -1533,5 +1703,6 @@ export default function ExamTakePage() {
         </div>
       )}
     </div>
+    </AudioRoomProvider>
   );
 }

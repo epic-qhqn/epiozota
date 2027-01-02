@@ -2,6 +2,7 @@
 
 import {
   ArrowUpRight,
+  BarChart3,
   BookOpen,
   CalendarDays,
   ChevronRight,
@@ -18,7 +19,7 @@ import {
   ListChecks,
   MessageSquare,
   Plus,
-  Sparkles,
+  Bot,
   TrendingUp,
   Users,
   Video,
@@ -257,9 +258,14 @@ export default function HomePage() {
               <h2 className="text-sm font-semibold text-azota-text">
                 Tiếp tục làm việc gần đây
               </h2>
-              <Link href="/exams" className="text-xs font-medium text-azota-purple hover:underline">
-                Xem tất cả đề
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link href="/analytics" className="text-xs font-medium text-azota-purple hover:underline inline-flex items-center gap-1">
+                  <BarChart3 className="w-3.5 h-3.5" /> Thống kê tổng hợp
+                </Link>
+                <Link href="/exams" className="text-xs font-medium text-azota-purple hover:underline">
+                  Xem tất cả đề
+                </Link>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {overview.recent_exams.map((ex) => (
@@ -331,7 +337,7 @@ export default function HomePage() {
                 className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/30 text-purple-300 flex items-center justify-center shrink-0">
+                  <span className="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/30 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
                     <FilePlus2 className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
@@ -351,7 +357,7 @@ export default function HomePage() {
                 className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+                  <span className="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
                     <Landmark className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
@@ -371,7 +377,7 @@ export default function HomePage() {
                 className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+                  <span className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                     <FolderDown className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
@@ -391,7 +397,7 @@ export default function HomePage() {
                 className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
               >
                 <div className="flex items-center gap-4 min-w-0">
-                  <span className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                  <span className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
                     <ListChecks className="w-5 h-5" />
                   </span>
                   <div className="min-w-0">
@@ -464,10 +470,10 @@ export default function HomePage() {
           <h2 className="text-sm font-semibold text-azota-text">Hỗ trợ</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { href: "/exams/new", icon: HelpCircle, color: "bg-purple-500/20 text-purple-300", title: "Hướng dẫn", desc: "Quy chuẩn file đề .docx / .pdf", ext: false },
-              { href: "/exams/new", icon: Sparkles, color: "bg-indigo-500/20 text-indigo-300", title: "Tính năng mới", desc: "DSL Editor & AI dự phòng rẻ nhất", ext: false },
-              { href: "/history", icon: MessageSquare, color: "bg-emerald-500/20 text-emerald-300", title: "Lịch sử làm bài", desc: "Xem lại điểm và chi tiết câu", ext: false },
-              { href: "/account", icon: ExternalLink, color: "bg-blue-500/20 text-blue-300", title: "Cài đặt tài khoản", desc: "Hồ sơ, mật khẩu, định dạng ngày", ext: false },
+              { href: "/exams/new", icon: HelpCircle, color: "bg-purple-500/20 text-purple-700 dark:text-purple-300", title: "Hướng dẫn", desc: "Quy chuẩn file đề .docx / .pdf", ext: false },
+              { href: "/exams/new", icon: Bot, color: "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300", title: "Tính năng mới", desc: "DSL Editor & AI dự phòng rẻ nhất", ext: false },
+              { href: "/history", icon: MessageSquare, color: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300", title: "Lịch sử làm bài", desc: "Xem lại điểm và chi tiết câu", ext: false },
+              { href: "/account", icon: ExternalLink, color: "bg-blue-500/20 text-blue-700 dark:text-blue-300", title: "Cài đặt tài khoản", desc: "Hồ sơ, mật khẩu, định dạng ngày", ext: false },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -505,7 +511,7 @@ export default function HomePage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="font-semibold text-sm text-azota-text line-clamp-2">{ex.title}</div>
-                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 text-[11px] font-mono">
+                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-700 dark:text-purple-200 text-[11px] font-mono">
                       {ex.code}
                     </span>
                   </div>

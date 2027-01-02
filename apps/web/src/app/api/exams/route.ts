@@ -28,8 +28,9 @@ export async function GET(req: Request) {
                 (SELECT COUNT(*) FROM exam_attempts a WHERE a.exam_id = e.id AND a.status = 'submitted') AS attempt_count
          FROM exams e
          LEFT JOIN users u ON u.id = e.owner_id
-         WHERE e.owner_id = ?
-         ORDER BY e.updated_at DESC`
+         WHERE e.owner_id = ? AND e.deleted_at IS NULL
+         ORDER BY e.updated_at DESC
+         LIMIT 200`
       )
       .all(user.id);
     return NextResponse.json({ exams: rows });
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
               (SELECT COUNT(*) FROM exam_attempts a WHERE a.exam_id = e.id AND a.status = 'submitted') AS attempt_count
        FROM exams e
        LEFT JOIN users u ON u.id = e.owner_id
-       WHERE e.status = 'published' AND e.access_mode != 'private'
+       WHERE e.status = 'published' AND e.access_mode != 'private' AND e.deleted_at IS NULL
        ORDER BY e.updated_at DESC
        LIMIT 50`
     )
@@ -115,10 +116,12 @@ export async function POST(req: Request) {
     for (const g of groups) {
       for (const s of g.passage_segments || []) {
         if (s.kind === "image" && s.image_id && s.image_url) mediaManifest[s.image_id] = s.image_url;
+        if (s.kind === "audio" && s.audio_id && s.audio_url) mediaManifest[s.audio_id] = s.audio_url;
       }
       for (const q of g.questions || []) {
         for (const s of q.stem_segments || []) {
           if (s.kind === "image" && s.image_id && s.image_url) mediaManifest[s.image_id] = s.image_url;
+          if (s.kind === "audio" && s.audio_id && s.audio_url) mediaManifest[s.audio_id] = s.audio_url;
         }
         for (const o of q.options || []) {
           for (const s of o.segments || []) {
@@ -180,14 +183,14 @@ export async function POST(req: Request) {
       let gIdx = 0;
       let qGlobal = 0;
       const insertGroup = db.prepare(
-        `INSERT INTO exam_groups (id, exam_id, order_index, title, subtitle, passage_text, passage_segments_json, passage_tables_json, question_type_hint, fixed_order)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO exam_groups (id, exam_id, order_index, title, subtitle, passage_text, passage_segments_json, passage_tables_json, transcript, question_type_hint, fixed_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       const insertQ = db.prepare(
         `INSERT INTO questions (id, exam_id, group_id, global_index, display_number, cognitive_level, points, type,
                                 stem_text, stem_segments_json, stem_tables_json, options_json, sub_items_json,
-                                accepted_answers_json, explanation_text, confidence, warnings_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                                accepted_answers_json, explanation_text, transcript, confidence, warnings_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
 
       for (const g of groups) {
@@ -202,6 +205,7 @@ export async function POST(req: Request) {
           g.passage_text || "",
           JSON.stringify(g.passage_segments || []),
           JSON.stringify(g.passage_tables || []),
+          g.transcript || "",
           g.question_type_hint || null,
           g.fixed_order ? 1 : 0
         );
@@ -224,6 +228,7 @@ export async function POST(req: Request) {
             JSON.stringify(q.sub_items || []),
             JSON.stringify(q.accepted_answers || []),
             q.explanation_text || "",
+            q.transcript || "",
             typeof q.confidence === "number" ? q.confidence : 1.0,
             JSON.stringify(q.warnings || [])
           );

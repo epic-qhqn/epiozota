@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ClipboardList, Code2, Copy, FolderOpen, Link2, Sparkles } from "lucide-react";
+import { Check, ClipboardList, Code2, Copy, FolderOpen, Link2, Bot } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
@@ -44,7 +44,7 @@ export default function ExamPublishedPage() {
         <div className="w-full max-w-xl space-y-5">
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-2 text-emerald-400 font-bold text-xl">
-              <Sparkles className="w-5 h-5" />
+              <Bot className="w-5 h-5" />
               <span>Xuất bản thành công</span>
             </div>
             <p className="text-xs text-azota-muted">
@@ -57,7 +57,7 @@ export default function ExamPublishedPage() {
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4">
                 <div className="font-semibold text-azota-text text-sm uppercase">{exam.title}</div>
                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
-                  <div className="flex-1 min-w-0 h-11 rounded-xl bg-azota-canvas border border-azota-border px-3 flex items-center gap-2 text-xs text-slate-200">
+                  <div className="flex-1 min-w-0 h-11 rounded-xl bg-azota-canvas border border-azota-border px-3 flex items-center gap-2 text-xs text-azota-text">
                     <Link2 className="w-4 h-4 text-azota-muted shrink-0" />
                     <span className="truncate font-mono">{shareUrl}</span>
                   </div>
@@ -97,7 +97,7 @@ export default function ExamPublishedPage() {
                     Sử dụng mã iframe bên dưới để nhúng đề thi vào trang web của bạn.
                   </div>
                 </div>
-                <pre className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 text-[11px] text-slate-300 font-mono whitespace-pre-wrap break-all">
+                <pre className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 text-[11px] text-azota-muted font-mono whitespace-pre-wrap break-all">
                   {iframeCode}
                 </pre>
                 <div className="flex justify-end">
@@ -111,7 +111,7 @@ export default function ExamPublishedPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap justify-center gap-6 pt-2 text-xs text-slate-300">
+              <div className="flex flex-wrap justify-center gap-6 pt-2 text-xs text-azota-muted">
                 <Link
                   href={`/exams/${exam.id}/attempts`}
                   className="inline-flex items-center gap-1.5 hover:text-azota-text"

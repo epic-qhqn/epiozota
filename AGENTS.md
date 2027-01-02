@@ -6,8 +6,8 @@
 - **User replies**: respond concisely in Vietnamese with clickable `file:///` links using forward slashes.
 - **No monetization clutter**: omit `Mua point`, `Nang VIP`, `Vi xu`, and ads from Epiozota UI.
 - **No scraping**: never write console/F12 scraping scripts against third-party Azota accounts.
-- **Gemini quota conservation**: `GEMINI_API_KEY` stays in `.env` (never print/commit). Auto-pick cheapest model via `model_resolver.py` (`gemini-2.5-flash-lite`), manual per-block trigger only with SHA-256 cache.
-- **Honest UX**: never force blind auto-fix on messy/unanswered exam files; show Tier 1 pre-check warnings and let users review in Editor.
+- **Gemini quota conservation**: strict BYOK only (`user_ai_settings`, encrypted AES-256-GCM, zero `.env` fallback). Admin key migrated from `.env` into `admin@admin.com` (currently `gemini-3.5-flash-lite`, auto-cached via SQLite `ai_response_cache` SHA-256).
+- **Honest UX**: never force blind auto-fix on messy/unanswered exam files; show Tier 1 pre-check warnings and let users review in Editor. AI rubric grading always produces pending drafts for teacher approval.
 - **Always live-verify before handoff**: run typecheck, tests, build, dash hygiene scan, and live API/browser checks.
 
 ## 2. Project Overview & Stack
@@ -15,47 +15,58 @@
 - Active root: `C:\Users\kishikuun\Documents\epiozota`. Local launcher: `.\start-local.ps1`.
 - Environment: Windows PowerShell 5.1, Node v26.15.0, Python 3.15.3. No LibreOffice (`soffice`) installed locally.
 - **Backend parser (`services/parser/`, port `8001`)**: FastAPI, PyMuPDF, lxml, `python-docx 1.2.0`, pytest (venv at `services/parser/.venv`).
-- **Web app (`apps/web/`, port `3000`)**: Next.js `15.5.31` App Router, React 19, TypeScript, Tailwind CSS (Light/Dark/System + 6 palettes + Christmas mode), SQLite via `node:sqlite` (`data/epiozota.db`, cookie `epiozota_session`), `@tanstack/react-query`, `sonner`, `vaul`, `@radix-ui/react-dialog`, CodeMirror 6, KaTeX, QRCode, `bcryptjs`, `zod`, `mathjs`, `lucide-react`.
+- **Web app (`apps/web/`, port `3000`)**: Next.js `15.5.31` App Router, React 19, TypeScript, Tailwind CSS (Light/Dark/System + 8 Azota palettes + 4 nav modes + Christmas mode).
+- **Web data & UI libs**: SQLite via `node:sqlite` (`data/epiozota.db`, cookie `epiozota_session`), `@tanstack/react-query`, `recharts`, `exceljs` (server-only), `sonner`, `vaul`, Radix Dialog, CodeMirror 6, KaTeX, QRCode, `bcryptjs`, `zod`, `mathjs`, `lucide-react`.
 
 ## 3. Accounts, Auth Gate, Dual-Mode & Admin
-- **Strict Auth Gate (`AuthGate.tsx`)**: unauthenticated visitors see ONLY standalone Login/Register (`AuthModal standalone`); zero dashboard, nav, or exam content renders before `/api/auth/me` confirms a session. Logout dispatches `epiozota:auth-change` to return to Login immediately.
-- **Student route guard**: `student` mode sees a clean `"Khu vuc danh cho Giao vien"` panel on teacher-only paths (`/exams`, `/assignments`, `/classes`, `/bank`, `/teachers`, `/admin`); singular `/exam/[code]` and `/assignment/[code]` remain accessible.
+- **Strict Auth Gate (`AuthGate.tsx`)**: unauthenticated visitors see ONLY standalone Login/Register (`AuthModal standalone`); zero dashboard/nav/exam content renders before `/api/auth/me` confirms a session. Uses `lib/auth/meClient.ts` for 5s request deduplication.
+- **Student route guard**: `student` mode sees a clean `"Khu vuc danh cho Giao vien"` panel on teacher-only paths (`/exams`, `/assignments`, `/classes`, `/bank`, `/teachers`, `/analytics`, `/trash`, `/admin`); singular `/exam/[code]` and `/assignment/[code]` remain accessible.
 - **Single seeded Admin**: `admin@admin.com` / `@dmin09Jan` (overrideable via `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD`). Admin cannot be created via API, banned, deleted, or stripped of teacher privileges.
-- **Admin console (`/admin`, `/api/admin/**`)**: 6 tabs for users (edit profile, reset password, force logout, temp/perm ban, toggle `can_teach`, soft-delete), 30-day archive with restore/permanent purge, `teacher_invite_codes`, content moderation (`exams`, `assignments`, `classes`), broadcast notifications & system settings (`allow_registration`, `ai_enabled`, announcement banner), and audit logs.
-- **Per-user Gemini BYOK (`/account?tab=ai`, `/api/account/ai-key`)**: each user uploads/pastes their own Gemini API key (AES-256-GCM encrypted in `user_ai_settings`, key file supported `.txt/.env/.json`). `POST /ai/scan-key` validates via Google Gemini without falling back to `.env`, lists permitted models sorted lowest-to-highest, and always defaults to the lowest model (`is_lowest: true`).
-- **Dual-Mode**: Teacher/Admin <-> Student via `POST /api/account/switch-mode`. Default invite code `EPI27` seeded only when table is empty.
+- **Admin console (`/admin`, `/api/admin/**`)**: 6 tabs for users, 30-day user archive, `teacher_invite_codes`, content moderation, broadcast notifications & system settings, and audit logs.
+- **Per-user Gemini BYOK (`/account?tab=ai`, `/api/account/ai-key`)**: each user uploads/pastes their own Gemini API key (AES-256-GCM encrypted in `user_ai_settings`). `POST /ai/scan-key` validates via Google Gemini without falling back to `.env`.
+- **Dual-Mode**: Teacher/Admin <-> Student via `POST /api/account/switch-mode` (`{ mode: "student" | "teacher" }`). Default invite code `EPI27` seeded only when table is empty.
 - **Access control**: `student` receives `403` on teacher write APIs. Auth supports local email/password and Google OAuth 2.0 (Authorization Code + PKCE + `state`).
 
-## 4. Architecture, Fixtures & Key Routes
+## 4. Architecture, Key Modules & Routes
 - `services/parser/app/`: `main.py`, `schemas.py`, `extractors/` (`ooxml_extractor.py`, `omml_to_latex.py`, `pdf_extractor.py`, `xlsx_extractor.py`), `exporters/docx_exporter.py`, `parser/` (`rule_parser.py`, `table_classifier.py`, `dsl_serializer.py`), `ai/` (`model_resolver.py`, `gemini_repair.py`).
-- `fixtures/`:
-  - `fixtures/de_chuan_azota/{pdf,docx,excel,phieu_to}/`: 17 official Azota reference templates (3 PDFs, 3 DOCXs, 2 XLSXs, 8 OMR PDFs, 1 PNG).
-  - `fixtures/de_cua_toi/`: 6 personal `.docx` exam fixtures.
-- `apps/web/src/lib/`: `db/sqlite.ts`, `search.ts`, `auth/` (`session.ts`, `oauth.ts`, `inviteCodes.ts`), `ai/userGeminiKey.ts`, `admin/adminService.ts`, `exam/` (`dsl.ts`, `exams.ts`, `duplicateExam.ts`, `grading.ts`, `shuffle.ts`, `resultAnalytics.ts`, `itemAnalysis.ts`), `notifications.ts`, `tools/` (`casioCalc.ts`, `chemBalancer.ts`, `equationSolver.ts`, `formulasData.ts`, `unitConverter.ts`), `api/client.ts`, `utils/cn.ts`, `types/index.ts`.
-- `apps/web/src/components/`: `providers/AppProviders.tsx`, `auth/{AuthGate,AuthModal}.tsx`, `account/GeminiKeySettings.tsx`, `layout/{AppShell,BrandLogo,NotificationBell,QuickSearchModal}.tsx`, `assignments/AssignmentForm.tsx`, `student/StudentHomeDashboard.tsx`.
-- More components: `editor/{DslCodeEditor,MathFormulaModal,PdfReferencePane,PersonalBankModal}.tsx`, `exam/{RichContent,OmrSheetPreview}.tsx`, `tools/{CasioFrame,FloatingCasioWidget,CasioCalculator,casioThemes}.tsx`.
-- **Key pages**: `/` (Teacher/Student home), `/admin`, `/exams{,/new,/[id]/{edit,actions,settings,published,attempts,print,shuffle}}`, `/exam/[code]{,/take,/result/[attemptId]}`, `/assignments{,/new,/[id]/{edit,submissions}}`, `/assignment/[code]`, `/classes`, `/bank{,/[id]}`, `/courses{,/[id]}`, `/teachers`, `/student/{assigned,feed}`, `/formulas`, `/account`, `/history`.
-- **Key API groups**: `/api/auth/**`, `/api/search`, `/api/teacher/overview`, `/api/account{,/password,/switch-mode,/ai-key}`, `/api/admin/{invite-codes,users,content,broadcast,settings,audit-logs}`, `/api/ai/{status,repair}`, `/api/exams/**`, `/api/attempts/[attemptId]`, `/api/assignments/**`, `/api/classes/**`, `/api/banks/**`, `/api/courses/**`, `/api/teacher-groups/**`, `/api/student/**`, `/api/notifications`, `/api/calc-emu/models`.
+- `apps/web/src/lib/`:
+  - `db/sqlite.ts` (WAL + `busy_timeout=5000` + `synchronous=NORMAL` + `cache_size=-32000` + `temp_store=MEMORY` + composite indexes)
+  - `ui/preferences.ts` (8 Azota palettes, Light/Dark/System, 4 nav modes, anti-FOUC boot script)
+  - `auth/` (`session.ts`, `oauth.ts`, `inviteCodes.ts`, `meClient.ts`), `admin/adminService.ts`, `security/rateLimit.ts`
+  - `ai/` (`userGeminiKey.ts`, `geminiClient.ts`, `rubricTypes.ts`, `rubricService.ts`)
+  - `exam/` (`dsl.ts`, `exams.ts`, `duplicateExam.ts`, `grading.ts`, `shuffle.ts`, `resultAnalytics.ts`, `itemAnalysis.ts`, `examAnalytics.ts`, `activityLog.ts`, `highlightStore.ts`, `audioPlays.ts`)
+  - `classes/gradebook.ts`, `export/excelExport.ts` (server-only `exceljs`), `media/rangeStream.ts`, `trash/trashService.ts`, `search.ts`, `notifications.ts`
+  - `tools/` (`casioCalc.ts`, `chemBalancer.ts`, `equationSolver.ts`, `formulasData.ts`, `unitConverter.ts`)
+- `apps/web/src/components/`:
+  - `providers/AppProviders.tsx`, `auth/{AuthGate,AuthModal}.tsx`, `account/GeminiKeySettings.tsx`, `layout/{AppShell,AppearanceControls,BrandLogo,NotificationBell,QuickSearchModal}.tsx`
+  - `charts/EpioCharts.tsx`, `classes/ClassGradebookModal.tsx`, `ai/{RubricBuilderModal,AiRubricPanel}.tsx`
+  - `exam/{RichContent,OmrSheetPreview,ExamAnalyticsView,QuestionPreviewModal,QuestionCard,HighlightableContent,HighlightToolbar,IeltsSplitLayout,FocusQuestionLayout,ExamBottomNavigator,AudioRoomContext,ListeningAudioPlayer}.tsx`
+  - `editor/{DslCodeEditor,MathFormulaModal,PdfReferencePane,PersonalBankModal}.tsx`, `assignments/AssignmentForm.tsx`, `student/StudentHomeDashboard.tsx`, `tools/{CasioFrame,FloatingCasioWidget,CasioCalculator,casioThemes}.tsx`
+- **Key pages**: `/`, `/analytics`, `/trash`, `/admin`, `/exams{,/new,/[id]/{edit,actions,settings,published,attempts,print,shuffle}}`, `/exam/[code]{,/take,/result/[attemptId]}`, `/assignments{,/new,/[id]/{edit,submissions}}`, `/assignment/[code]`, `/classes`, `/bank{,/[id]}`, `/courses{,/[id]}`, `/teachers`, `/student/{assigned,feed}`, `/formulas`, `/account?tab=appearance|ai`, `/history`.
+- **Key API groups (auth, admin, AI)**: `/api/auth/**`, `/api/search`, `/api/teacher/{overview,analytics}`, `/api/account{,/password,/switch-mode,/preferences,/ai-key}`, `/api/admin/**`, `/api/trash`, `/api/rubrics`, `/api/ai/{status,repair,rubric-extract,grade-rubric}`.
+- **Key API groups (LMS & media)**: `/api/exams/**` (incl. `activity`, `export-xlsx`, `audio-play`, `media`), `/api/attempts/[attemptId]`, `/api/assignments/**`, `/api/classes/**` (incl. `gradebook`, `gradebook/export-xlsx`), `/api/banks/**`, `/api/courses/**`, `/api/teacher-groups/**`, `/api/student/**`, `/api/notifications`, `/api/calc-emu/models`, `/api/media/[token]/[filename]`.
+- **Docs**: `docs/MASTER_PLAN.md` (7 Phases - 27 Sub-phases), `docs/DEPLOY_OPTIMIZATION.md` (Cloudflare + VPS / Vercel + Turso + R2 blueprint), `.unslop-anything/chart.md`.
 
-## 5. Casio Online Calculator Suite
-- Active real-ROM models on single-thread `CalcWorld/Web-Calc-Emulator` (`apps/web/public/calc-emu/`): `580VNX` (`CY298A`, 256 KB) and `570VN` (`CY860A`, 128 KB). `880 PLUS` is locked (dormant `EY880PLUS/` folder kept for future ROM).
-- `CasioFrame.tsx` + `FloatingCasioWidget.tsx` default immediately to `DEFAULT_EMU_MODELS` (`580vnx: CY298A`, `570vn: CY860A`) so they never flash the React fallback.
-- `calc-emu/index.html` forces `color-scheme: normal` in `embed=1` to eliminate Chromium's opaque white box in Dark Mode, bridges Web Audio key click sound (`epiozota-calc-sound`), and sends `epiozota-calc-ready` on boot.
-- Floating widget is available in both `/exam/[code]/take` and `/assignment/[code]`, scales against both viewport width and height, disables iframe pointer-events while dragging, hides the mobile question pill when open, and keeps iframe mounted via CSS `hidden` when minimized.
+## 5. Notable Feature Highlights (Phases 1-7)
+- **Phase 1 (Theme & Layout)**: 8 official Azota palettes, Light/Dark/System with zero FOUC, 4 desktop nav modes (`left-rail`, `right-rail`, `left-sidebar`, `top-bar`), synced via `/api/account/preferences`.
+- **Phase 2 (Teacher Analytics)**: Recharts dashboard `/analytics`, 6-region `/exams/[id]/attempts` matching Azota `/statistic` (basic KPIs, score distribution, VN bands, per-class frequency table + `Tong`, D-index, A/B/C/D, cognitive mastery, activity log), 4-sheet exam `.xlsx` and 2-sheet class gradebook `.xlsx`.
+- **Phase 3 (Exam Room)**: 3 layouts (`classic`, `ielts` split-screen with draggable separator, `focus`), 4-color KaTeX-safe highlighter + sticky notes drawer (draft-persisted), `QuestionCard.tsx` with `>= 36-40px` flag/strikethrough buttons for both MCQ and True/False.
+- **Phase 4 (Listening Audio)**: HTTP `206 Partial Content` + `ETag`/`304` + `HEAD` streaming in `/api/media/**`, 30MB SHA-256 deduplicated uploads (`aud_u_<hash>`), DSL `[audio:$id$|max=2]` and `[!transcript:$...$]` (hidden during active exams), server-side anti-F5 `exam_audio_plays` counter, `ListeningAudioPlayer.tsx` (`preload="metadata"`).
+- **Phase 5 (BYOK AI Rubric & Vision)**: `question_rubrics`, `ai_grading_drafts`, SQLite `ai_response_cache`, `RubricBuilderModal.tsx` (manual / paste-to-extract / templates), `AiRubricPanel.tsx` for exam essays & homework handwritten photos via Vision (always draft for teacher approval), batch ungraded draft runner.
+- **Phase 6 (Trash & Unslop)**: 30-day soft-delete Trash (`/trash`) for `exams`, `assignments`, `classrooms` with auto-purge and orphaned upload cleanup. Unslop detector reduced from `343` to `261` (`focus-removed=0`, `glass-everywhere=0`, `transition-all=0`, `glow-shadow=0`, `heavy-weight=0`, `emoji-icon=0`).
+- **Phase 7 (Optimization & Cleanup)**: sliding-window rate limits (`login`, `parse`, `export-xlsx`, `ai/*`), CDN `Cache-Control` headers, `next/dynamic` code splitting (`/exams/[id]/attempts` `428->188 kB`, `/history` `328->173 kB`, `/exams/[id]/edit` `126->117 kB` route JS), streaming assignment files, removed dead files (`lib/utils/cn.ts`, `lib/api/client.ts`).
 
-## 6. Discovered Bugs, Caveats & Fixes
-- **Casio white iframe box & fallback**: fixed `color-scheme: normal` in `calc-emu/index.html`, added `resolveDataRoot()` in `/api/calc-emu/models`, exported `DEFAULT_EMU_MODELS`, added `key={emuModelId-resetNonce}`, and wired `soundEnabled` + `Reset`.
-- **Parser `.xlsx` tuple crash**: fixed in `xlsx_extractor.py` (`sec.dsl_text, sec.tables_manifest = serialize_exam_to_dsl(sec)`).
-- **PDF & DSL hard cases**: `pdf_extractor.py` handles SymbolMT PUA, vector underline/highlight/fraction bars, 2-column layout, and `find_tables()`. `de_mau_azota Toan THPT.pdf` 50/50, `De mau Tieng Anh THPT Quoc Gia.pdf` 50/50, `De kiem tra Toan 8 TN + TL.pdf` 7/7.
-- **NFC Unicode normalization**: applied across `ooxml_extractor.py`, `pdf_extractor.py`, `xlsx_extractor.py`, `rule_parser.py`, and `grading.ts`.
-- **File-serving security**: tightened `path.resolve` containment with `+ path.sep`, `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: sandbox` on `.svg` in `/api/media/**` and `/api/assignments/files/**`.
-- **Build bloat**: `.next/cache/` can grow to ~950 MB; safe to delete after `npm run build` (keep `.next/server` and `.next/static` for `next start`).
-- **PowerShell 5.1 gotchas**: no `&&`/`||` chaining (use `;` and check `$LASTEXITCODE`). Pipe inline scripts via `@' ... '@ | node -` or `python -`.
-- **Azota REA ad overlay**: `azota.vn` injects Shopee modal ads; dismiss or use direct `goto` + `accessibility` capture.
+## 6. Discovered Caveats & Env Notes
+- **Gemini model retirement**: Google API rejected `gemini-2.5-flash-lite` for new users; admin account is pinned to `gemini-3.5-flash-lite` (verified live `200`, cached repeat `0 token`).
+- **Node `--experimental-strip-types` tests**: modules imported by `apps/web/tests/*.ts` must use relative imports inside `src/lib/`, not `@/` aliases.
+- **PowerShell 5.1**: no `&&`/`||` chaining (use `;` and check `$LASTEXITCODE`). Use `python.exe -m pytest` inside `services/parser/.venv`.
+- **Casio suite**: `580VNX` (`CY298A`) and `570VN` (`CY860A`) active; `880 PLUS` locked. `color-scheme: normal` kept in `calc-emu/index.html` for Dark Mode.
 
-## 7. Final Verified Status (Phase 1-6 Complete)
-- **Completed**: Phase 1.0-1.8 + Admin, Phase 2 (Hard Edge Cases), Phase 3 (100% Fixture Coverage + API Integration + E2E), Phase 4 (1:1 Azota PC + Mobile UI/Themes), Phase 5 (Full Regression & 64-viewport Live QA), Casio ROM & Dark-Mode fix, Phase 6 (AuthGate, fixtures reorg, security hardening, bloat cleanup, docs sync, push to `origin/main`).
-- **Upload layout blowout (multi-group files)**: fixed `lg:grid-cols-[1fr_...]` across 13 pages to `minmax(0,1fr)` + `min-w-0` and `overflow-x: clip` on `html, body`. In `/exams/new`, replaced single-line `truncate` group list with wrapping chips (max 6 + `+N phan khac`).
-- **Phase A-E UX upgrades**: live `Ctrl+K` Command Palette + Quick Actions (`/api/search`), Teacher Home KPI & recent strip (`/api/teacher/overview`), 1-click Exam Duplicate + QR PNG + `?` shortcuts, Exam Room strikethrough elimination/shortcuts/filters, Result breakdown + safe wrong-answer retry, History SVG progress chart & deadlines, Editor auto-draft/`Ctrl+S`/jump-to-issues/AI explain, Item Analysis + next-grade, Class QR/CSV, Bank DSL export, Unit Converter & Pinned Formulas.
-- **Tests**: parser `pytest` **45/45 passed**; web `typecheck` **0 errors**; web `npm test` **37/37 passed**; `npm run test:integration` **1/1 passed**; `npm run build` **0 errors**; dash scan **0 hits (175 files)**.
-- **Disk hygiene**: cleaned `.next/cache/` (~952 MB), orphaned `data/uploads/*`, `__pycache__/`, `.pytest_cache/`, `tsconfig.tsbuildinfo`, and vacuumed `data/epiozota.db`.
+## 7. Final Verified Status (Phases 1-7 Complete)
+- **Parser `pytest`**: **45/45 passed** (`30.14s`).
+- **Web `typecheck`**: **0 errors**.
+- **Web `npm test`**: **60/60 passed** (18 test files incl. `ui-preferences`, `analytics-and-excel`, `exam-highlights`, `audio-and-range`, `ai-rubric-grading`, `trash-and-unslop`).
+- **Web `npm run test:integration`**: **1/1 passed** (`3.65s`).
+- **Web `npm run build`**: **0 errors**.
+- **Live E2E QA**: real Gemini BYOK `rubric-extract` (`200` -> repeat `cached: true, tokens: 0`), DOCX parse (`200`), audio dedup + `206` + `304`, `.xlsx` (`PK`), student dual-mode `403` guard, Trash soft-delete/restore/purge, and REA Chromium headless (`desktop_light` `17/17`, `mobile_dark` `17/17`, `0 console/page errors`).
+- **Disk hygiene**: cleaned `.next/cache/` (~842 MB), `tsconfig.tsbuildinfo`, `__pycache__/`, `.pytest_cache/`, orphaned `data/uploads/*`, and vacuumed `data/epiozota.db`.

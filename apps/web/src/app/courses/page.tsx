@@ -348,7 +348,7 @@ export default function CoursesPage() {
                       </div>
                       <div className="h-1.5 rounded-full bg-azota-canvas overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-azota-purple transition-all"
+                          className="h-full rounded-full bg-azota-purple transition-[width]"
                           style={{ width: `${c.progress_pct ?? 0}%` }}
                         />
                       </div>
@@ -428,7 +428,7 @@ export default function CoursesPage() {
         ) : courses.length === 0 ? (
           <div className="rounded-2xl bg-azota-card border border-azota-border p-14 text-center space-y-4 shadow-card">
             <div className="w-16 h-16 rounded-full bg-azota-purple/15 border border-dashed border-azota-purple/40 text-azota-purple flex items-center justify-center mx-auto">
-              <GraduationCap className="w-7 h-7" />
+              <GraduationCap className="w-9 h-9" />
             </div>
             <div className="space-y-1">
               <div className="text-base font-semibold text-azota-text">Chưa có khóa học nào</div>
@@ -496,7 +496,7 @@ export default function CoursesPage() {
       </div>
 
       {showCreate && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
           onClick={() => setShowCreate(false)}
         >

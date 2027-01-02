@@ -135,7 +135,7 @@ export function PersonalBankModal({
   };
 
   return (
-    <div
+    <div role="presentation"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
       onClick={onClose}
     >
@@ -170,8 +170,8 @@ export function PersonalBankModal({
                 onClick={() => setActiveFolderId("all")}
                 className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition ${
                   activeFolderId === "all"
-                    ? "bg-azota-purple/20 text-purple-200 border border-azota-purple/40"
-                    : "text-slate-300 hover:bg-azota-cardHover border border-transparent"
+                    ? "bg-azota-purple/20 text-purple-700 dark:text-purple-200 border border-azota-purple/40"
+                    : "text-azota-muted hover:bg-azota-cardHover border border-transparent"
                 }`}
               >
                 <Folder className="w-3.5 h-3.5" /> Tất cả đề ({exams.length})
@@ -181,8 +181,8 @@ export function PersonalBankModal({
                 onClick={() => setActiveFolderId("root")}
                 className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition ${
                   activeFolderId === "root"
-                    ? "bg-azota-purple/20 text-purple-200 border border-azota-purple/40"
-                    : "text-slate-300 hover:bg-azota-cardHover border border-transparent"
+                    ? "bg-azota-purple/20 text-purple-700 dark:text-purple-200 border border-azota-purple/40"
+                    : "text-azota-muted hover:bg-azota-cardHover border border-transparent"
                 }`}
               >
                 <Folder className="w-3.5 h-3.5 text-slate-400" /> Ngoài thư mục
@@ -194,8 +194,8 @@ export function PersonalBankModal({
                   onClick={() => setActiveFolderId(f.id)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-medium transition ${
                     activeFolderId === f.id
-                      ? "bg-azota-purple/20 text-purple-200 border border-azota-purple/40"
-                      : "text-slate-300 hover:bg-azota-cardHover border border-transparent"
+                      ? "bg-azota-purple/20 text-purple-700 dark:text-purple-200 border border-azota-purple/40"
+                      : "text-azota-muted hover:bg-azota-cardHover border border-transparent"
                   }`}
                 >
                   <span className="inline-flex items-center gap-2 truncate">
@@ -208,7 +208,7 @@ export function PersonalBankModal({
             </div>
 
             <div className="border-t border-azota-borderSubtle pt-2.5 space-y-1">
-              <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-2 text-[10px] font-bold  text-azota-muted">
                 Đề thi ({visibleExams.length})
               </div>
               {visibleExams.length === 0 ? (
@@ -222,7 +222,7 @@ export function PersonalBankModal({
                     className={`w-full text-left px-3 py-2 rounded-xl text-xs transition border ${
                       selectedExamId === ex.id
                         ? "bg-azota-card border-azota-purple text-azota-text"
-                        : "border-transparent text-slate-300 hover:bg-azota-cardHover"
+                        : "border-transparent text-azota-muted hover:bg-azota-cardHover"
                     }`}
                   >
                     <div className="font-medium truncate">{ex.title}</div>
@@ -239,7 +239,7 @@ export function PersonalBankModal({
           <div className="overflow-y-auto p-4 space-y-3">
             {!selectedExamId ? (
               <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-azota-purple/15 text-purple-300 flex items-center justify-center">
+                <div className="w-12 h-12 rounded-2xl bg-azota-purple/15 text-purple-700 dark:text-purple-300 flex items-center justify-center">
                   <Folder className="w-6 h-6" />
                 </div>
                 <div className="text-sm font-semibold text-azota-text">Chọn một đề để xem câu hỏi</div>
@@ -260,7 +260,7 @@ export function PersonalBankModal({
                   <button
                     type="button"
                     onClick={toggleAll}
-                    className="text-xs text-purple-300 hover:underline"
+                    className="text-xs text-purple-700 dark:text-purple-300 hover:underline"
                   >
                     {checkedIds.size === filteredQuestions.length && filteredQuestions.length > 0
                       ? "Bỏ chọn tất cả"
@@ -293,16 +293,16 @@ export function PersonalBankModal({
                         <div className="min-w-0 flex-1 space-y-1 text-xs">
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-azota-text">Câu {q.display_number}.</span>
-                            <span className="px-1.5 py-0.5 rounded bg-azota-pill text-[10px] text-slate-300">
+                            <span className="px-1.5 py-0.5 rounded bg-azota-pill text-[10px] text-azota-muted">
                               {q.type}
                             </span>
                             {q.cognitive_level && (
-                              <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-[10px] text-blue-300">
+                              <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-[10px] text-blue-700 dark:text-blue-300">
                                 {q.cognitive_level}
                               </span>
                             )}
                           </div>
-                          <div className="text-slate-200 line-clamp-2">
+                          <div className="text-azota-text line-clamp-2">
                             <RichSegments segments={q.stem_segments} fallbackText={q.stem_text} />
                           </div>
                         </div>
@@ -322,7 +322,7 @@ export function PersonalBankModal({
             <select
               value={levelFilter}
               onChange={(e) => setLevelFilter(e.target.value)}
-              className="h-9 rounded-xl bg-azota-card border border-azota-border px-2.5 text-slate-200"
+              className="h-9 rounded-xl bg-azota-card border border-azota-border px-2.5 text-azota-text"
             >
               <option value="all">Mọi độ khó</option>
               <option value="NB">Nhận biết (NB)</option>
@@ -333,7 +333,7 @@ export function PersonalBankModal({
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 rounded-xl bg-azota-card border border-azota-border px-2.5 text-slate-200"
+              className="h-9 rounded-xl bg-azota-card border border-azota-border px-2.5 text-azota-text"
             >
               <option value="all">Mọi loại câu</option>
               <option value="mcq">Trắc nghiệm</option>

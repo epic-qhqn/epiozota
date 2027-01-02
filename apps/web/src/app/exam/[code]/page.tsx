@@ -270,7 +270,7 @@ export default function PreExamPage() {
                             item.rank === 1
                               ? "bg-amber-400/25 text-amber-500"
                               : item.rank === 2
-                              ? "bg-slate-400/25 text-slate-300"
+                              ? "bg-slate-400/25 text-azota-muted"
                               : item.rank === 3
                               ? "bg-orange-400/25 text-orange-400"
                               : "bg-azota-canvas text-azota-muted"
@@ -307,7 +307,7 @@ export default function PreExamPage() {
       </div>
 
       {showQr && exam && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setShowQr(false)}
         >

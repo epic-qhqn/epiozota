@@ -20,7 +20,7 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
               (SELECT COUNT(*) FROM exam_attempts a WHERE a.exam_id = e.id AND a.status = 'submitted') AS attempt_count
        FROM exams e
        LEFT JOIN users u ON u.id = e.owner_id
-       WHERE e.id = ? OR LOWER(e.code) = LOWER(?)`
+       WHERE (e.id = ? OR LOWER(e.code) = LOWER(?)) AND e.deleted_at IS NULL`
     )
     .get(idOrCode, idOrCode) as Record<string, unknown> | undefined;
 
@@ -60,6 +60,7 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
         : rawSubs.map((s) => ({ ...s, answer: null, marker_reason: null })),
       accepted_answers: includeAnswers ? rawAcc : [],
       explanation_text: includeAnswers ? (qr.explanation_text as string) : "",
+      transcript: includeAnswers ? String(qr.transcript || "") : "",
       confidence: qr.confidence as number,
       warnings: safeJson(qr.warnings_json as string, []),
     };
@@ -76,6 +77,7 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
     passage_text: gr.passage_text as string,
     passage_segments: safeJson(gr.passage_segments_json as string, []),
     passage_tables: safeJson(gr.passage_tables_json as string, []),
+    transcript: includeAnswers ? String(gr.transcript || "") : "",
     question_type_hint: gr.question_type_hint as string | null,
     fixed_order: Boolean(gr.fixed_order),
     questions: qByGroup.get(gr.id as string) ?? [],
@@ -104,15 +106,17 @@ export function loadExamByIdOrCode(idOrCode: string, includeAnswers: boolean): E
     Object.assign(tablesManifest, built.tablesManifest);
   }
 
-  // Ensure media manifest includes any image URLs present in segments
+  // Ensure media manifest includes any image/audio URLs present in segments
   if (Object.keys(mediaManifest).length === 0) {
     for (const g of groups) {
       for (const s of g.passage_segments || []) {
         if (s.kind === "image" && s.image_id && s.image_url) mediaManifest[s.image_id] = s.image_url;
+        if (s.kind === "audio" && s.audio_id && s.audio_url) mediaManifest[s.audio_id] = s.audio_url;
       }
       for (const q of g.questions) {
         for (const s of q.stem_segments || []) {
           if (s.kind === "image" && s.image_id && s.image_url) mediaManifest[s.image_id] = s.image_url;
+          if (s.kind === "audio" && s.audio_id && s.audio_url) mediaManifest[s.audio_id] = s.audio_url;
         }
         for (const o of q.options) {
           for (const s of o.segments || []) {

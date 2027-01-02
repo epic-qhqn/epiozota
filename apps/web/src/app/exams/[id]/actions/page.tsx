@@ -73,7 +73,7 @@ export default function ExamActionsHubPage() {
 
         {/* ONLINE */}
         <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">Online</h2>
+          <h2 className="text-xs font-bold  text-azota-muted">Online</h2>
           <p className="text-xs text-azota-muted">
             Copy link gửi cho bạn bè hoặc học sinh truy cập làm bài và nộp bài online. Hỗ trợ trắc nghiệm, Đúng/Sai, trả lời ngắn và tự luận.
           </p>
@@ -81,7 +81,7 @@ export default function ExamActionsHubPage() {
             <div className="flex flex-wrap gap-3">
               <Link
                 href={`/exams/${params.id}/settings`}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-blue-500/50 text-sm font-semibold text-blue-300 transition"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-blue-500/50 text-sm font-semibold text-blue-700 dark:text-blue-300 transition"
               >
                 <Settings2 className="w-4 h-4" />
                 <span>Cài đặt làm bài online</span>
@@ -89,14 +89,14 @@ export default function ExamActionsHubPage() {
               <button
                 type="button"
                 onClick={() => setShowAnalyze(true)}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-purple-500/40 text-sm font-medium text-purple-200 transition"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-purple-500/40 text-sm font-medium text-purple-700 dark:text-purple-200 transition"
               >
-                <BarChart3 className="w-4 h-4 text-purple-300" />
+                <BarChart3 className="w-4 h-4 text-purple-700 dark:text-purple-300" />
                 <span>Phân tích cấu trúc đề thi</span>
               </button>
               <Link
                 href={`/exams/${params.id}/edit`}
-                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-slate-200 transition"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-azota-text transition"
               >
                 <Clock className="w-4 h-4 text-azota-muted" />
                 <span>Chỉnh sửa nội dung DSL</span>
@@ -110,29 +110,29 @@ export default function ExamActionsHubPage() {
 
         {/* OFFLINE */}
         <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">Offline</h2>
+          <h2 className="text-xs font-bold  text-azota-muted">Offline</h2>
           <p className="text-xs text-azota-muted">
             In đề cho học sinh làm trên giấy kèm phiếu tô OMR tùy chỉnh, hoặc trộn nhiều mã đề và tải về bảng đáp án CSV.
           </p>
           <div className="rounded-2xl bg-azota-card border border-azota-border p-5 flex flex-wrap gap-3">
             <Link
               href={`/exams/${params.id}/print`}
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-purple-500/40 text-sm font-semibold text-purple-200 transition"
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-purple-500/40 text-sm font-semibold text-purple-700 dark:text-purple-200 transition"
             >
               <Printer className="w-4 h-4" /> In đề - Có phiếu trả lời riêng
             </Link>
             <Link
               href={`/exams/${params.id}/shuffle`}
-              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-slate-200 transition"
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-azota-text transition"
             >
-              <Shuffle className="w-4 h-4 text-emerald-300" /> Trộn đề và tải xuống
+              <Shuffle className="w-4 h-4 text-emerald-700 dark:text-emerald-300" /> Trộn đề và tải xuống
             </Link>
           </div>
         </section>
 
         {/* POWERPOINT (Planned) */}
         <section className="space-y-3 opacity-70">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">Chèn vào PowerPoint (Sắp ra mắt)</h2>
+          <h2 className="text-xs font-bold  text-azota-muted">Chèn vào PowerPoint (Sắp ra mắt)</h2>
           <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle p-5 text-xs text-azota-muted flex items-center gap-3">
             <Presentation className="w-5 h-5 shrink-0" />
             <span>Tính năng trình chiếu tương tác từng câu trên slide sẽ được phát triển ở giai đoạn tiếp theo.</span>
@@ -151,7 +151,7 @@ export default function ExamActionsHubPage() {
       </div>
 
       {showAnalyze && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
           onClick={() => setShowAnalyze(false)}
         >
@@ -179,7 +179,7 @@ export default function ExamActionsHubPage() {
                 <div className="text-[11px] text-azota-muted">Tổng số câu</div>
               </div>
               <div className="rounded-2xl bg-azota-canvas border border-emerald-500/30 p-3.5">
-                <div className="text-2xl font-bold text-emerald-300">
+                <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
                   {stats.answered}/{stats.total}
                 </div>
                 <div className="text-[11px] text-azota-muted">Đã có đáp án</div>
@@ -187,29 +187,29 @@ export default function ExamActionsHubPage() {
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="font-semibold text-slate-200">Phân loại câu hỏi</div>
+              <div className="font-semibold text-azota-text">Phân loại câu hỏi</div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2 flex justify-between">
-                  <span className="text-slate-300">Trắc nghiệm 1 ĐA</span>
-                  <strong className="text-blue-300">{stats.byType.mcq}</strong>
+                  <span className="text-azota-muted">Trắc nghiệm 1 ĐA</span>
+                  <strong className="text-blue-700 dark:text-blue-300">{stats.byType.mcq}</strong>
                 </div>
                 <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2 flex justify-between">
-                  <span className="text-slate-300">Đúng / Sai</span>
-                  <strong className="text-purple-300">{stats.byType.true_false}</strong>
+                  <span className="text-azota-muted">Đúng / Sai</span>
+                  <strong className="text-purple-700 dark:text-purple-300">{stats.byType.true_false}</strong>
                 </div>
                 <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2 flex justify-between">
-                  <span className="text-slate-300">Trả lời ngắn</span>
-                  <strong className="text-emerald-300">{stats.byType.short_answer}</strong>
+                  <span className="text-azota-muted">Trả lời ngắn</span>
+                  <strong className="text-emerald-700 dark:text-emerald-300">{stats.byType.short_answer}</strong>
                 </div>
                 <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle px-3 py-2 flex justify-between">
-                  <span className="text-slate-300">Tự luận</span>
-                  <strong className="text-amber-300">{stats.byType.essay}</strong>
+                  <span className="text-azota-muted">Tự luận</span>
+                  <strong className="text-amber-700 dark:text-amber-300">{stats.byType.essay}</strong>
                 </div>
               </div>
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="font-semibold text-slate-200">Mức độ nhận thức</div>
+              <div className="font-semibold text-azota-text">Mức độ nhận thức</div>
               <div className="grid grid-cols-5 gap-1.5 text-center">
                 {[
                   { k: "NB", l: "NB" },

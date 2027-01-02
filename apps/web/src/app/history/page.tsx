@@ -1,9 +1,15 @@
 "use client";
 
-import { ExternalLink, Search, Sparkles, TrendingUp } from "lucide-react";
+import { ExternalLink, Search, Bot, TrendingUp } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+
+const TrendAreaChart = dynamic(
+  () => import("@/components/charts/EpioCharts").then((m) => m.TrendAreaChart),
+  { ssr: false }
+);
 
 interface HistoryItem {
   id: string;
@@ -67,29 +73,21 @@ export default function HistoryPage() {
     return { count: filtered.length, avg10, best10, topSubject };
   }, [filtered]);
 
-  const chartPoints = useMemo(() => {
-    const slice = [...filtered]
+  const chartData = useMemo(() => {
+    return [...filtered]
       .filter((a) => a.submitted_at)
       .sort((a, b) => new Date(a.submitted_at).getTime() - new Date(b.submitted_at).getTime())
-      .slice(-15);
-    if (slice.length < 2) return [];
-    const width = 640;
-    const height = 160;
-    const padX = 28;
-    const padY = 20;
-    return slice.map((a, idx) => {
-      const score10 =
-        a.max_score > 0 ? Math.min(10, Math.max(0, (Number(a.score || 0) / a.max_score) * 10)) : 0;
-      const x = padX + (idx / (slice.length - 1)) * (width - padX * 2);
-      const y = height - padY - (score10 / 10) * (height - padY * 2);
-      return {
-        x: Math.round(x * 10) / 10,
-        y: Math.round(y * 10) / 10,
-        score10: Math.round(score10 * 100) / 100,
-        title: a.exam_title,
-        date: new Date(a.submitted_at).toLocaleDateString("vi-VN"),
-      };
-    });
+      .slice(-20)
+      .map((a) => {
+        const score10 =
+          a.max_score > 0 ? Math.min(10, Math.max(0, (Number(a.score || 0) / a.max_score) * 10)) : 0;
+        const d = new Date(a.submitted_at);
+        return {
+          label: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`,
+          avg10: Math.round(score10 * 100) / 100,
+          subtitle: a.exam_title,
+        };
+      });
   }, [filtered]);
 
   return (
@@ -106,7 +104,7 @@ export default function HistoryPage() {
             href="/account?tab=ai"
             className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs text-azota-muted transition"
           >
-            <Sparkles className="w-4 h-4 text-azota-purple" />
+            <Bot className="w-4 h-4 text-azota-purple" />
             <span>
               AI đã dùng: <strong className="text-azota-text">{aiUsage.calls}</strong> lượt (
               <strong className="text-azota-text">{aiUsage.total_tokens}</strong> token)
@@ -138,71 +136,16 @@ export default function HistoryPage() {
           </div>
         )}
 
-        {/* Zero-dependency SVG Score Progress Chart */}
-        {chartPoints.length >= 2 && (
-          <section className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
+        {/* Recharts Score Progress Chart (Light & Dark aware) */}
+        {chartData.length >= 2 && (
+          <section className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-azota-text flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-azota-purple" />
-                <span>Biểu đồ tiến bộ ({chartPoints.length} bài gần nhất, quy đổi hệ 10)</span>
+                <span>Biểu đồ tiến bộ ({chartData.length} bài gần nhất, quy đổi hệ 10)</span>
               </h2>
             </div>
-            <div className="w-full overflow-x-auto">
-              <svg
-                viewBox="0 0 640 160"
-                className="w-full h-40 min-w-[320px]"
-                role="img"
-                aria-label="Biểu đồ tiến bộ điểm số"
-              >
-                {[0, 2.5, 5, 7.5, 10].map((v) => {
-                  const y = 140 - (v / 10) * 120;
-                  return (
-                    <g key={v}>
-                      <line
-                        x1="28"
-                        y1={y}
-                        x2="612"
-                        y2={y}
-                        stroke="rgb(var(--az-border))"
-                        strokeDasharray="3 3"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="22"
-                        y={y + 3}
-                        textAnchor="end"
-                        fontSize="9"
-                        fill="rgb(var(--az-muted))"
-                      >
-                        {v}
-                      </text>
-                    </g>
-                  );
-                })}
-                <polyline
-                  fill="none"
-                  stroke="rgb(var(--az-purple))"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={chartPoints.map((pt) => `${pt.x},${pt.y}`).join(" ")}
-                />
-                {chartPoints.map((pt, i) => (
-                  <g key={i}>
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="4.5"
-                      fill="rgb(var(--az-card))"
-                      stroke="rgb(var(--az-purple))"
-                      strokeWidth="2.2"
-                    >
-                      <title>{`${pt.title} (${pt.date}): ${pt.score10}/10`}</title>
-                    </circle>
-                  </g>
-                ))}
-              </svg>
-            </div>
+            <TrendAreaChart data={chartData} height={220} valueLabel="Điểm bài thi" />
           </section>
         )}
 

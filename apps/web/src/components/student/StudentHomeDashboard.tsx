@@ -11,7 +11,7 @@ import {
   Lightbulb,
   Play,
   RotateCcw,
-  Sparkles,
+  Bot,
   Trophy,
   X,
 } from "lucide-react";
@@ -461,7 +461,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
           <div
             className="relative overflow-hidden rounded-2xl p-5 shadow-card border border-white/10"
             style={{
-              background: "linear-gradient(135deg, #2d1438 0%, #4a1c3b 50%, #3b172c 100%)",
+              background: "rgb(var(--az-card-rgb))",
             }}
           >
             {/* Subtle decorative pine silhouettes at bottom (only in festive mode) */}
@@ -564,7 +564,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
 
       {/* Modal: Tự học 30 giây */}
       {showSelfStudy && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowSelfStudy(false)}
         >
@@ -575,7 +575,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-azota-text inline-flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-azota-purple" />
+                  <Bot className="w-4 h-4 text-azota-purple" />
                   Tự học 30 giây
                 </h3>
                 <p className="text-xs text-azota-muted mt-0.5">
@@ -646,7 +646,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
 
       {/* Modal: IQ Quiz mini-game */}
       {showIqModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setShowIqModal(false)}
         >
@@ -716,7 +716,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
                   </div>
                   <div className="h-1.5 rounded-full bg-azota-canvas overflow-hidden">
                     <div
-                      className="h-full bg-azota-purple transition-all"
+                      className="h-full bg-azota-purple transition-[width]"
                       style={{ width: `${((iqIndex + 1) / IQ_QUESTIONS.length) * 100}%` }}
                     />
                   </div>

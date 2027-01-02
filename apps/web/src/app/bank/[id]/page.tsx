@@ -7,7 +7,7 @@ import {
   Loader2,
   Plus,
   Search,
-  Sparkles,
+  Bot,
   Trash2,
   X,
 } from "lucide-react";
@@ -441,7 +441,7 @@ function BankDetailInner() {
               }`}
               style={tab === "matrix" ? { color: "#ffffff" } : undefined}
             >
-              <Sparkles className="w-3.5 h-3.5" /> Sinh đề ma trận
+              <Bot className="w-3.5 h-3.5" /> Sinh đề ma trận
             </button>
           </div>
         </div>
@@ -869,7 +869,7 @@ function BankDetailInner() {
                 {generating ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Sparkles className="w-4 h-4" />
+                  <Bot className="w-4 h-4" />
                 )}
                 <span>{generating ? "Đang sinh đề..." : "Sinh đề & Mở Editor"}</span>
               </button>
@@ -880,7 +880,7 @@ function BankDetailInner() {
 
       {/* Add Question Modal */}
       {showAddModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
           onClick={() => setShowAddModal(false)}
         >
@@ -1112,7 +1112,7 @@ function BankDetailInner() {
 
       {/* Import from Exam Modal */}
       {showImportExam && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
           onClick={() => setShowImportExam(false)}
         >

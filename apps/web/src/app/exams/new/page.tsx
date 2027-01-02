@@ -11,7 +11,7 @@ import {
   Loader2,
   PenTool,
   ScanText,
-  Sparkles,
+  Bot,
   Table2,
   UploadCloud,
 } from "lucide-react";
@@ -245,11 +245,11 @@ export default function NewExamPage() {
             href="/account?tab=ai"
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition ${
               aiStatus?.configured && aiStatus.text_model
-                ? "bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/15"
+                ? "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300 hover:bg-blue-500/15"
                 : "bg-azota-card border-azota-border text-azota-muted hover:text-azota-text hover:border-azota-purple/50"
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Bot className="w-3.5 h-3.5" />
             <span>
               {aiStatus?.configured && aiStatus.text_model
                 ? `Gemini AI: ${aiStatus.text_model}`
@@ -292,8 +292,8 @@ export default function NewExamPage() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 max-w-lg">
-                  <div className="w-16 h-16 rounded-2xl bg-azota-purple/15 border border-azota-purple/30 flex items-center justify-center text-purple-300">
-                    <UploadCloud className="w-7 h-7" />
+                  <div className="w-16 h-16 rounded-2xl bg-azota-purple/15 border border-azota-purple/30 flex items-center justify-center text-purple-700 dark:text-purple-300">
+                    <UploadCloud className="w-9 h-9" />
                   </div>
                   <div className="text-lg font-semibold text-azota-text">
                     Kéo thả file vào đây hoặc chọn từ máy
@@ -304,8 +304,8 @@ export default function NewExamPage() {
                     chân, chữ đỏ, <code className="text-azota-text">HẾT</code> + bảng đáp án, ảnh
                     DrawingML &amp; VML, công thức Word OMML / LaTeX.
                   </div>
-                  <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300 pt-1">
-                    <Sparkles className="w-3.5 h-3.5" />
+                  <div className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-300 pt-1">
+                    <Bot className="w-3.5 h-3.5" />
                     <span>Bất kỳ tài khoản nào cũng tạo được đề miễn phí</span>
                   </div>
 
@@ -322,7 +322,7 @@ export default function NewExamPage() {
                       </button>
                       {showSamples && (
                         <>
-                          <div className="fixed inset-0 z-10" onClick={() => setShowSamples(false)} />
+                          <div role="presentation" className="fixed inset-0 z-10" onClick={() => setShowSamples(false)} />
                           <div className="absolute left-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-azota-canvas border border-azota-border shadow-2xl p-1.5 z-20 text-left space-y-0.5">
                             {DSL_TEMPLATES.map((tpl) => (
                               <button
@@ -336,7 +336,7 @@ export default function NewExamPage() {
                                     e.stopPropagation();
                                     downloadSampleTxt(tpl);
                                   }}
-                                  className="text-purple-300 hover:underline ml-2 shrink-0"
+                                  className="text-purple-700 dark:text-purple-300 hover:underline ml-2 shrink-0"
                                 >
                                   Tải .txt
                                 </span>
@@ -367,7 +367,7 @@ export default function NewExamPage() {
             </div>
 
             {error && (
-              <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-3 text-sm text-rose-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-3 text-sm text-rose-700 dark:text-rose-200 flex flex-wrap items-center justify-between gap-3">
                 <span>{error}</span>
                 {error.toLowerCase().includes("đăng nhập") && (
                   <button
@@ -393,7 +393,7 @@ export default function NewExamPage() {
                       <div className="font-semibold text-azota-text truncate">{result.filename}</div>
                       <div className="text-xs text-azota-muted">
                         Tin cậy:{" "}
-                        <strong className="text-emerald-300">
+                        <strong className="text-emerald-700 dark:text-emerald-300">
                           {Math.round(result.overall_confidence * 100)}%
                         </strong>{" "}
                         · {result.total_questions} câu · {result.total_answered} có đáp án ·{" "}
@@ -416,10 +416,10 @@ export default function NewExamPage() {
                         key={idx}
                         className={`rounded-xl border px-4 py-2.5 text-xs flex items-start gap-2.5 ${
                           issue.severity === "error"
-                            ? "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                            ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-200"
                             : issue.severity === "warning"
-                            ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
-                            : "bg-blue-500/10 border-blue-500/30 text-blue-200"
+                            ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-200"
+                            : "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-200"
                         }`}
                       >
                         {issue.severity === "info" ? (
@@ -438,7 +438,7 @@ export default function NewExamPage() {
 
                 {result.exams.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-xs font-semibold text-azota-muted uppercase tracking-wider">
+                    <div className="text-xs font-semibold text-azota-muted ">
                       {result.exams.length > 1
                         ? `Phát hiện ${result.exams.length} đề / mã đề:`
                         : "Nội dung đã nhận diện:"}
@@ -463,7 +463,7 @@ export default function NewExamPage() {
                             <div className="text-sm font-medium text-azota-text truncate">
                               {ex.title}
                               {ex.exam_code && (
-                                <span className="ml-2 px-1.5 py-0.5 rounded bg-azota-pill text-xs font-mono text-blue-300">
+                                <span className="ml-2 px-1.5 py-0.5 rounded bg-azota-pill text-xs font-mono text-blue-700 dark:text-blue-300">
                                   Mã {ex.exam_code}
                                 </span>
                               )}
@@ -520,7 +520,7 @@ export default function NewExamPage() {
           {/* Right 30%: Action Menu mirroring Azota create-new-document */}
           <aside className="min-w-0 rounded-2xl bg-azota-card border border-azota-border p-4 space-y-5">
             <div className="space-y-1.5">
-              <div className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-2 pb-1 text-[11px] font-bold  text-azota-muted">
                 Tạo trực tuyến
               </div>
               <button
@@ -534,7 +534,7 @@ export default function NewExamPage() {
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-azota-text flex items-center gap-1.5">
                     Soạn đề DSL
-                    <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-semibold">
+                    <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
                       Mới
                     </span>
                   </div>
@@ -560,7 +560,7 @@ export default function NewExamPage() {
                 <div>
                   <div className="text-sm font-medium text-azota-text flex items-center gap-1.5">
                     Từ file Excel
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
                       .xlsx
                     </span>
                   </div>
@@ -593,7 +593,7 @@ export default function NewExamPage() {
             </div>
 
             <div className="border-t border-azota-borderSubtle pt-4 space-y-1.5">
-              <div className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+              <div className="px-2 pb-1 text-[11px] font-bold  text-azota-muted">
                 Công cụ hỗ trợ
               </div>
               <div className="flex items-center gap-3 px-2.5 py-2.5 rounded-xl opacity-75">

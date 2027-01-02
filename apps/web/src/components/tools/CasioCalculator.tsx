@@ -453,7 +453,7 @@ export function CasioCalculator({
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="flex items-baseline gap-1.5">
             <span
-              className="text-[13.5px] font-black tracking-wider"
+              className="text-[13.5px] font-bold tracking-wider"
               style={{ color: theme.textColor }}
             >
               {modelInfo.brandName}
@@ -655,7 +655,7 @@ export function CasioCalculator({
                       }
                     }}
                     placeholder=""
-                    className="w-full bg-transparent outline-none font-mono text-[13px] font-semibold text-slate-900/80"
+                    className="w-full bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue font-mono text-[13px] font-semibold text-slate-900/80"
                   />
                   {!expr && <span className="casio-lcd-cursor shrink-0" />}
                 </div>
@@ -679,7 +679,7 @@ export function CasioCalculator({
                   setEqnVals({});
                   setEqnResult([]);
                 }}
-                className="w-full h-5 rounded bg-white/70 border border-slate-900/25 px-1 text-[9px] font-bold outline-none"
+                className="w-full h-5 rounded bg-white/70 border border-slate-900/25 px-1 text-[9px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                 style={{ color: "#0f172a" }}
               >
                 {(Object.keys(EQN_CONFIG) as EqnType[]).map((k) => (
@@ -694,7 +694,7 @@ export function CasioCalculator({
                       placeholder={col}
                       value={eqnVals[`${r}-${c}`] ?? ""}
                       onChange={(e) => setEqnVals({ ...eqnVals, [`${r}-${c}`]: e.target.value })}
-                      className="flex-1 min-w-0 h-5 rounded bg-white/75 border border-slate-900/25 px-0.5 text-[9.5px] text-center outline-none"
+                      className="flex-1 min-w-0 h-5 rounded bg-white/75 border border-slate-900/25 px-0.5 text-[9.5px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                       style={{ color: "#0f172a" }}
                     />
                   ))}
@@ -721,7 +721,7 @@ export function CasioCalculator({
                   value={tblExpr}
                   onChange={(e) => setTblExpr(e.target.value)}
                   placeholder="f(x)"
-                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 outline-none"
+                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                   style={{ color: "#0f172a" }}
                 />
                 <button
@@ -734,9 +734,9 @@ export function CasioCalculator({
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-1">
-                <input value={tblStart} onChange={(e) => setTblStart(e.target.value)} placeholder="Start" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center outline-none" style={{ color: "#0f172a" }} />
-                <input value={tblEnd} onChange={(e) => setTblEnd(e.target.value)} placeholder="End" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center outline-none" style={{ color: "#0f172a" }} />
-                <input value={tblStep} onChange={(e) => setTblStep(e.target.value)} placeholder="Step" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center outline-none" style={{ color: "#0f172a" }} />
+                <input aria-label="Start" value={tblStart} onChange={(e) => setTblStart(e.target.value)} placeholder="Start" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue" style={{ color: "#0f172a" }} />
+                <input aria-label="End" value={tblEnd} onChange={(e) => setTblEnd(e.target.value)} placeholder="End" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue" style={{ color: "#0f172a" }} />
+                <input aria-label="Step" value={tblStep} onChange={(e) => setTblStep(e.target.value)} placeholder="Step" className="h-4 rounded bg-white/70 border border-slate-900/20 px-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue" style={{ color: "#0f172a" }} />
               </div>
               <div className="max-h-12 overflow-y-auto border-t border-slate-900/15 pt-0.5">
                 {tblRows.length === 0 ? (
@@ -758,7 +758,7 @@ export function CasioCalculator({
                   value={statInput}
                   onChange={(e) => setStatInput(e.target.value)}
                   placeholder="1, 2, 3..."
-                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 outline-none"
+                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                   style={{ color: "#0f172a" }}
                 />
                 <button
@@ -791,7 +791,7 @@ export function CasioCalculator({
                 <select
                   value={baseFrom}
                   onChange={(e) => handleConvertBase(baseInput, Number(e.target.value) as 10 | 16 | 2 | 8)}
-                  className="h-5 rounded bg-white/75 border border-slate-900/25 px-1 font-bold outline-none"
+                  className="h-5 rounded bg-white/75 border border-slate-900/25 px-1 font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                   style={{ color: "#0f172a" }}
                 >
                   <option value={10}>DEC</option>
@@ -802,7 +802,7 @@ export function CasioCalculator({
                 <input
                   value={baseInput}
                   onChange={(e) => handleConvertBase(e.target.value, baseFrom)}
-                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 outline-none"
+                  className="flex-1 h-5 rounded bg-white/75 border border-slate-900/25 px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
                   style={{ color: "#0f172a" }}
                 />
               </div>
@@ -950,8 +950,8 @@ export function CasioCalculator({
             <div><SubLabels s="CONST" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={() => insertToken("7")}>7</button></div></div>
             <div><SubLabels s="CONV" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={() => insertToken("8")}>8</button></div></div>
             <div><SubLabels s="RESET" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={() => insertToken("9")}>9</button></div></div>
-            <div><SubLabels s="INS" a="UNDO" /><div className="casio-key-well"><button type="button" className={`${numBtnCls} text-[15px] font-black`} style={{ background: theme.delBg, color: theme.delText, borderColor: "rgba(255,255,255,0.42)" }} onClick={handleDelete}>DEL</button></div></div>
-            <div><SubLabels s="OFF" /><div className="casio-key-well"><button type="button" className={`${numBtnCls} text-[15px] font-black`} style={{ background: theme.acBg, color: theme.acText, borderColor: "rgba(255,255,255,0.42)" }} onClick={handleAllClear}>AC</button></div></div>
+            <div><SubLabels s="INS" a="UNDO" /><div className="casio-key-well"><button type="button" className={`${numBtnCls} text-[15px] font-bold`} style={{ background: theme.delBg, color: theme.delText, borderColor: "rgba(255,255,255,0.42)" }} onClick={handleDelete}>DEL</button></div></div>
+            <div><SubLabels s="OFF" /><div className="casio-key-well"><button type="button" className={`${numBtnCls} text-[15px] font-bold`} style={{ background: theme.acBg, color: theme.acText, borderColor: "rgba(255,255,255,0.42)" }} onClick={handleAllClear}>AC</button></div></div>
 
             <div><SubLabels s="" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={() => insertToken("4")}>4</button></div></div>
             <div><SubLabels s="" /><div className="casio-key-well"><button type="button" className={numBtnCls} style={numStyle} onClick={() => insertToken("5")}>5</button></div></div>

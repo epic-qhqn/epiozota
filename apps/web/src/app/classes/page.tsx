@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   Check,
   Copy,
   Download,
@@ -19,6 +20,7 @@ import {
 import QRCode from "qrcode";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ClassGradebookModal } from "@/components/classes/ClassGradebookModal";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface ClassroomItem {
@@ -65,6 +67,7 @@ export default function ClassesPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [qrClass, setQrClass] = useState<ClassroomItem | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [gradebookClass, setGradebookClass] = useState<ClassroomItem | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
   const openClassQr = async (c: ClassroomItem) => {
@@ -314,8 +317,8 @@ export default function ClassesPage() {
           <div className="text-sm text-azota-muted text-center py-12">Đang tải danh sách lớp...</div>
         ) : filtered.length === 0 ? (
           <div className="rounded-3xl bg-azota-card border border-azota-border p-16 text-center space-y-4 shadow-card">
-            <div className="w-16 h-16 rounded-full bg-purple-500/15 border border-dashed border-purple-400/40 text-purple-300 flex items-center justify-center mx-auto">
-              <School className="w-7 h-7" />
+            <div className="w-16 h-16 rounded-full bg-purple-500/15 border border-dashed border-purple-400/40 text-purple-700 dark:text-purple-300 flex items-center justify-center mx-auto">
+              <School className="w-9 h-9" />
             </div>
             <div className="space-y-1">
               <div className="text-base font-semibold text-azota-text">
@@ -419,13 +422,22 @@ export default function ClassesPage() {
                       Đã liên kết: {c.linked_count ?? 0}/{c.student_count}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openRoster(c)}
-                    className="h-8 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-purple inline-flex items-center gap-1.5"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" /> Học sinh
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setGradebookClass(c)}
+                      className="h-9 px-3 rounded-xl bg-azota-surfaceSubtle hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 text-azota-purple" /> Bảng điểm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openRoster(c)}
+                      className="h-9 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-purple inline-flex items-center gap-1.5"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" /> Học sinh
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -435,8 +447,8 @@ export default function ClassesPage() {
 
       {/* Create / edit class modal */}
       {showForm && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70  p-4"
           onClick={() => setShowForm(false)}
         >
           <form
@@ -453,7 +465,7 @@ export default function ClassesPage() {
               </button>
             </div>
             {error && (
-              <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-200">
+              <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
                 {error}
               </div>
             )}
@@ -512,8 +524,8 @@ export default function ClassesPage() {
 
       {/* Student roster modal */}
       {rosterClass && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70  p-4"
           onClick={() => setRosterClass(null)}
         >
           <div
@@ -632,8 +644,8 @@ export default function ClassesPage() {
       )}
 
       {qrClass && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+        <div role="presentation"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75  p-4"
           onClick={() => setQrClass(null)}
         >
           <div
@@ -668,6 +680,11 @@ export default function ClassesPage() {
           </div>
         </div>
       )}
+      <ClassGradebookModal
+        classroomId={gradebookClass?.id || null}
+        classroomName={gradebookClass?.name || ""}
+        onClose={() => setGradebookClass(null)}
+      />
     </AppShell>
   );
 }

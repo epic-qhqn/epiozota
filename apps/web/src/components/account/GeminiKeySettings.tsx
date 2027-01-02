@@ -9,7 +9,7 @@ import {
   Loader2,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
+  Bot,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -177,7 +177,7 @@ export function GeminiKeySettings({
     <div className="space-y-5 min-w-0">
       <div>
         <h1 className="text-lg font-bold text-azota-text flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-azota-purple" />
+          <Bot className="w-5 h-5 text-azota-purple" />
           <span>Gemini API Key cá nhân</span>
         </h1>
         <p className="text-xs text-azota-muted mt-0.5">
@@ -187,7 +187,7 @@ export function GeminiKeySettings({
       </div>
 
       {state && !state.ai_globally_enabled && (
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-300 flex items-start gap-2.5">
+        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-3 text-xs text-amber-700 dark:text-amber-300 flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             Quản trị viên hiện đang tạm tắt tính năng AI toàn hệ thống. Bạn vẫn có thể lưu và quét
@@ -226,7 +226,7 @@ export function GeminiKeySettings({
       {/* Upload / Input & Scan card */}
       <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-bold uppercase tracking-wider text-azota-muted">
+          <div className="text-xs font-bold  text-azota-muted">
             Tải lên hoặc nhập API Key
           </div>
           <input
@@ -283,14 +283,14 @@ export function GeminiKeySettings({
             {scanning ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <Sparkles className="w-4 h-4" />
+              <Bot className="w-4 h-4" />
             )}
             <span>Quét &amp; Kiểm tra Key</span>
           </button>
         </div>
 
         {scanError && (
-          <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-300 flex items-start gap-2">
+          <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{scanError}</span>
           </div>
@@ -333,7 +333,7 @@ export function GeminiKeySettings({
         <div className="rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-bold uppercase tracking-wider text-azota-muted">
+              <div className="text-xs font-bold  text-azota-muted">
                 Model khả dụng ({state.available_models.length})
               </div>
               <p className="text-[11px] text-azota-muted mt-0.5">

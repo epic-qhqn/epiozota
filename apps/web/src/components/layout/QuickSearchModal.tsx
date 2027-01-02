@@ -13,7 +13,7 @@ import {
   Loader2,
   Search,
   Shield,
-  Sparkles,
+  Bot,
   SunMoon,
   X,
 } from "lucide-react";
@@ -186,7 +186,7 @@ export function QuickSearchModal({
           label: "Cài Gemini API Key",
           subtitle: "Quét key và chọn model thấp nhất",
           keywords: "gemini api key ai",
-          icon: Sparkles,
+          icon: Bot,
           run: () => go("/account?tab=ai"),
         },
         {
@@ -230,7 +230,7 @@ export function QuickSearchModal({
         label: "Cài Gemini API Key",
         subtitle: "Quét key cá nhân và chọn model",
         keywords: "gemini api key ai",
-        icon: Sparkles,
+        icon: Bot,
         run: () => go("/account?tab=ai"),
       },
       {
@@ -375,7 +375,7 @@ export function QuickSearchModal({
   let runningIdx = -1;
 
   return (
-    <div
+    <div role="presentation"
       className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh] bg-black/55 backdrop-blur-[2px] p-3.5 sm:p-4"
       onClick={onClose}
     >
@@ -403,7 +403,7 @@ export function QuickSearchModal({
               }}
               onKeyDown={handleKeyDown}
               placeholder="Tìm đề thi, lớp, khóa học hoặc gõ lệnh nhanh..."
-              className="w-full h-11 rounded-xl bg-azota-canvas border-2 border-azota-purple pl-10 pr-9 text-sm text-azota-text placeholder:text-azota-muted focus:outline-none"
+              className="w-full h-11 rounded-xl bg-azota-canvas border-2 border-azota-purple pl-10 pr-9 text-sm text-azota-text placeholder:text-azota-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-azota-blue"
             />
             {query && (
               <button
@@ -453,7 +453,7 @@ export function QuickSearchModal({
           {!query.trim() && recent.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 px-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+                <h3 className="text-[11px] font-bold  text-azota-muted">
                   Tìm kiếm gần đây
                 </h3>
                 <button
@@ -485,7 +485,7 @@ export function QuickSearchModal({
             const Icon = group.icon;
             return (
               <div key={group.key} className="space-y-1">
-                <h3 className="px-2 text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+                <h3 className="px-2 text-[11px] font-bold  text-azota-muted">
                   {group.label}
                 </h3>
                 {group.items.map((item) => {
@@ -530,7 +530,7 @@ export function QuickSearchModal({
           {/* Quick Actions */}
           {filteredActions.length > 0 && (
             <div className="space-y-1">
-              <h3 className="px-2 text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+              <h3 className="px-2 text-[11px] font-bold  text-azota-muted">
                 Hành động nhanh
               </h3>
               {filteredActions.map((a) => {

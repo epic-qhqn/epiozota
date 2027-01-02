@@ -8,7 +8,7 @@
     "start": "next start --port 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./tests/ts-register.mjs --test --experimental-strip-types tests/oauth.test.ts tests/chemBalancer.test.ts tests/casioCalc.test.ts tests/dsl.test.ts tests/grading.test.ts tests/shuffle.test.ts tests/db-lib.test.ts tests/ai-key-and-admin.test.ts tests/phase-a-workspace.test.ts tests/phase-b-learning.test.ts tests/phase-c-teacher-tools.test.ts tests/phase-d-tools.test.ts",
+    "test": "node --import ./tests/ts-register.mjs --test --experimental-strip-types tests/oauth.test.ts tests/chemBalancer.test.ts tests/casioCalc.test.ts tests/dsl.test.ts tests/grading.test.ts tests/shuffle.test.ts tests/db-lib.test.ts tests/ai-key-and-admin.test.ts tests/phase-a-workspace.test.ts tests/phase-b-learning.test.ts tests/phase-c-teacher-tools.test.ts tests/phase-d-tools.test.ts tests/ui-preferences.test.ts tests/analytics-and-excel.test.ts tests/exam-highlights.test.ts tests/audio-and-range.test.ts tests/ai-rubric-grading.test.ts tests/trash-and-unslop.test.ts",
     "test:integration": "node --test --experimental-strip-types tests/api-integration.test.ts"
   },
   "dependencies": {
@@ -21,6 +21,7 @@
     "@tanstack/react-query": "^5.109.0",
     "bcryptjs": "^3.0.2",
     "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
     "katex": "^0.16.22",
     "lucide-react": "^0.511.0",
     "mathjs": "^15.3.0",
@@ -28,6 +29,7 @@
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "recharts": "^3.11.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "vaul": "^1.1.2",

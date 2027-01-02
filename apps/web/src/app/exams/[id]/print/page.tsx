@@ -68,8 +68,8 @@ export default function PrintOmrPage() {
           <h1 className="text-xl font-bold text-azota-text">In đề - Có phiếu trả lời riêng</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
-              Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề:{" "}
-              <span className="font-mono text-purple-300">{exam.code}</span>
+              Tên đề thi: <span className="text-azota-text">{exam.title}</span> - Mã đề:{" "}
+              <span className="font-mono text-purple-700 dark:text-purple-300">{exam.code}</span>
             </p>
           )}
         </div>
@@ -87,7 +87,7 @@ export default function PrintOmrPage() {
                       className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${
                         template === t.id
                           ? "bg-azota-purple/15 border-azota-purple text-white"
-                          : "bg-azota-canvas border-azota-border text-slate-300 hover:border-slate-500"
+                          : "bg-azota-canvas border-azota-border text-azota-muted hover:border-slate-500"
                       }`}
                     >
                       <input
@@ -111,11 +111,11 @@ export default function PrintOmrPage() {
               {/* Live OMR Preview */}
               <div className="space-y-2.5">
                 <div className="print:hidden flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-200">Xem trước phiếu</span>
+                  <span className="text-xs font-semibold text-azota-text">Xem trước phiếu</span>
                   <button
                     type="button"
                     onClick={openEdit}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-purple-200"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-purple-700 dark:text-purple-200"
                   >
                     <Pencil className="w-3.5 h-3.5" /> Sửa mẫu
                   </button>
@@ -132,7 +132,7 @@ export default function PrintOmrPage() {
           </div>
 
           <aside className="print:hidden sticky top-20 rounded-3xl bg-azota-card border border-azota-border p-4 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted px-1">
+            <div className="text-[11px] font-bold  text-azota-muted px-1">
               In ấn
             </div>
             <button
@@ -147,7 +147,7 @@ export default function PrintOmrPage() {
               onClick={openEdit}
               className="w-full h-10 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-2"
             >
-              <Pencil className="w-4 h-4 text-purple-300" /> Chỉnh sửa nội dung
+              <Pencil className="w-4 h-4 text-purple-700 dark:text-purple-300" /> Chỉnh sửa nội dung
             </button>
           </aside>
         </div>
@@ -155,7 +155,7 @@ export default function PrintOmrPage() {
 
       {/* Modal: Chỉnh sửa nội dung phiếu trả lời (mirrors Azota screenshots 14-15) */}
       {showEditModal && (
-        <div
+        <div role="presentation"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 print:hidden"
           onClick={() => setShowEditModal(false)}
         >

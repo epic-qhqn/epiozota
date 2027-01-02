@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { generateJoinCode, getDb } from "@/lib/db/sqlite";
+import { permanentDeleteTrashItem, softDeleteItem } from "@/lib/trash/trashService";
 
 function createUniqueJoinCode(): string {
   const db = getDb();
@@ -26,7 +27,7 @@ export async function GET() {
               (SELECT COUNT(*) FROM classroom_students s WHERE s.classroom_id = c.id) AS student_count,
               (SELECT COUNT(*) FROM classroom_students s WHERE s.classroom_id = c.id AND s.user_id IS NOT NULL) AS linked_count
        FROM classrooms c
-       WHERE c.owner_id = ?
+       WHERE c.owner_id = ? AND c.deleted_at IS NULL
        ORDER BY c.created_at DESC`
     )
     .all(user.id);
@@ -126,10 +127,15 @@ export async function DELETE(req: Request) {
       { status: 403 }
     );
   }
-  const id = new URL(req.url).searchParams.get("id");
+  const url = new URL(req.url);
+  const id = url.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Thiếu id." }, { status: 400 });
 
-  const db = getDb();
-  db.prepare("DELETE FROM classrooms WHERE id = ? AND owner_id = ?").run(id, user.id);
-  return NextResponse.json({ ok: true });
+  const permanent = url.searchParams.get("permanent") === "1";
+  if (permanent) {
+    permanentDeleteTrashItem(user.id, "classroom", id);
+    return NextResponse.json({ ok: true, permanent: true });
+  }
+  softDeleteItem(user.id, "classroom", id);
+  return NextResponse.json({ ok: true, trashed: true });
 }

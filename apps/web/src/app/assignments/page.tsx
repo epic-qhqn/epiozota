@@ -125,7 +125,7 @@ export default function AssignmentsPage() {
         ) : items.length === 0 ? (
           <div className="rounded-2xl bg-azota-card border border-azota-border p-14 text-center space-y-4 shadow-card">
             <div className="w-16 h-16 rounded-full bg-azota-purple/15 border border-dashed border-azota-purple/40 text-azota-purple flex items-center justify-center mx-auto">
-              <FileText className="w-7 h-7" />
+              <FileText className="w-9 h-9" />
             </div>
             <div className="space-y-1">
               <div className="text-base font-semibold text-azota-text">Chưa có bài tập nào</div>

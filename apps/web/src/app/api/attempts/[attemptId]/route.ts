@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { logExamActivity } from "@/lib/exam/activityLog";
 import { loadExamByIdOrCode } from "@/lib/exam/exams";
 import { createNotification } from "@/lib/notifications";
 import { DEFAULT_EXAM_CONFIG, type ExamOnlineConfig } from "@/lib/types";
@@ -83,6 +84,27 @@ export async function GET(
 
   // Never include answer keys inside groups so hide_answer_for_wrong stays enforced
   const examData = canShowAnswers ? loadExamByIdOrCode(row.exam_id as string, false) : null;
+  const canShowTranscript = Boolean(
+    isOwner || (canShowAnswers && cfg.audio_show_transcript_after_submit !== false)
+  );
+  if (canShowTranscript && examData) {
+    const gTr = new Map<string, string>();
+    const gRows = db
+      .prepare("SELECT id, transcript FROM exam_groups WHERE exam_id = ?")
+      .all(row.exam_id as string) as { id: string; transcript?: string }[];
+    for (const gr of gRows) gTr.set(gr.id, String(gr.transcript || ""));
+    const qTr = new Map<string, string>();
+    const qRows = db
+      .prepare("SELECT id, transcript FROM questions WHERE exam_id = ?")
+      .all(row.exam_id as string) as { id: string; transcript?: string }[];
+    for (const qr of qRows) qTr.set(qr.id, String(qr.transcript || ""));
+    for (const g of examData.groups) {
+      g.transcript = gTr.get(g.id) || "";
+      for (const q of g.questions) {
+        q.transcript = qTr.get(q.id) || "";
+      }
+    }
+  }
 
   return NextResponse.json({
     attempt: {
@@ -95,6 +117,7 @@ export async function GET(
       max_score: row.max_score,
       can_show_score: canShowScore,
       can_show_answers: canShowAnswers,
+      can_show_transcript: canShowTranscript,
       hide_answer_for_wrong: Boolean(cfg.hide_answer_for_wrong),
       hide_leaderboard: Boolean(cfg.hide_leaderboard),
       lab_mode: Boolean(cfg.lab_mode),
@@ -218,6 +241,13 @@ export async function PATCH(
      WHERE id = ?`
   ).run(newScore, JSON.stringify(updatedDetails), teacherComment, gradedAt, attemptId);
 
+  logExamActivity(String(row.exam_id), user.id, user.display_name, "grade_attempt", {
+    attempt_id: attemptId,
+    participant_name: String(row.participant_name || ""),
+    score: newScore,
+    max_score: Number(row.max_score || 0),
+  });
+
   if (row.user_id && String(row.user_id) !== user.id) {
     createNotification({
       userId: String(row.user_id),
@@ -251,12 +281,12 @@ export async function DELETE(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT a.id, e.owner_id
+      `SELECT a.id, a.exam_id, a.participant_name, e.owner_id
        FROM exam_attempts a
        JOIN exams e ON e.id = a.exam_id
        WHERE a.id = ?`
     )
-    .get(attemptId) as { id: string; owner_id: string } | undefined;
+    .get(attemptId) as { id: string; exam_id: string; participant_name: string; owner_id: string } | undefined;
 
   if (!row) {
     return NextResponse.json({ error: "Không tìm thấy bài làm." }, { status: 404 });
@@ -266,5 +296,9 @@ export async function DELETE(
   }
 
   db.prepare("DELETE FROM exam_attempts WHERE id = ?").run(attemptId);
+  logExamActivity(row.exam_id, user.id, user.display_name, "delete_attempt", {
+    attempt_id: attemptId,
+    participant_name: row.participant_name || "",
+  });
   return NextResponse.json({ ok: true });
 }

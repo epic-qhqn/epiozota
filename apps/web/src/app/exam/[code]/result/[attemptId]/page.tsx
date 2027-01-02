@@ -16,12 +16,13 @@ import {
   Printer,
   RotateCcw,
   Save,
-  Sparkles,
+  Bot,
   Trophy,
   User,
   X,
   XCircle,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
@@ -29,6 +30,11 @@ import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { AppShell } from "@/components/layout/AppShell";
 import { computeResultBreakdown } from "@/lib/exam/resultAnalytics";
 import type { GroupDTO, QuestionDTO } from "@/lib/types";
+
+const AiRubricPanel = dynamic(
+  () => import("@/components/ai/AiRubricPanel").then((m) => m.AiRubricPanel),
+  { ssr: false }
+);
 
 interface GradeDetail {
   question_id: string;
@@ -54,6 +60,7 @@ interface AttemptData {
   max_score: number;
   can_show_score: boolean;
   can_show_answers: boolean;
+  can_show_transcript?: boolean;
   duration_seconds: number | null;
   correct_count: number | null;
   total_questions: number;
@@ -614,7 +621,7 @@ function ResultPageInner() {
                         className="w-full h-10 rounded-lg bg-azota-purple hover:bg-azota-purpleHover font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition"
                         style={{ color: "#ffffff" }}
                       >
-                        <Sparkles className="w-4 h-4" />
+                        <Bot className="w-4 h-4" />
                         <span>Luyện lại {practiceQuestions.length} câu làm sai / bỏ trống</span>
                       </button>
                     )}
@@ -634,7 +641,7 @@ function ResultPageInner() {
                   <div className="text-sm font-bold text-azota-text">Phân tích kết quả</div>
                   {breakdown.byGroup.length > 1 && (
                     <div className="space-y-2.5">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-azota-muted">
+                      <div className="text-[11px] font-semibold  text-azota-muted">
                         Theo nhóm câu hỏi
                       </div>
                       {breakdown.byGroup.map((g) => (
@@ -647,7 +654,7 @@ function ResultPageInner() {
                           </div>
                           <div className="h-2 rounded-full bg-azota-canvas overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all ${
+                              className={`h-full rounded-full transition-[width] ${
                                 g.pct >= 80
                                   ? "bg-emerald-500"
                                   : g.pct >= 50
@@ -663,7 +670,7 @@ function ResultPageInner() {
                   )}
                   {breakdown.byLevel.length > 0 && (
                     <div className="space-y-2 pt-2 border-t border-azota-borderSubtle">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-azota-muted">
+                      <div className="text-[11px] font-semibold  text-azota-muted">
                         Theo mức độ nhận thức
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -822,7 +829,7 @@ function ResultPageInner() {
                           ?.scrollIntoView({ behavior: "smooth", block: "start" })
                       }
                       title="Lên đầu nhóm"
-                      className="w-7 h-7 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-borderSubtle inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
+                      className="w-9 h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-borderSubtle inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -842,6 +849,16 @@ function ResultPageInner() {
                         />
                       </div>
                     )}
+                    {attempt.can_show_transcript && activeGroupMeta.group.transcript && (
+                      <details className="rounded-lg bg-sky-500/10 border border-sky-500/25 p-3">
+                        <summary className="cursor-pointer font-semibold text-sky-700 dark:text-sky-300">
+                          Lời thoại bài nghe (Transcript)
+                        </summary>
+                        <div className="mt-2 whitespace-pre-wrap text-azota-text leading-relaxed">
+                          {activeGroupMeta.group.transcript}
+                        </div>
+                      </details>
+                    )}
                   </div>
                 )}
               </div>
@@ -857,6 +874,16 @@ function ResultPageInner() {
 
                   return (
                     <div key={g.id} id={`ans-g-${g.id}`} className="space-y-4 scroll-mt-[126px]">
+                      {attempt.can_show_transcript && g.transcript && (
+                        <details className="rounded-xl bg-sky-500/10 border border-sky-500/25 p-4 text-xs">
+                          <summary className="cursor-pointer font-semibold text-sky-700 dark:text-sky-300">
+                            Lời thoại bài nghe (Transcript) - {g.title}
+                          </summary>
+                          <div className="mt-2 whitespace-pre-wrap text-azota-text leading-relaxed">
+                            {g.transcript}
+                          </div>
+                        </details>
+                      )}
                       {visibleQuestions.map(({ q, num, d }) => (
                         <article
                           key={q.id}
@@ -904,6 +931,17 @@ function ResultPageInner() {
                             </div>
                           )}
 
+                          {attempt.can_show_transcript && q.transcript && (
+                            <details className="rounded-lg bg-sky-500/10 border border-sky-500/25 p-3 text-xs">
+                              <summary className="cursor-pointer font-semibold text-sky-700 dark:text-sky-300">
+                                Lời thoại bài nghe (Transcript)
+                              </summary>
+                              <div className="mt-2 whitespace-pre-wrap text-azota-text leading-relaxed">
+                                {q.transcript}
+                              </div>
+                            </details>
+                          )}
+
                           {!attempt.is_owner && d?.teacher_note && (
                             <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-xs text-azota-text">
                               <strong className="text-amber-600 dark:text-amber-300">Nhận xét GV: </strong>
@@ -912,30 +950,49 @@ function ResultPageInner() {
                           )}
 
                           {attempt.is_owner && d && (
-                            <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 flex flex-wrap items-center gap-3">
-                              <label className="inline-flex items-center gap-2 text-xs font-semibold text-azota-text">
-                                <span>Điểm:</span>
+                            <div className="space-y-3">
+                              <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 flex flex-wrap items-center gap-3">
+                                <label className="inline-flex items-center gap-2 text-xs font-semibold text-azota-text">
+                                  <span>Điểm:</span>
+                                  <input
+                                    type="number"
+                                    step={0.25}
+                                    min={0}
+                                    max={d.max_points}
+                                    value={gradeInputs[q.id] ?? String(d.earned ?? 0)}
+                                    onChange={(e) =>
+                                      setGradeInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                    }
+                                    className="w-20 h-9 rounded-lg bg-azota-card border border-azota-border px-2 text-xs text-azota-text focus:outline-none focus:border-azota-purple"
+                                  />
+                                  <span className="text-azota-muted font-normal">/ {d.max_points}đ</span>
+                                </label>
                                 <input
-                                  type="number"
-                                  step={0.25}
-                                  min={0}
-                                  max={d.max_points}
-                                  value={gradeInputs[q.id] ?? String(d.earned ?? 0)}
+                                  value={noteInputs[q.id] ?? ""}
                                   onChange={(e) =>
-                                    setGradeInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                    setNoteInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
                                   }
-                                  className="w-20 h-8 rounded-lg bg-azota-card border border-azota-border px-2 text-xs text-azota-text focus:outline-none focus:border-azota-purple"
+                                  placeholder="Nhận xét riêng cho câu này..."
+                                  className="flex-1 min-w-[200px] h-9 rounded-lg bg-azota-card border border-azota-border px-3 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
                                 />
-                                <span className="text-azota-muted font-normal">/ {d.max_points}đ</span>
-                              </label>
-                              <input
-                                value={noteInputs[q.id] ?? ""}
-                                onChange={(e) =>
-                                  setNoteInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
-                                }
-                                placeholder="Nhận xét riêng cho câu này..."
-                                className="flex-1 min-w-[200px] h-8 rounded-lg bg-azota-card border border-azota-border px-3 text-xs text-azota-text placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
-                              />
+                              </div>
+
+                              {(q.type === "essay" || q.type === "short_answer") && (
+                                <AiRubricPanel
+                                  rubricTargetType="exam_question"
+                                  rubricTargetId={q.id}
+                                  draftTargetType="exam_attempt_question"
+                                  draftTargetId={`${attempt.id}:${q.id}`}
+                                  attemptId={attempt.id}
+                                  questionId={q.id}
+                                  maxPoints={d.max_points || 1}
+                                  questionStem={q.stem_text}
+                                  onApplySuggestion={(score, comment) => {
+                                    setGradeInputs((prev) => ({ ...prev, [q.id]: String(score) }));
+                                    setNoteInputs((prev) => ({ ...prev, [q.id]: comment }));
+                                  }}
+                                />
+                              )}
                             </div>
                           )}
                         </article>
@@ -1046,7 +1103,7 @@ function ResultPageInner() {
           : "";
 
         return (
-          <div
+          <div role="presentation"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 print:hidden"
             onClick={() => setShowPracticeModal(false)}
           >
@@ -1057,7 +1114,7 @@ function ResultPageInner() {
               <div className="px-5 py-3.5 border-b border-azota-borderSubtle flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-azota-text flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-azota-purple" />
+                    <Bot className="w-4 h-4 text-azota-purple" />
                     <span>
                       Luyện lại câu sai ({practiceIdx + 1}/{practiceQuestions.length})
                     </span>

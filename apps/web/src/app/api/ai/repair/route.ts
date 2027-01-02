@@ -5,11 +5,20 @@ import { getUserDecryptedAiConfig } from "@/lib/ai/userGeminiKey";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 import { getParserBaseUrl } from "@/lib/exam/exams";
+import { checkRateLimit } from "@/lib/security/rateLimit";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: "Vui lòng đăng nhập để dùng hỗ trợ AI." }, { status: 401 });
+  }
+
+  const rl = checkRateLimit(`ai:${user.id}`, 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Bạn thao tác AI quá nhanh. Vui lòng thử lại sau ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+    );
   }
 
   if (!getSystemSettings().ai_enabled) {
