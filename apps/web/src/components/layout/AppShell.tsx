@@ -28,6 +28,7 @@ import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import type { UserDTO } from "@/lib/types";
 import { AuthModal } from "../auth/AuthModal";
+import { BrandLogo } from "./BrandLogo";
 import { QuickSearchModal } from "./QuickSearchModal";
 
 export function AppShell({
@@ -313,11 +314,7 @@ export function AppShell({
           className="mb-6 flex items-center justify-center w-10 h-10 rounded-[13px] bg-black/30 hover:bg-black/45 border border-white/15 hover:scale-105 transition"
           title="Epiozota"
         >
-          <svg viewBox="0 0 64 64" className="w-7 h-7" fill="none">
-            <path d="M17 15H47V26.5H39L33.5 21H17V15Z" fill="#FFFFFF" />
-            <path d="M17 26.5H33.5L39 32L33.5 37.5H17V26.5Z" fill="#FFFFFF" />
-            <path d="M17 43H33.5L39 37.5H47V49H17V43Z" fill="#FFFFFF" />
-          </svg>
+          <BrandLogo className="w-7 h-7" />
         </Link>
 
         <nav className="flex flex-col gap-1.5 flex-1 w-full pl-2.5">
@@ -340,17 +337,12 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Subtle decorative stars + theme popover trigger at bottom of rail */}
+        {/* Theme popover trigger at bottom of rail */}
         <div className="relative w-full flex flex-col items-center pt-4">
-          <div className="pointer-events-none absolute -top-8 left-2 right-2 h-12 opacity-40">
-            <span className="absolute top-1 left-2 w-1 h-1 rounded-full bg-white" />
-            <span className="absolute top-5 right-3 w-0.5 h-0.5 rounded-full bg-purple-300" />
-            <span className="absolute bottom-2 left-5 w-0.5 h-0.5 rounded-full bg-blue-200" />
-          </div>
           <button
             type="button"
             onClick={() => setShowTheme((v) => !v)}
-            title="Tùy chỉnh hiển thị (Dark Mode)"
+            title="Tùy chỉnh giao diện"
             className={`w-10 h-10 rounded-xl flex items-center justify-center transition ${
               showTheme
                 ? "bg-white/10 text-purple-300"
@@ -363,11 +355,11 @@ export function AppShell({
           {showTheme && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowTheme(false)} />
-              <div className="absolute left-[68px] bottom-2 z-50 w-72 rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl space-y-4">
+              <div className="absolute left-[68px] bottom-2 z-50 w-[310px] rounded-3xl bg-azota-card border border-azota-border p-5 shadow-2xl space-y-4">
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-white">
+                  <div className="flex items-center justify-between text-xs font-semibold text-azota-text">
                     <span className="inline-flex items-center gap-1.5">
-                      <Palette className="w-3.5 h-3.5 text-purple-300" /> Màu chủ đạo
+                      <Palette className="w-3.5 h-3.5 text-azota-purple" /> Màu chủ đạo
                     </span>
                     <span className="text-[11px] font-normal text-azota-muted">
                       {uiTheme === "light" ? "Sáng" : uiTheme === "system" ? "Hệ thống" : "Tối"}
@@ -420,7 +412,7 @@ export function AppShell({
                 </div>
 
                 <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-200">Độ đậm viền</span>
+                  <span className="text-xs font-medium text-azota-text">Độ đậm viền</span>
                   <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
                     {(["soft", "md", "strong"] as const).map((b) => (
                       <button
@@ -428,7 +420,7 @@ export function AppShell({
                         type="button"
                         onClick={() => applyBorder(b)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                          uiBorder === b ? "bg-azota-card text-white shadow" : "text-azota-muted hover:text-white"
+                          uiBorder === b ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
                         }`}
                       >
                         {b === "soft" ? "Nhẹ" : b === "md" ? "Vừa" : "Đậm"}
@@ -438,7 +430,7 @@ export function AppShell({
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-200">Cỡ hiển thị</span>
+                  <span className="text-xs font-medium text-azota-text">Cỡ hiển thị</span>
                   <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
                     {(["md", "lg"] as const).map((s) => (
                       <button
@@ -446,7 +438,7 @@ export function AppShell({
                         type="button"
                         onClick={() => applyScale(s)}
                         className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                          uiScale === s ? "bg-azota-card text-white shadow" : "text-azota-muted hover:text-white"
+                          uiScale === s ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
                         }`}
                       >
                         {s === "md" ? "Vừa" : "Lớn"}
@@ -456,7 +448,7 @@ export function AppShell({
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-200">Độ rõ chữ</span>
+                  <span className="text-xs font-medium text-azota-text">Độ rõ chữ</span>
                   <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
                     {(["normal", "high"] as const).map((ct) => (
                       <button
@@ -464,7 +456,7 @@ export function AppShell({
                         type="button"
                         onClick={() => applyContrast(ct)}
                         className={`px-3 py-1 rounded-lg text-[11px] font-medium ${
-                          uiContrast === ct ? "bg-azota-card text-white shadow" : "text-azota-muted hover:text-white"
+                          uiContrast === ct ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
                         }`}
                       >
                         {ct === "normal" ? "Thường" : "Rõ"}
@@ -474,17 +466,17 @@ export function AppShell({
                 </div>
 
                 <div className="pt-3 border-t border-azota-borderSubtle flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-200">Giao diện dịp lễ, Tết</span>
+                  <span className="text-xs font-medium text-azota-text">Giao diện dịp lễ, Tết</span>
                   <button
                     type="button"
                     onClick={toggleFestive}
                     className={`w-11 h-6 rounded-full transition relative shrink-0 ${
-                      festiveMode ? "bg-azota-purple" : "bg-slate-600"
+                      festiveMode ? "bg-azota-purple" : "bg-slate-500/50"
                     }`}
                     title="Bật/tắt chế độ Giáng sinh (tuyết rơi + cây thông)"
                   >
                     <span
-                      className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition ${
+                      className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition ${
                         festiveMode ? "left-[22px]" : "left-0.5"
                       }`}
                     />
@@ -492,18 +484,18 @@ export function AppShell({
                 </div>
 
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-200">Độ rộng</span>
+                  <span className="text-xs font-medium text-azota-text shrink-0">Độ rộng nội dung</span>
                   <div className="inline-flex rounded-xl bg-azota-canvas p-1 border border-azota-borderSubtle">
                     {(["full", "boxed"] as const).map((w) => (
                       <button
                         key={w}
                         type="button"
                         onClick={() => applyWidth(w)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium ${
-                          uiWidth === w ? "bg-azota-card text-white shadow" : "text-azota-muted hover:text-white"
+                        className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap ${
+                          uiWidth === w ? "bg-azota-card text-azota-text shadow" : "text-azota-muted hover:text-azota-text"
                         }`}
                       >
-                        {w === "full" ? "Toàn màn" : "Vừa khung"}
+                        {w === "full" ? "Toàn màn hình" : "Vừa khung"}
                       </button>
                     ))}
                   </div>

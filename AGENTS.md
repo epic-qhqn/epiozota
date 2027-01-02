@@ -27,7 +27,7 @@ Project context and rules for agent sessions working in `C:\Users\kishikuun\Docu
   - `tests/test_fixtures.py`
 - `apps/web/` - Next.js 15 App Router, TS, Tailwind (Light/Dark/System + custom palettes), CodeMirror 6, KaTeX, QRCode, `bcryptjs`, `zod`, `lucide-react` (`localhost:3000`):
   - `src/app/` - pages and API routes (`/`, `/exams`, `/exams/new`, `/exams/[id]/{edit,actions,settings,published,attempts,print,shuffle}`, `/exam/[code]{,/take,/result/[attemptId]}`, `/student/{assigned,feed}`, `/formulas`, `/classes`, `/account`, `/history`, `/assignments`, `/bank`, `/courses`, `/teachers`, `/icon.svg`, `/api/**`)
-  - `src/components/layout/` - `AppShell.tsx`, `QuickSearchModal.tsx`
+  - `src/components/layout/` - `AppShell.tsx`, `BrandLogo.tsx`, `QuickSearchModal.tsx`
   - `src/components/auth/` - `AuthModal.tsx`
   - `src/components/student/` - `StudentHomeDashboard.tsx`
   - `src/components/tools/` - `CasioCalculator.tsx`, `FloatingCasioWidget.tsx`, `casioThemes.ts`, `casio.css`
@@ -69,6 +69,15 @@ Project context and rules for agent sessions working in `C:\Users\kishikuun\Docu
     - Models: `580VNX`, `799VN`, `880 PLUS`, `880`, `570VN` with realistic hardware CSS (`casio.css`), factory `"original"` colorways + 5 custom themes + image skin upload + Web Audio click sound
     - Natural-V.P.A.M. KaTeX LCD preview, 6-app ClassWiz menu (`Calculate`, `Equation`, `Table f(x)`, `Statistics`, `Base-N`, `History`), side-by-side mode (`+ Thêm máy bên cạnh`), draggable/minimizable `FloatingCasioWidget` in `/exam/[code]/take`
     - 5-subject KaTeX formula reference + BigInt chemical equation balancer + interactive 118-element periodic table
+  - **Full Azota Exam Taking & Review Flow** (`/exam/[code]{,/take,/result/[attemptId]}`):
+    - Pre-exam card (`rounded-2xl max-w-[480px]`, QR modal, Light/Dark mode)
+    - Take-exam room: `localStorage` auto-draft (`epiozota-draft-<code>`), Sticky Group Banner (`Nhóm I/II/...`, `Xem`/`Thu gọn`, `↑`), Azota MCQ + True/False round orange buttons (`#EA8C16`), per-question `Flag`, 4-state progress sidebar, Azota-style Submit Confirmation Modal (live timer + clickable unanswered question chips)
+    - Result Summary (`Bài làm của bạn đã được gửi đi`, score, `Thí sinh`, `Thời gian làm bài`, `Số câu đúng`) + Answer Review (`Tất cả`/`Đúng`/`Sai`/`Chưa làm`, Sticky Group Banner, `Đáp án đúng: X | A B C D` box, True/False per-item comparison, Short Answer/Essay review, explanation box)
+  - **UI/UX Consistency & Cleanup**:
+    - Shared `BrandLogo.tsx` minimalist geometric `E` mark used across `AppShell.tsx` and `/exams/[id]/edit` (replaced old `A` logo)
+    - Removed leftover snow/star dots outside `festiveMode` in `AppShell.tsx` and gated IQ Quiz pine silhouettes behind `festiveMode` in `StudentHomeDashboard.tsx`
+    - Theme popover synced for both Light & Dark mode (`w-[310px]`, `Độ rộng nội dung`, `Toàn màn hình`)
+    - Replaced hardcoded `bg-[#141b29]` in `/exams/[id]/edit` with `bg-azota-canvasDeep`
   - Teacher features: roles + invite code (`EPI27`), Google OAuth 2.0 PKCE, folders lifecycle, exam editor (`Thẻ | Mã`, `MathFormulaModal`), actions hub, seeded shuffle, printable OMR sheets, attempts analytics + CSV export, classrooms CRUD
 
 ## 5. Next Steps

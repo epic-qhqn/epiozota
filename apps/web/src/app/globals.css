@@ -11,7 +11,7 @@ html[data-theme="dark"] {
   --az-canvas: 27 35 52;          /* #1b2334 */
   --az-canvas-deep: 22 29 43;     /* #161d2b */
   --az-card: 34 44 64;            /* #222c40 */
-          --az-card-hover: 41 53 77;      /* #29354d */
+  --az-card-hover: 41 53 77;      /* #29354d */
   --az-pill: 42 54 80;            /* #2a3650 */
   --az-border: 54 69 99;          /* #364563 */
   --az-border-subtle: 43 55 80;   /* #2b3750 */

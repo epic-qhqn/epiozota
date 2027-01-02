@@ -464,20 +464,22 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
               background: "linear-gradient(135deg, #2d1438 0%, #4a1c3b 50%, #3b172c 100%)",
             }}
           >
-            {/* Subtle decorative pine silhouettes at bottom */}
-            <svg
-              viewBox="0 0 308 46"
-              className="pointer-events-none absolute bottom-0 left-0 right-0 w-full h-11 opacity-30"
-              fill="none"
-              aria-hidden="true"
-            >
-              <polygon points="18,46 28,20 38,46" fill="#1e0b24" />
-              <polygon points="48,46 60,14 72,46" fill="#1e0b24" />
-              <polygon points="102,46 112,24 122,46" fill="#1e0b24" />
-              <polygon points="168,46 178,22 188,46" fill="#1e0b24" />
-              <polygon points="214,46 226,12 238,46" fill="#1e0b24" />
-              <polygon points="262,46 274,18 286,46" fill="#1e0b24" />
-            </svg>
+            {/* Subtle decorative pine silhouettes at bottom (only in festive mode) */}
+            {festiveMode && (
+              <svg
+                viewBox="0 0 308 46"
+                className="pointer-events-none absolute bottom-0 left-0 right-0 w-full h-11 opacity-30"
+                fill="none"
+                aria-hidden="true"
+              >
+                <polygon points="18,46 28,20 38,46" fill="#1e0b24" />
+                <polygon points="48,46 60,14 72,46" fill="#1e0b24" />
+                <polygon points="102,46 112,24 122,46" fill="#1e0b24" />
+                <polygon points="168,46 178,22 188,46" fill="#1e0b24" />
+                <polygon points="214,46 226,12 238,46" fill="#1e0b24" />
+                <polygon points="262,46 274,18 286,46" fill="#1e0b24" />
+              </svg>
+            )}
 
             {/* Decorative tilted ? and lightbulb badges */}
             <div className="pointer-events-none absolute top-4 right-4 flex items-center gap-1">

@@ -25,6 +25,7 @@ import { DslCodeEditor, type DslEditorHandle } from "@/components/editor/DslCode
 import { MathFormulaModal } from "@/components/editor/MathFormulaModal";
 import { PersonalBankModal } from "@/components/editor/PersonalBankModal";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import {
   DSL_TEMPLATES,
   findQuestionLineInDsl,
@@ -351,7 +352,7 @@ export default function AzotaStyleEditorPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-azota-canvas flex items-center justify-center text-sm text-azota-muted">
-        Đang mở Azota-style Editor...
+        Đang mở trình soạn thảo Epiozota...
       </div>
     );
   }
@@ -377,10 +378,7 @@ export default function AzotaStyleEditorPage() {
             className="flex items-center gap-2 text-white hover:opacity-80 shrink-0"
             title="Quay lại"
           >
-            <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
-              <path d="M18 4L31 28H23.5L18 17.5L12.5 28H5L18 4Z" fill="#FFFFFF" />
-              <circle cx="18" cy="26" r="3" fill="#f97316" />
-            </svg>
+            <BrandLogo className="w-8 h-8" boxed />
             <ChevronLeft className="w-4 h-4 text-azota-muted" />
           </Link>
           <input
@@ -771,7 +769,7 @@ export default function AzotaStyleEditorPage() {
 
         {/* RIGHT PANE: Either Tổng quan đề (Thẻ mode) OR CodeMirror 6 DSL Editor (Mã mode) */}
         {viewMode === "cards" ? (
-          <aside className="overflow-y-auto p-4 bg-[#141b29]">
+          <aside className="overflow-y-auto p-4 bg-azota-canvasDeep">
             <div className="rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4 sticky top-0 shadow-card">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -835,7 +833,7 @@ export default function AzotaStyleEditorPage() {
             </div>
           </aside>
         ) : (
-          <section className="flex flex-col min-h-0 relative bg-[#141b29]">
+          <section className="flex flex-col min-h-0 relative bg-azota-canvasDeep">
             <div className="flex-1 min-h-0">
               <DslCodeEditor
                 ref={editorRef}

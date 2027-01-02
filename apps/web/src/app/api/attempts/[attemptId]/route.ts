@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
+import { loadExamByIdOrCode } from "@/lib/exam/exams";
 import { DEFAULT_EXAM_CONFIG, type ExamOnlineConfig } from "@/lib/types";
 
 export async function GET(
@@ -65,6 +66,19 @@ export async function GET(
         explanation_text: "",
       }));
 
+  const startedMs = row.started_at ? new Date(String(row.started_at)).getTime() : NaN;
+  const submittedMs = row.submitted_at ? new Date(String(row.submitted_at)).getTime() : NaN;
+  const durationSeconds =
+    Number.isFinite(startedMs) && Number.isFinite(submittedMs) && submittedMs >= startedMs
+      ? Math.max(0, Math.round((submittedMs - startedMs) / 1000))
+      : null;
+
+  const correctCount = rawDetails.filter((d) => d.is_correct === true).length;
+  const totalQuestions = Number(row.total_questions || rawDetails.length);
+
+  // Never include answer keys inside groups so hide_answer_for_wrong stays enforced
+  const examData = canShowAnswers ? loadExamByIdOrCode(row.exam_id as string, false) : null;
+
   return NextResponse.json({
     attempt: {
       id: row.id,
@@ -77,6 +91,11 @@ export async function GET(
       can_show_score: canShowScore,
       can_show_answers: canShowAnswers,
       hide_answer_for_wrong: Boolean(cfg.hide_answer_for_wrong),
+      duration_seconds: durationSeconds,
+      correct_count: correctCount,
+      total_questions: totalQuestions,
+      reset_numbering_per_group: Boolean(cfg.reset_numbering_per_group),
+      groups: examData?.groups ?? [],
       violation_count: row.violation_count || 0,
       violation_log: isOwner ? JSON.parse((row.violation_log_json as string) || "[]") : undefined,
       started_at: row.started_at,

@@ -1,10 +1,28 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, CheckCircle2, EyeOff, HelpCircle, Lock, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Clock,
+  EyeOff,
+  HelpCircle,
+  Lock,
+  RotateCcw,
+  User,
+  X,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { AppShell } from "@/components/layout/AppShell";
+import type { GroupDTO, QuestionDTO } from "@/lib/types";
 
 interface GradeDetail {
   question_id: string;
@@ -29,16 +47,66 @@ interface AttemptData {
   max_score: number;
   can_show_score: boolean;
   can_show_answers: boolean;
+  duration_seconds: number | null;
+  correct_count: number;
+  total_questions: number;
+  reset_numbering_per_group: boolean;
+  groups: GroupDTO[];
   violation_count: number;
   submitted_at: string;
   details: GradeDetail[];
   is_owner: boolean;
 }
 
+type AnswerFilter = "all" | "correct" | "wrong" | "unanswered";
+
+function formatDurationVi(sec: number | null): string {
+  if (sec === null || !Number.isFinite(sec) || sec < 0) return "Chưa rõ";
+  const mins = Math.floor(sec / 60);
+  const rem = sec % 60;
+  if (mins === 0) return `${rem} giây`;
+  return `${mins} phút ${rem} giây`;
+}
+
+function toRoman(num: number): string {
+  const pairs: Array<[number, string]> = [
+    [10, "X"],
+    [9, "IX"],
+    [5, "V"],
+    [4, "IV"],
+    [1, "I"],
+  ];
+  let n = Math.max(1, num);
+  let out = "";
+  for (const [val, sym] of pairs) {
+    while (n >= val) {
+      out += sym;
+      n -= val;
+    }
+  }
+  return out;
+}
+
+function isDetailUnanswered(d?: GradeDetail): boolean {
+  if (!d) return true;
+  if (d.type === "mcq") return !d.user_answer;
+  if (d.type === "true_false") {
+    const obj = (d.user_answer && typeof d.user_answer === "object"
+      ? (d.user_answer as Record<string, unknown>)
+      : {}) as Record<string, unknown>;
+    return !Object.values(obj).some((v) => v === true || v === false);
+  }
+  return !(typeof d.user_answer === "string" && d.user_answer.trim().length > 0);
+}
+
 export default function ResultPage() {
   const params = useParams<{ code: string; attemptId: string }>();
   const [attempt, setAttempt] = useState<AttemptData | null>(null);
   const [error, setError] = useState("");
+  const [viewMode, setViewMode] = useState<"summary" | "answers">("summary");
+  const [filter, setFilter] = useState<AnswerFilter>("all");
+  const [activeGroupIdx, setActiveGroupIdx] = useState(0);
+  const [expandedGroupBanner, setExpandedGroupBanner] = useState(false);
 
   useEffect(() => {
     fetch(`/api/attempts/${params.attemptId}`)
@@ -50,133 +118,546 @@ export default function ResultPage() {
       .catch((e) => setError(e.message));
   }, [params.attemptId]);
 
-  const ratio =
-    attempt && attempt.score !== null && attempt.max_score > 0
-      ? Math.round((attempt.score / attempt.max_score) * 100)
-      : 0;
+  const detailById = useMemo(() => {
+    const map = new Map<string, GradeDetail>();
+    if (attempt) {
+      for (const d of attempt.details) map.set(d.question_id, d);
+    }
+    return map;
+  }, [attempt]);
+
+  const groupMeta = useMemo(() => {
+    if (!attempt || !attempt.groups?.length) return [];
+    let running = 0;
+    return attempt.groups.map((g, gIdx) => {
+      const numbers = g.questions.map((_, qi) => {
+        running += 1;
+        return attempt.reset_numbering_per_group ? qi + 1 : running;
+      });
+      const startNum = numbers[0] ?? 1;
+      const endNum = numbers[numbers.length - 1] ?? startNum;
+      return {
+        group: g,
+        index: gIdx,
+        roman: toRoman(gIdx + 1),
+        rangeLabel: startNum === endNum ? `Câu ${startNum}` : `Câu ${startNum} - ${endNum}`,
+        numbers,
+      };
+    });
+  }, [attempt]);
+
+  const counts = useMemo(() => {
+    if (!attempt) return { all: 0, correct: 0, wrong: 0, unanswered: 0 };
+    let correct = 0;
+    let wrong = 0;
+    let unanswered = 0;
+    for (const d of attempt.details) {
+      if (isDetailUnanswered(d)) unanswered += 1;
+      else if (d.is_correct === true) correct += 1;
+      else if (d.is_correct === false) wrong += 1;
+    }
+    return { all: attempt.details.length, correct, wrong, unanswered };
+  }, [attempt]);
+
+  useEffect(() => {
+    if (viewMode !== "answers" || !groupMeta.length) return;
+    const onScroll = () => {
+      const threshold = 150;
+      let current = 0;
+      for (let i = 0; i < groupMeta.length; i++) {
+        const el = document.getElementById(`ans-g-${groupMeta[i].group.id}`);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= threshold) current = i;
+      }
+      setActiveGroupIdx((prev) => {
+        if (prev !== current) setExpandedGroupBanner(false);
+        return current;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [viewMode, groupMeta]);
+
+  const matchesFilter = (d?: GradeDetail): boolean => {
+    if (filter === "all") return true;
+    if (filter === "unanswered") return isDetailUnanswered(d);
+    if (filter === "correct") return d?.is_correct === true;
+    if (filter === "wrong") return d?.is_correct === false && !isDetailUnanswered(d);
+    return true;
+  };
+
+  const renderMcqReview = (q: QuestionDTO, d?: GradeDetail) => {
+    const userChoice = typeof d?.user_answer === "string" ? d.user_answer : null;
+    const expectedKey = typeof d?.expected === "string" ? d.expected : null;
+    const isCorrect = d?.is_correct === true;
+    const isHidden = Boolean(d?.answer_hidden_for_retry);
+    const shortOpts = q.options.every((o) => (o.text || "").length < 48);
+
+    return (
+      <div className="space-y-4">
+        <div className={`grid gap-2.5 ${shortOpts ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+          {q.options.map((opt, optIdx) => {
+            const isUserPick = userChoice === opt.key;
+            const isExpected = !isHidden && expectedKey === opt.key;
+            let optCls = "text-azota-text";
+            if (isExpected && !isUserPick) optCls = "text-emerald-600 dark:text-emerald-400 font-medium";
+            if (isUserPick && isCorrect) optCls = "text-emerald-600 dark:text-emerald-400 font-semibold";
+            if (isUserPick && d?.is_correct === false) optCls = "text-rose-600 dark:text-rose-400 font-semibold";
+            return (
+              <div key={`${opt.key}-${optIdx}`} className={`text-[14px] leading-snug ${optCls}`}>
+                <span className="font-bold mr-1.5">{opt.key}.</span>
+                <RichSegments segments={opt.segments} fallbackText={opt.text} />
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          {isHidden ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-300">
+              <EyeOff className="w-3.5 h-3.5" /> Đã ẩn đáp án đúng để tự làm lại
+            </span>
+          ) : expectedKey ? (
+            <span
+              className={`text-xs sm:text-sm font-bold ${
+                isCorrect ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              Đáp án đúng: {expectedKey}
+            </span>
+          ) : null}
+
+          <div
+            className={`inline-flex items-center gap-3 px-4 py-2 rounded-lg border bg-azota-card text-xs sm:text-sm font-semibold ${
+              isCorrect
+                ? "border-emerald-500"
+                : d?.is_correct === false
+                ? "border-rose-500"
+                : "border-azota-border"
+            }`}
+          >
+            {q.options.map((opt) => {
+              const picked = userChoice === opt.key;
+              return (
+                <span
+                  key={opt.key}
+                  className="inline-flex items-center gap-1 text-azota-text"
+                >
+                  {picked && isCorrect && (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  )}
+                  {picked && d?.is_correct === false && (
+                    <X className="w-4 h-4 text-rose-500 stroke-[2.5] shrink-0" />
+                  )}
+                  <span>{opt.key}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTrueFalseReview = (q: QuestionDTO, d?: GradeDetail) => {
+    const userMap = (d?.user_answer && typeof d.user_answer === "object"
+      ? (d.user_answer as Record<string, boolean>)
+      : {}) as Record<string, boolean>;
+    const expectedMap = (d?.expected && typeof d.expected === "object"
+      ? (d.expected as Record<string, boolean | null>)
+      : {}) as Record<string, boolean | null>;
+    const isHidden = Boolean(d?.answer_hidden_for_retry);
+
+    return (
+      <div className="space-y-2">
+        {q.sub_items.map((si) => {
+          const picked = userMap[si.key];
+          const exp = isHidden ? null : expectedMap[si.key];
+          const right = exp !== null && exp !== undefined && picked === exp;
+          const wrong = exp !== null && exp !== undefined && picked !== undefined && picked !== exp;
+          return (
+            <div
+              key={si.key}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-azota-borderSubtle bg-azota-canvas/40 px-3.5 py-2.5 text-[13px]"
+            >
+              <div className="text-azota-text min-w-0 flex-1">
+                <span className="font-semibold mr-1.5">{si.key})</span>
+                <RichSegments segments={si.segments} fallbackText={si.text} />
+              </div>
+              <div className="flex items-center gap-2 shrink-0 text-xs">
+                <span
+                  className={`px-2 py-0.5 rounded-full font-medium ${
+                    right
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                      : wrong
+                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                      : "bg-azota-pill text-azota-muted"
+                  }`}
+                >
+                  Bạn chọn: {picked === true ? "Đúng" : picked === false ? "Sai" : "Bỏ trống"}
+                </span>
+                {!isHidden && exp !== null && exp !== undefined && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    ĐA: {exp ? "Đúng" : "Sai"}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderTextReview = (d?: GradeDetail) => {
+    const userText = typeof d?.user_answer === "string" ? d.user_answer : "";
+    const isHidden = Boolean(d?.answer_hidden_for_retry);
+    const expList = Array.isArray(d?.expected)
+      ? d!.expected.map(String)
+      : typeof d?.expected === "string"
+      ? [d.expected]
+      : [];
+
+    return (
+      <div className="space-y-2 text-xs sm:text-sm">
+        <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3">
+          <div className="text-[11px] font-semibold text-azota-muted mb-1">Bài làm của bạn</div>
+          <div className="text-azota-text whitespace-pre-wrap">
+            {userText.trim() ? userText : <span className="italic text-azota-muted">Chưa trả lời</span>}
+          </div>
+        </div>
+        {isHidden ? (
+          <div className="text-xs text-amber-600 dark:text-amber-300 inline-flex items-center gap-1">
+            <EyeOff className="w-3.5 h-3.5" /> Đã ẩn đáp án đúng để tự làm lại
+          </div>
+        ) : expList.length > 0 ? (
+          <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-3">
+            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mb-0.5">
+              Đáp án đúng
+            </div>
+            <div className="font-semibold text-emerald-700 dark:text-emerald-300">
+              {expList.join(" | ")}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  const activeGroupMeta = groupMeta[activeGroupIdx];
 
   return (
-    <AppShell backHref={`/exam/${params.code}`} backLabel="Trang đề thi">
-      <div className="max-w-3xl mx-auto px-6 py-10 space-y-6">
+    <AppShell backHref={`/exam/${params.code}`} backLabel="Quay lại">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         {error ? (
-          <div className="rounded-xl bg-azota-card border border-azota-border p-8 text-center text-rose-300 text-sm">
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-8 text-center text-rose-500 text-sm shadow-sm">
             {error}
           </div>
         ) : !attempt ? (
           <div className="text-center text-azota-muted text-sm py-12">Đang tải kết quả...</div>
-        ) : (
-          <>
-            <div className="rounded-2xl bg-azota-card border border-azota-border p-8 text-center space-y-4">
-              <div className="text-xs uppercase tracking-wider text-azota-muted">
-                Kết quả bài làm
-              </div>
-              <h1 className="text-xl font-bold text-white">{attempt.exam_title}</h1>
-              <div className="text-sm text-slate-300">
-                Thí sinh: <strong className="text-white">{attempt.participant_name}</strong>
-              </div>
+        ) : viewMode === "summary" ? (
+          <div className="max-w-[560px] mx-auto space-y-4">
+            <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle shadow-md overflow-hidden">
+              <div className="p-7 text-center space-y-3 border-b border-azota-borderSubtle">
+                <h1 className="text-[17px] font-bold text-azota-text">
+                  Bài làm của bạn đã được gửi đi
+                </h1>
 
-              {attempt.can_show_score && attempt.score !== null ? (
-                <>
-                  <div className="inline-flex items-baseline gap-1 px-6 py-4 rounded-2xl bg-azota-canvas border border-azota-border">
-                    <span className="text-4xl font-bold text-azota-orange">{attempt.score}</span>
-                    <span className="text-lg text-azota-muted">/ {attempt.max_score}</span>
+                {attempt.can_show_score && attempt.score !== null ? (
+                  <div className="flex items-baseline justify-center gap-2 pt-1">
+                    <span className="text-sm text-azota-muted">Điểm của bạn:</span>
+                    <span className="text-3xl font-bold text-azota-text tracking-tight">
+                      {attempt.score}/{attempt.max_score}
+                    </span>
                   </div>
-                  <div className="text-xs text-azota-muted">
-                    Đạt {ratio}% · Nộp lúc {new Date(attempt.submitted_at).toLocaleString("vi-VN")}
+                ) : (
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-azota-canvas border border-azota-border text-xs text-azota-muted">
+                    <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span>Chủ đề hiện chưa mở xem điểm.</span>
                   </div>
-                </>
-              ) : (
-                <div className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-azota-canvas border border-azota-border text-sm text-slate-300">
-                  <Lock className="w-4 h-4 text-amber-300" />
-                  <span>Bài đã nộp thành công. Chủ đề hiện chưa mở xem điểm.</span>
-                </div>
-              )}
+                )}
 
-              {attempt.violation_count > 0 && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  Ghi nhận rời màn hình: {attempt.violation_count} lần
-                </div>
-              )}
+                {attempt.violation_count > 0 && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-xs">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    Ghi nhận rời màn hình: {attempt.violation_count} lần
+                  </div>
+                )}
+              </div>
 
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
-                <Link
-                  href={`/exam/${attempt.exam_code}/take`}
-                  className="h-10 px-5 rounded-lg bg-azota-orange hover:bg-azota-orangeHover text-sm font-semibold text-white inline-flex items-center"
-                >
-                  Làm lại
-                </Link>
-                <Link
-                  href="/history"
-                  className="h-10 px-5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white inline-flex items-center gap-1.5"
-                >
-                  <ArrowLeft className="w-4 h-4" /> Lịch sử làm bài
-                </Link>
+              <div className="p-7 space-y-5">
+                <div className="text-center text-sm font-bold text-azota-text">
+                  {attempt.exam_title}
+                </div>
+
+                <div className="space-y-3.5 text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="inline-flex items-center gap-2.5 text-azota-muted">
+                      <User className="w-4 h-4" />
+                      Thí sinh
+                    </span>
+                    <span className="font-bold text-azota-text">{attempt.participant_name}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="inline-flex items-center gap-2.5 text-azota-muted">
+                      <Clock className="w-4 h-4" />
+                      Thời gian làm bài
+                    </span>
+                    <span className="font-bold text-azota-text">
+                      {formatDurationVi(attempt.duration_seconds)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="inline-flex items-center gap-2.5 text-azota-muted">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Số câu đúng
+                    </span>
+                    <span className="font-bold text-azota-text">
+                      {attempt.correct_count}/{attempt.total_questions}
+                    </span>
+                  </div>
+                </div>
+
+                {attempt.can_show_answers ? (
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("answers")}
+                    className="w-full h-11 rounded-lg border border-blue-600 bg-azota-card hover:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-sm flex items-center justify-center gap-1.5 transition"
+                  >
+                    <span>Xem đáp án</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 text-center text-xs text-azota-muted">
+                    Đáp án và lời giải chi tiết hiện đang được ẩn theo cấu hình của đề thi.
+                  </div>
+                )}
               </div>
             </div>
 
-            {attempt.can_show_answers ? (
-              <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-3">
-                <h2 className="text-sm font-semibold text-white">Chi tiết từng câu</h2>
-                <div className="divide-y divide-azota-borderSubtle">
-                  {attempt.details.map((d, i) => (
-                    <div key={d.question_id} className="py-3 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                        <div className="flex items-center gap-2.5">
-                          {d.is_correct === true ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                          ) : d.is_correct === false ? (
-                            <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
-                          ) : (
-                            <HelpCircle className="w-4 h-4 text-amber-300 shrink-0" />
-                          )}
-                          <span className="font-medium text-white">Câu {i + 1}</span>
-                          <span className="text-xs text-azota-muted uppercase">
-                            {d.type === "true_false"
-                              ? `Đ/S (${d.correct_sub_count ?? 0}/${d.total_sub_count ?? 4} ý)`
-                              : d.type === "short_answer"
-                              ? "Trả lời ngắn"
-                              : d.type === "essay"
-                              ? "Tự luận"
-                              : "MCQ"}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-300 flex flex-wrap items-center gap-3">
-                          {d.answer_hidden_for_retry ? (
-                            <span className="inline-flex items-center gap-1 text-amber-300">
-                              <EyeOff className="w-3.5 h-3.5" /> Đã ẩn đáp án đúng để tự làm lại
-                            </span>
-                          ) : (
-                            d.expected !== null &&
-                            d.expected !== undefined &&
-                            typeof d.expected !== "object" && (
-                              <span>
-                                ĐA đúng: <strong className="text-emerald-300">{String(d.expected)}</strong>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link
+                href={`/exam/${attempt.exam_code}/take`}
+                className="h-10 px-5 rounded-lg bg-azota-orange hover:bg-azota-orangeHover text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition"
+                style={{ color: "#ffffff" }}
+              >
+                <RotateCcw className="w-4 h-4" style={{ color: "#ffffff" }} />
+                <span style={{ color: "#ffffff" }}>Làm lại</span>
+              </Link>
+              <Link
+                href="/history"
+                className="h-10 px-5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-text inline-flex items-center gap-1.5 shadow-sm transition"
+              >
+                <ArrowLeft className="w-4 h-4" /> Lịch sử làm bài
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-azota-card border border-azota-borderSubtle p-3.5 shadow-sm">
+              <button
+                type="button"
+                onClick={() => setViewMode("summary")}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Quay lại kết quả</span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "all", label: `Tất cả (${counts.all})` },
+                    { key: "correct", label: `Đúng (${counts.correct})` },
+                    { key: "wrong", label: `Sai (${counts.wrong})` },
+                    { key: "unanswered", label: `Chưa làm (${counts.unanswered})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setFilter(item.key)}
+                    className={`h-8 px-3 rounded-full text-xs font-medium border transition ${
+                      filter === item.key
+                        ? "bg-[#1D4ED8] border-[#1D4ED8]"
+                        : "bg-azota-canvas border-azota-borderSubtle text-azota-text hover:border-blue-400"
+                    }`}
+                    style={filter === item.key ? { color: "#ffffff" } : undefined}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {attempt.can_show_score && attempt.score !== null && (
+                <div className="text-xs font-bold text-azota-text">
+                  Điểm: <span className="text-azota-orange">{attempt.score}/{attempt.max_score}</span>
+                </div>
+              )}
+            </div>
+
+            {activeGroupMeta && (
+              <div className="sticky top-[62px] z-20 rounded-xl bg-azota-card border border-azota-borderSubtle border-l-4 border-l-azota-blue shadow-sm px-4 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-300 text-xs font-bold">
+                      Nhóm {activeGroupMeta.roman}
+                    </span>
+                    <span className="shrink-0 text-xs font-semibold text-azota-muted">
+                      {activeGroupMeta.rangeLabel}
+                    </span>
+                    <span className="text-xs text-azota-text truncate">
+                      {activeGroupMeta.group.subtitle || activeGroupMeta.group.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedGroupBanner((v) => !v)}
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-blue-600 dark:text-blue-300"
+                    >
+                      <span>{expandedGroupBanner ? "Thu gọn" : "Xem"}</span>
+                      {expandedGroupBanner ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document
+                          .getElementById(`ans-g-${activeGroupMeta.group.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                      title="Lên đầu nhóm"
+                      className="w-7 h-7 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-borderSubtle inline-flex items-center justify-center text-azota-muted hover:text-azota-text"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                {expandedGroupBanner && (
+                  <div className="mt-3 pt-3 border-t border-azota-borderSubtle space-y-2 text-xs text-azota-text">
+                    <div className="font-bold text-sm">{activeGroupMeta.group.title}</div>
+                    {activeGroupMeta.group.subtitle && (
+                      <div className="italic text-azota-muted">{activeGroupMeta.group.subtitle}</div>
+                    )}
+                    {activeGroupMeta.group.passage_text && (
+                      <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 whitespace-pre-wrap max-h-56 overflow-y-auto">
+                        <RichSegments
+                          segments={activeGroupMeta.group.passage_segments}
+                          fallbackText={activeGroupMeta.group.passage_text}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {groupMeta.length > 0 ? (
+              <div className="space-y-4">
+                {groupMeta.map(({ group: g, numbers }) => {
+                  const visibleQuestions = g.questions
+                    .map((q, qi) => ({ q, num: numbers[qi], d: detailById.get(q.id) }))
+                    .filter((item) => matchesFilter(item.d));
+                  if (visibleQuestions.length === 0) return null;
+
+                  return (
+                    <div key={g.id} id={`ans-g-${g.id}`} className="space-y-4 scroll-mt-[126px]">
+                      {visibleQuestions.map(({ q, num, d }) => (
+                        <article
+                          key={q.id}
+                          className="rounded-xl bg-azota-card border border-azota-borderSubtle p-5 space-y-4 shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[15px] text-azota-text">Câu {num}</span>
+                              <span className="px-2 py-0.5 rounded bg-azota-canvas border border-azota-borderSubtle text-[10px] font-mono text-azota-muted">
+                                ID:{q.id.slice(0, 8)}
                               </span>
-                            )
+                            </div>
+                            {d?.earned !== null && d?.earned !== undefined && (
+                              <span
+                                className={`text-xs font-bold ${
+                                  d.is_correct === true
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : d.is_correct === false
+                                    ? "text-rose-600 dark:text-rose-400"
+                                    : "text-blue-600 dark:text-blue-300"
+                                }`}
+                              >
+                                +{d.earned}/{d.max_points}đ
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="text-[14px] leading-relaxed text-azota-text">
+                            <RichSegments segments={q.stem_segments} fallbackText={q.stem_text} />
+                          </div>
+                          {q.stem_tables?.map((tbl, ti) => (
+                            <RichTableView key={ti} table={tbl} />
+                          ))}
+
+                          {q.type === "mcq"
+                            ? renderMcqReview(q, d)
+                            : q.type === "true_false"
+                            ? renderTrueFalseReview(q, d)
+                            : renderTextReview(d)}
+
+                          {d?.explanation_text && (
+                            <div className="rounded-lg bg-blue-500/10 border border-blue-500/20 p-3 text-xs text-azota-text">
+                              <strong className="text-blue-600 dark:text-blue-300">Lời giải: </strong>
+                              {d.explanation_text}
+                            </div>
                           )}
+                        </article>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle p-6 space-y-3 shadow-sm">
+                <h2 className="text-sm font-semibold text-azota-text">Chi tiết từng câu</h2>
+                <div className="divide-y divide-azota-borderSubtle">
+                  {attempt.details
+                    .map((d, idx) => ({ d, idx }))
+                    .filter((item) => matchesFilter(item.d))
+                    .map(({ d, idx }) => (
+                      <div key={d.question_id} className="py-3 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                          <div className="flex items-center gap-2.5">
+                            {d.is_correct === true ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                            ) : d.is_correct === false ? (
+                              <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                            ) : (
+                              <HelpCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                            )}
+                            <span className="font-medium text-azota-text">Câu {idx + 1}</span>
+                          </div>
                           {d.earned !== null && (
-                            <span className="font-semibold text-blue-300">
+                            <span className="text-xs font-semibold text-blue-600 dark:text-blue-300">
                               +{d.earned}/{d.max_points}đ
                             </span>
                           )}
                         </div>
+                        {d.explanation_text && (
+                          <div className="pl-6 text-xs text-azota-muted">
+                            <strong>Lời giải:</strong> {d.explanation_text}
+                          </div>
+                        )}
                       </div>
-                      {d.explanation_text && (
-                        <div className="pl-6 text-xs text-blue-200/90">
-                          <strong>Lời giải:</strong> {d.explanation_text}
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    ))}
                 </div>
               </div>
-            ) : (
-              <div className="rounded-xl bg-azota-card border border-azota-border p-5 text-center text-xs text-azota-muted">
-                Đáp án và lời giải chi tiết hiện đang được ẩn theo cấu hình của đề thi.
-              </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </AppShell>
