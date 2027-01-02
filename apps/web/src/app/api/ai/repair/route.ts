@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { getParserBaseUrl } from "@/lib/exams";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getDb } from "@/lib/db/sqlite";
+import { getParserBaseUrl } from "@/lib/exam/exams";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();

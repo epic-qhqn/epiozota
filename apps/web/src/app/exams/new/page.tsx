@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
-import { DSL_TEMPLATES } from "@/lib/dsl";
+import { AppShell } from "@/components/layout/AppShell";
+import { DSL_TEMPLATES } from "@/lib/exam/dsl";
 import type { GroupDTO, MediaAsset, PrecheckIssue, RichTable } from "@/lib/types";
 
 interface ParsedExamSection {
@@ -35,7 +35,7 @@ interface ParsedExamSection {
 interface ParseResult {
   filename: string;
   file_hash: string;
-  file_type: "docx" | "pdf";
+  file_type: "docx" | "pdf" | "xlsx";
   detected_answer_mode: string;
   has_het_marker: boolean;
   has_answer_section: boolean;
@@ -219,7 +219,7 @@ export default function NewExamPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `epizota-${tpl.id}.txt`;
+    a.download = `epiozota-${tpl.id}.txt`;
     a.click();
     URL.revokeObjectURL(url);
     setShowSamples(false);
@@ -254,9 +254,9 @@ export default function NewExamPage() {
                 const f = e.dataTransfer.files?.[0];
                 if (f) handleFile(f);
               }}
-              className={`min-h-[420px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-10 text-center transition ${
+              className={`min-h-[430px] rounded-3xl border-2 border-dashed flex flex-col items-center justify-center p-10 text-center transition ${
                 dragging
-                  ? "border-azota-blue bg-azota-blue/10"
+                  ? "border-azota-purple bg-azota-purple/10 shadow-glowPurple scale-[1.005]"
                   : "border-azota-border bg-azota-card"
               }`}
             >
@@ -267,19 +267,19 @@ export default function NewExamPage() {
                     Đang bóc tách câu hỏi, bảng biểu, ảnh và công thức...
                   </div>
                   <div className="text-xs text-azota-muted">
-                    Xử lý nội bộ bằng OOXML/PyMuPDF — 0 tốn quota AI.
+                    Xử lý nội bộ bằng OOXML/PyMuPDF - 0 tốn quota AI.
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-3 max-w-lg">
-                  <div className="w-14 h-14 rounded-2xl bg-azota-pill border border-azota-border flex items-center justify-center text-blue-400">
+                  <div className="w-16 h-16 rounded-2xl bg-azota-purple/15 border border-azota-purple/30 flex items-center justify-center text-purple-300">
                     <UploadCloud className="w-7 h-7" />
                   </div>
                   <div className="text-lg font-semibold text-white">
                     Kéo thả file vào đây hoặc chọn từ máy
                   </div>
                   <div className="text-xs text-azota-muted leading-relaxed">
-                    <span className="text-slate-200 font-medium">.docx · .pdf</span> — Tự nhận diện
+                    <span className="text-slate-200 font-medium">.docx · .pdf · .xlsx</span> - Tự nhận diện
                     bảng đáp án 1×4 / 2×2, bảng Đúng/Sai 5×3, bảng dữ liệu, highlight vàng, gạch
                     chân, chữ đỏ, <code className="text-slate-300">HẾT</code> + bảng đáp án, ảnh
                     DrawingML &amp; VML, công thức Word OMML / LaTeX.
@@ -294,19 +294,19 @@ export default function NewExamPage() {
                       <button
                         type="button"
                         onClick={() => setShowSamples((v) => !v)}
-                        className="inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-white transition"
+                        className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-azota-canvas hover:bg-azota-pill border border-azota-border text-sm font-medium text-white transition"
                       >
                         <FileText className="w-4 h-4 text-azota-muted" />
                         <span>File mẫu</span>
                         <ChevronDown className="w-4 h-4 text-azota-muted" />
                       </button>
                       {showSamples && (
-                        <div className="absolute left-0 mt-2 w-60 rounded-xl bg-azota-canvas border border-azota-border shadow-2xl py-1.5 z-20 text-left">
+                        <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-azota-canvas border border-azota-border shadow-2xl p-1.5 z-20 text-left space-y-0.5">
                           {DSL_TEMPLATES.map((tpl) => (
                             <button
                               key={tpl.id}
                               onClick={() => handleCreateVisual(tpl.content, tpl.label)}
-                              className="w-full flex items-center justify-between px-3.5 py-2 text-xs text-slate-200 hover:bg-azota-cardHover"
+                              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-azota-cardHover"
                             >
                               <span>Mở {tpl.label}</span>
                               <span
@@ -314,7 +314,7 @@ export default function NewExamPage() {
                                   e.stopPropagation();
                                   downloadSampleTxt(tpl);
                                 }}
-                                className="text-blue-400 hover:underline ml-2"
+                                className="text-purple-300 hover:underline ml-2"
                               >
                                 Tải .txt
                               </span>
@@ -324,12 +324,12 @@ export default function NewExamPage() {
                       )}
                     </div>
 
-                    <label className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-sm font-semibold text-white cursor-pointer transition">
+                    <label className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-sm font-semibold text-white cursor-pointer shadow-glowPurple transition">
                       <UploadCloud className="w-4 h-4" />
                       <span>Chọn file</span>
                       <input
                         type="file"
-                        accept=".docx,.pdf"
+                        accept=".docx,.pdf,.xlsx"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
@@ -343,8 +343,17 @@ export default function NewExamPage() {
             </div>
 
             {error && (
-              <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-4 py-3 text-sm text-rose-200">
-                {error}
+              <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-3 text-sm text-rose-200 flex flex-wrap items-center justify-between gap-3">
+                <span>{error}</span>
+                {error.toLowerCase().includes("đăng nhập") && (
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event("epiozota:open-auth"))}
+                    className="h-8 px-3.5 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white shrink-0"
+                  >
+                    Đăng nhập ngay
+                  </button>
+                )}
               </div>
             )}
 
@@ -507,15 +516,30 @@ export default function NewExamPage() {
                 <div className="text-sm font-medium text-white">Tạo đề trống nhanh</div>
               </button>
 
-              <div className="flex items-center gap-3 px-2.5 py-2.5 rounded-xl opacity-55">
+              <label className="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl hover:bg-azota-cardHover text-left transition cursor-pointer">
                 <span className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                   <FileSpreadsheet className="w-4 h-4" />
                 </span>
                 <div>
-                  <div className="text-sm font-medium text-white">Từ file Excel</div>
-                  <div className="text-[10px] text-azota-muted">Sắp ra mắt</div>
+                  <div className="text-sm font-medium text-white flex items-center gap-1.5">
+                    Từ file Excel
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-semibold">
+                      .xlsx
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-azota-muted">Nhập bảng đáp án mẫu Azota</div>
                 </div>
-              </div>
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
 
               <div className="flex items-center gap-3 px-2.5 py-2.5 rounded-xl opacity-55">
                 <span className="w-8 h-8 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">

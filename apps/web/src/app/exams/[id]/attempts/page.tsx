@@ -1,10 +1,21 @@
 "use client";
 
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Search,
+  Settings2,
+  Trophy,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
+import React, { useEffect, useMemo, useState } from "react";
+import { AppShell } from "@/components/layout/AppShell";
 
 interface AttemptRow {
   id: string;
@@ -21,6 +32,9 @@ export default function ExamAttemptsPage() {
   const [examTitle, setExamTitle] = useState("");
   const [examCode, setExamCode] = useState("");
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"list" | "leaderboard" | "distribution">("list");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     fetch(`/api/exams/${params.id}/attempts`)
@@ -33,29 +47,341 @@ export default function ExamAttemptsPage() {
       .finally(() => setLoading(false));
   }, [params.id]);
 
+  const stats = useMemo(() => {
+    if (attempts.length === 0) {
+      return { count: 0, avg: 0, max: 0, min: 0, totalViolations: 0 };
+    }
+    const scores = attempts.map((a) => Number(a.score ?? 0));
+    const sum = scores.reduce((acc, s) => acc + s, 0);
+    const totalViolations = attempts.reduce((acc, a) => acc + Number(a.violation_count || 0), 0);
+    return {
+      count: attempts.length,
+      avg: Math.round((sum / attempts.length) * 100) / 100,
+      max: Math.max(...scores),
+      min: Math.min(...scores),
+      totalViolations,
+    };
+  }, [attempts]);
+
+  const distribution = useMemo(() => {
+    const labels = ["< 1", "< 2", "< 3", "< 4", "< 5", "< 6", "< 7", "< 8", "< 9", "≤ 10"];
+    const counts = Array(10).fill(0) as number[];
+    let lt1 = 0;
+    let gte5 = 0;
+    const freqMap = new Map<number, number>();
+
+    for (const a of attempts) {
+      const raw = Number(a.score ?? 0);
+      const maxS = Number(a.max_score || 10);
+      const norm = maxS > 0 ? Math.max(0, Math.min(10, (raw / maxS) * 10)) : 0;
+      const rounded = Math.round(norm * 4) / 4;
+      freqMap.set(rounded, (freqMap.get(rounded) || 0) + 1);
+      if (norm < 1) lt1 += 1;
+      if (norm >= 5) gte5 += 1;
+      const idx = norm >= 9 ? 9 : Math.floor(norm);
+      counts[Math.max(0, Math.min(9, idx))] += 1;
+    }
+
+    let modeScore = 0;
+    let modeCount = 0;
+    freqMap.forEach((c, s) => {
+      if (c > modeCount) {
+        modeCount = c;
+        modeScore = s;
+      }
+    });
+
+    const maxBucket = Math.max(1, ...counts);
+    const total = attempts.length || 1;
+    return {
+      buckets: labels.map((label, i) => ({
+        label,
+        count: counts[i],
+        pct: Math.round((counts[i] / total) * 1000) / 10,
+        heightPct: Math.round((counts[i] / maxBucket) * 100),
+      })),
+      lt1,
+      gte5,
+      modeScore,
+      modeCount,
+    };
+  }, [attempts]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const base = q
+      ? attempts.filter((a) => a.participant_name.toLowerCase().includes(q))
+      : attempts;
+    if (tab === "leaderboard") {
+      return [...base].sort((a, b) => {
+        const diff = Number(b.score ?? 0) - Number(a.score ?? 0);
+        if (diff !== 0) return diff;
+        return new Date(a.submitted_at || 0).getTime() - new Date(b.submitted_at || 0).getTime();
+      });
+    }
+    return base;
+  }, [attempts, query, tab]);
+
+  const copyShareLink = () => {
+    if (!examCode) return;
+    navigator.clipboard.writeText(`${window.location.origin}/exam/${examCode}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const exportCsv = () => {
+    if (!filtered.length) return;
+    const rows = [
+      ["STT", "ThiSinh", "Diem", "DiemToiDa", "ThoatManHinh", "NopLuc"].join(","),
+      ...filtered.map((a, idx) =>
+        [
+          idx + 1,
+          `"${(a.participant_name || "").replace(/"/g, '""')}"`,
+          a.score ?? 0,
+          a.max_score,
+          a.violation_count || 0,
+          `"${a.submitted_at ? new Date(a.submitted_at).toLocaleString("vi-VN") : ""}"`,
+        ].join(",")
+      ),
+    ];
+    const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `danh-sach-da-thi-${examCode || "epiozota"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AppShell backHref="/exams" backLabel="Đề thi của tôi">
-      <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
-        <div>
-          <h1 className="text-xl font-bold text-white">Danh sách đã thi</h1>
-          {examTitle && (
-            <p className="text-sm text-azota-muted mt-1">
-              {examTitle} · Mã đề <span className="font-mono text-blue-300">{examCode}</span>
-            </p>
+      <div className="max-w-6xl mx-auto px-6 py-7 space-y-5">
+        {/* Header + quick action bar matching Azota exam-results-list */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-white">
+              Danh sách đã thi ({attempts.length})
+            </h1>
+            {examTitle && (
+              <p className="text-sm text-azota-muted mt-1">
+                {examTitle} - Mã đề{" "}
+                <span className="font-mono text-purple-300">{examCode}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={copyShareLink}
+              disabled={!examCode}
+              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-azota-muted" />
+              )}
+              <span>{copied ? "Đã copy link" : "Copy link"}</span>
+            </button>
+            <Link
+              href={`/exams/${params.id}/settings`}
+              className="h-9 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+            >
+              <Settings2 className="w-3.5 h-3.5 text-azota-muted" />
+              <span>Cài đặt</span>
+            </Link>
+            <button
+              type="button"
+              onClick={exportCsv}
+              disabled={filtered.length === 0}
+              className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white inline-flex items-center gap-1.5 shadow-glowPurple disabled:opacity-40"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Xuất file CSV</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Quick Stats Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+            <div className="text-xs text-azota-muted">Tổng lượt nộp</div>
+            <div className="text-2xl font-bold text-white mt-1">{stats.count}</div>
+          </div>
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+            <div className="text-xs text-azota-muted">Điểm trung bình</div>
+            <div className="text-2xl font-bold text-purple-300 mt-1">{stats.avg}</div>
+          </div>
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+            <div className="text-xs text-azota-muted">Điểm cao nhất</div>
+            <div className="text-2xl font-bold text-emerald-300 mt-1">{stats.max}</div>
+          </div>
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+            <div className="text-xs text-azota-muted">Điểm thấp nhất</div>
+            <div className="text-2xl font-bold text-amber-300 mt-1">{stats.min}</div>
+          </div>
+        </div>
+
+        {/* Tabs + Search */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex rounded-xl bg-azota-card border border-azota-border p-1">
+            <button
+              type="button"
+              onClick={() => setTab("list")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+                tab === "list"
+                  ? "bg-azota-purple text-white shadow-sm"
+                  : "text-azota-muted hover:text-white"
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" /> Danh sách bài làm
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("leaderboard")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+                tab === "leaderboard"
+                  ? "bg-azota-purple text-white shadow-sm"
+                  : "text-azota-muted hover:text-white"
+              }`}
+            >
+              <Trophy className="w-3.5 h-3.5" /> Bảng xếp hạng
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("distribution")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition ${
+                tab === "distribution"
+                  ? "bg-azota-purple text-white shadow-sm"
+                  : "text-azota-muted hover:text-white"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" /> Phổ điểm
+            </button>
+          </div>
+
+          {tab !== "distribution" && (
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-azota-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Tìm theo tên thí sinh..."
+                className="w-full h-9 rounded-xl bg-azota-card border border-azota-border pl-9 pr-3 text-xs text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-purple"
+              />
+            </div>
           )}
         </div>
 
         {loading ? (
           <div className="text-sm text-azota-muted text-center py-12">Đang tải...</div>
-        ) : attempts.length === 0 ? (
-          <div className="rounded-xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
-            Chưa có lượt làm bài nào.
+        ) : tab === "distribution" ? (
+          attempts.length === 0 ? (
+            <div className="rounded-2xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
+              Chưa có dữ liệu bài làm để vẽ phổ điểm.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Extra statistics mirroring Azota /statistic */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+                  <div className="text-xs text-azota-muted">Số thí sinh đạt điểm &lt; 1 (hệ 10)</div>
+                  <div className="text-xl font-bold text-rose-300 mt-1">{distribution.lt1}</div>
+                </div>
+                <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+                  <div className="text-xs text-azota-muted">Số thí sinh đạt điểm ≥ 5 (hệ 10)</div>
+                  <div className="text-xl font-bold text-emerald-300 mt-1">{distribution.gte5}</div>
+                </div>
+                <div className="rounded-2xl bg-azota-card border border-azota-border p-4">
+                  <div className="text-xs text-azota-muted">Mốc điểm phổ biến nhất (Mode)</div>
+                  <div className="text-xl font-bold text-purple-300 mt-1">
+                    {distribution.modeScore} điểm{" "}
+                    <span className="text-xs font-normal text-azota-muted">
+                      ({distribution.modeCount} bài)
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 10-bucket bar chart */}
+              <div className="rounded-3xl bg-azota-card border border-azota-border p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-white">Phổ điểm (quy đổi thang 10)</h2>
+                  <span className="text-xs text-azota-muted">
+                    Điểm TB gốc: <strong className="text-white">{stats.avg}</strong>
+                  </span>
+                </div>
+                <div className="grid grid-cols-10 gap-2 sm:gap-3 items-end h-52 pt-6 pb-2 border-b border-azota-borderSubtle">
+                  {distribution.buckets.map((b) => (
+                    <div key={b.label} className="flex flex-col items-center justify-end h-full gap-1.5">
+                      <span className="text-[11px] font-semibold text-slate-200">{b.count}</span>
+                      <div className="w-full max-w-[44px] flex-1 flex items-end">
+                        <div
+                          className="w-full rounded-t-xl bg-gradient-to-t from-azota-purple to-purple-400 transition-all duration-300"
+                          style={{ height: b.count > 0 ? `${Math.max(8, b.heightPct)}%` : "3px", opacity: b.count > 0 ? 1 : 0.25 }}
+                          title={`${b.label}: ${b.count} bài (${b.pct}%)`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-10 gap-2 sm:gap-3 text-center text-[11px] text-azota-muted font-medium">
+                  {distribution.buckets.map((b) => (
+                    <span key={`lbl-${b.label}`}>{b.label}</span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Frequency table */}
+              <div className="rounded-2xl bg-azota-card border border-azota-border overflow-hidden">
+                <div className="px-4 py-3 border-b border-azota-borderSubtle text-xs font-bold uppercase tracking-wider text-azota-muted">
+                  Bảng tần số
+                </div>
+                <table className="w-full text-xs">
+                  <thead className="bg-azota-rail/50 text-azota-muted">
+                    <tr>
+                      <th className="text-left px-4 py-2.5 w-28">Mốc điểm</th>
+                      <th className="text-center px-3 py-2.5 w-24">Số lượng</th>
+                      <th className="text-center px-3 py-2.5 w-24">Tỉ lệ</th>
+                      <th className="text-left px-4 py-2.5">Biểu đồ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-azota-borderSubtle">
+                    {distribution.buckets.map((b) => (
+                      <tr key={`row-${b.label}`} className="hover:bg-azota-cardHover/40">
+                        <td className="px-4 py-2 font-medium text-white">{b.label}</td>
+                        <td className="px-3 py-2 text-center text-slate-200">{b.count}</td>
+                        <td className="px-3 py-2 text-center text-purple-300">{b.pct}%</td>
+                        <td className="px-4 py-2">
+                          <div className="h-2 rounded-full bg-azota-canvas overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-azota-purple transition-all"
+                              style={{ width: `${b.pct}%` }}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
+            {attempts.length === 0
+              ? "Chưa có lượt làm bài nào."
+              : "Không tìm thấy thí sinh nào khớp từ khóa."}
           </div>
         ) : (
-          <div className="rounded-2xl bg-azota-card border border-azota-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-azota-rail text-xs uppercase text-azota-muted">
+          <div className="rounded-2xl bg-azota-card border border-azota-border overflow-x-auto shadow-card">
+            <table className="w-full text-sm min-w-[680px]">
+              <thead className="bg-azota-rail/60 text-xs uppercase text-azota-muted">
                 <tr>
+                  <th className="text-center px-3 py-3 w-16">
+                    {tab === "leaderboard" ? "Hạng" : "STT"}
+                  </th>
                   <th className="text-left px-4 py-3">Thí sinh</th>
                   <th className="text-center px-3 py-3">Điểm</th>
                   <th className="text-center px-3 py-3">Thoát màn hình</th>
@@ -64,34 +390,51 @@ export default function ExamAttemptsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-azota-borderSubtle">
-                {attempts.map((a) => (
-                  <tr key={a.id} className="hover:bg-azota-cardHover/50">
-                    <td className="px-4 py-3 font-medium text-white">{a.participant_name}</td>
-                    <td className="px-3 py-3 text-center font-bold text-azota-orange">
-                      {a.score ?? 0} / {a.max_score}
-                    </td>
-                    <td className="px-3 py-3 text-center">
-                      {a.violation_count > 0 ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs">
-                          <AlertTriangle className="w-3 h-3" /> {a.violation_count} lần
+                {filtered.map((a, idx) => {
+                  const rankBadge =
+                    tab === "leaderboard" && idx === 0
+                      ? "bg-amber-400/20 text-amber-300 border-amber-400/40"
+                      : tab === "leaderboard" && idx === 1
+                      ? "bg-slate-300/20 text-slate-200 border-slate-300/40"
+                      : tab === "leaderboard" && idx === 2
+                      ? "bg-orange-400/20 text-orange-300 border-orange-400/40"
+                      : "bg-azota-canvas text-azota-muted border-azota-borderSubtle";
+                  return (
+                    <tr key={a.id} className="hover:bg-azota-cardHover/50 transition">
+                      <td className="px-3 py-3 text-center">
+                        <span
+                          className={`inline-flex items-center justify-center min-w-[26px] h-6 px-1.5 rounded-lg border text-xs font-bold ${rankBadge}`}
+                        >
+                          {idx + 1}
                         </span>
-                      ) : (
-                        <span className="text-xs text-emerald-400">0</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-azota-muted">
-                      {a.submitted_at ? new Date(a.submitted_at).toLocaleString("vi-VN") : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/exam/${examCode}/result/${a.id}`}
-                        className="inline-flex items-center gap-1 text-xs text-blue-400 hover:underline"
-                      >
-                        Xem <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-white">{a.participant_name}</td>
+                      <td className="px-3 py-3 text-center font-bold text-amber-300">
+                        {a.score ?? 0} / {a.max_score}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {a.violation_count > 0 ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs">
+                            <AlertTriangle className="w-3 h-3" /> {a.violation_count} lần
+                          </span>
+                        ) : (
+                          <span className="text-xs text-emerald-400">0</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-azota-muted">
+                        {a.submitted_at ? new Date(a.submitted_at).toLocaleString("vi-VN") : "-"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Link
+                          href={`/exam/${examCode}/result/${a.id}`}
+                          className="inline-flex items-center gap-1 text-xs text-purple-300 hover:underline"
+                        >
+                          Xem <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

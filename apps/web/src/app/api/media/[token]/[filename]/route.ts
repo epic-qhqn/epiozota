@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { getUploadsDir } from "@/lib/db";
+import { getUploadsDir } from "@/lib/db/sqlite";
 
 const MIME_MAP: Record<string, string> = {
   ".png": "image/png",

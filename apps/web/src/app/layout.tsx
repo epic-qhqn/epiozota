@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin", "vietnamese"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "Epizota — Tạo & Làm Đề Thi Miễn Phí",
+  title: "Epiozota - Tạo & Làm Đề Thi Miễn Phí",
   description: "Nền tảng tạo đề thi từ Word/PDF và thi trực tuyến dark mode, bất kỳ tài khoản nào cũng tạo được đề.",
 };
 

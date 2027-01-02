@@ -2,9 +2,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getDb, getUploadsDir } from "@/lib/db";
-import { loadExamByIdOrCode } from "@/lib/exams";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getDb, getUploadsDir } from "@/lib/db/sqlite";
+import { loadExamByIdOrCode } from "@/lib/exam/exams";
 
 const ALLOWED_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 

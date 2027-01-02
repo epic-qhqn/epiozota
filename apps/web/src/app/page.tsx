@@ -1,10 +1,29 @@
 "use client";
 
-import { ArrowRight, ClipboardList, FilePlus2, History, QrCode, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Compass,
+  ExternalLink,
+  FilePlus2,
+  FolderDown,
+  HelpCircle,
+  Landmark,
+  ListChecks,
+  MessageSquare,
+  Plus,
+  Sparkles,
+  TrendingUp,
+  Video,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell } from "@/components/layout/AppShell";
+import { StudentHomeDashboard } from "@/components/student/StudentHomeDashboard";
+import type { UserDTO } from "@/lib/types";
 
 interface ExamSummary {
   id: string;
@@ -15,15 +34,21 @@ interface ExamSummary {
   status: string;
   total_questions: number;
   attempt_count: number;
-  owner_name?: string;
 }
 
 export default function HomePage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [publicExams, setPublicExams] = useState<ExamSummary[]>([]);
+  const [user, setUser] = useState<UserDTO | null>(null);
+  const [authLoaded, setAuthLoaded] = useState(false);
 
   useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((d) => setUser(d.user || null))
+      .catch(() => {})
+      .finally(() => setAuthLoaded(true));
     fetch("/api/exams?scope=public")
       .then((r) => r.json())
       .then((d) => setPublicExams(d.exams || []))
@@ -36,110 +61,255 @@ export default function HomePage() {
     router.push(`/exam/${encodeURIComponent(code.trim())}`);
   };
 
+  if (authLoaded && user?.role === "student") {
+    return (
+      <AppShell>
+        <StudentHomeDashboard user={user} />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-6 py-10 space-y-8">
-        {/* Hero / Quick Actions */}
-        <section className="rounded-2xl bg-azota-card border border-azota-border p-7 md:p-9 flex flex-col md:flex-row gap-8 items-start md:items-center justify-between">
-          <div className="space-y-3 max-w-xl">
-            <h1 className="text-2xl md:text-3xl font-bold text-white leading-tight">
-              Tạo đề thi từ Word / PDF miễn phí cho mọi tài khoản
+      <div className="max-w-6xl mx-auto px-6 py-7 space-y-7">
+        {/* Welcome gradient banner dynamically themed by selected color palette */}
+        <section className="epio-hero-banner rounded-2xl px-7 py-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-5 shadow-glowPurple border border-white/15">
+          <div className="space-y-1.5">
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight" style={{ color: "#ffffff" }}>
+              Chào mừng bạn đến với Epiozota
             </h1>
-            <p className="text-sm text-azota-muted leading-relaxed">
-              Bóc tách tự động đề trắc nghiệm, Đúng/Sai, trả lời ngắn, bảng biểu, hình vẽ và công thức.
-              Kiểm tra kỹ trước khi xuất bản, chia sẻ nhanh qua mã đề &amp; QR.
+            <p className="text-sm" style={{ color: "rgba(255,255,255,0.88)" }}>
+              Tạo đề thi từ Word/PDF miễn phí cho mọi tài khoản, tổ chức thi và quản lý kết quả - tất cả ở một nơi.
             </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href="/exams/new"
-                className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-azota-orange hover:bg-azota-orangeHover text-sm font-semibold text-white transition"
-              >
-                <FilePlus2 className="w-4 h-4" />
-                <span>Tạo đề từ file</span>
-              </Link>
-              <Link
-                href="/exams"
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white transition"
-              >
-                <ClipboardList className="w-4 h-4 text-azota-muted" />
-                <span>Đề thi của tôi</span>
-              </Link>
-            </div>
           </div>
-
-          <form
-            onSubmit={handleJoin}
-            className="w-full md:w-[300px] shrink-0 rounded-xl bg-azota-canvas border border-azota-border p-4 space-y-3"
-          >
-            <div className="flex items-center gap-2 text-sm font-medium text-white">
-              <QrCode className="w-4 h-4 text-blue-400" />
-              <span>Vào thi bằng mã đề</span>
-            </div>
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="VD: 0j8b3o"
-              className="w-full h-10 rounded-lg bg-azota-card border border-azota-border px-3 text-sm text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-blue"
-            />
-            <button
-              type="submit"
-              className="w-full h-10 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-sm font-medium text-white inline-flex items-center justify-center gap-1.5 transition"
-            >
-              <span>Mở đề thi</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        </section>
-
-        {/* Published exams */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Đề thi đã xuất bản gần đây</h2>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <form onSubmit={handleJoin} className="flex items-center gap-1.5">
+              <input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="Nhập mã đề thi..."
+                className="h-10 w-36 rounded-xl bg-black/25 border border-white/25 px-3 text-xs placeholder:text-white/70 focus:outline-none focus:border-white/60"
+                style={{ color: "#ffffff" }}
+              />
+              <button
+                type="submit"
+                className="h-10 px-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-medium transition inline-flex items-center gap-1"
+                style={{ color: "#ffffff" }}
+              >
+                <span>Mở đề</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </form>
             <Link
-              href="/history"
-              className="inline-flex items-center gap-1.5 text-xs text-azota-muted hover:text-white"
+              href="/exams/new"
+              className="h-10 px-4 rounded-xl bg-white hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5 shadow transition"
+              style={{ color: "#0f172a" }}
             >
-              <History className="w-3.5 h-3.5" />
-              Lịch sử làm bài
+              <Compass className="w-4 h-4 text-azota-purple" />
+              <span>Tạo đề ngay</span>
             </Link>
           </div>
+        </section>
 
-          {publicExams.length === 0 ? (
-            <div className="rounded-xl bg-azota-card border border-azota-borderSubtle p-8 text-center text-sm text-azota-muted">
-              Chưa có đề thi nào được xuất bản. Hãy{" "}
-              <Link href="/exams/new" className="text-azota-orange hover:underline font-medium">
-                tải lên file đề đầu tiên
-              </Link>{" "}
-              để bắt đầu!
+        {/* Bắt đầu ngay section matching Azota teacher dashboard */}
+        <section className="space-y-3.5">
+          <h2 className="text-sm font-semibold text-white">Bắt đầu ngay</h2>
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 items-stretch">
+            {/* Left 2x2 action cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Link
+                href="/exams/new"
+                className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <span className="w-11 h-11 rounded-xl bg-purple-500/20 border border-purple-400/30 text-purple-300 flex items-center justify-center shrink-0">
+                    <FilePlus2 className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white group-hover:text-purple-200 transition">
+                      Tạo bài tập hoặc đề thi
+                    </div>
+                    <div className="text-xs text-azota-muted truncate">
+                      Từ file Word, PDF hoặc soạn trực tiếp
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+              </Link>
+
+              <Link
+                href="/bank"
+                className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <span className="w-11 h-11 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+                    <Landmark className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white group-hover:text-indigo-200 transition">
+                      Ngân hàng câu hỏi
+                    </div>
+                    <div className="text-xs text-azota-muted truncate">
+                      Quản lý và tạo đề theo ma trận
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+              </Link>
+
+              <Link
+                href="/exams"
+                className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <span className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+                    <FolderDown className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white group-hover:text-emerald-200 transition">
+                      Kho đề thi của tôi
+                    </div>
+                    <div className="text-xs text-azota-muted truncate">
+                      Quản lý thư mục, chia sẻ link &amp; QR
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+              </Link>
+
+              <Link
+                href="/assignments"
+                className="group rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 flex items-center justify-between gap-4 transition shadow-card"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <span className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                    <ListChecks className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white group-hover:text-amber-200 transition">
+                      Bài tập &amp; Luyện tập
+                    </div>
+                    <div className="text-xs text-azota-muted truncate">
+                      Giao bài và xem tiến độ làm bài
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-azota-muted group-hover:text-white shrink-0" />
+              </Link>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+            {/* Right tall card: Khóa học trực tuyến */}
+            <div className="rounded-2xl bg-azota-card border border-azota-border p-5 flex flex-col justify-between gap-4 shadow-card">
+              <div className="space-y-3.5">
+                <div className="flex items-start gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-azota-purple text-white flex items-center justify-center shrink-0">
+                    <BookOpen className="w-5 h-5" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold text-white">Khóa học trực tuyến</div>
+                    <p className="text-xs text-azota-muted mt-0.5 leading-relaxed">
+                      Gom bài giảng, tài liệu và đề kiểm tra thành lộ trình học tập rõ ràng.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 text-[11px] text-slate-300 pt-1">
+                  <div className="flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-azota-muted shrink-0" />
+                    <span>Chương, bài rõ ràng</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Video className="w-3.5 h-3.5 text-azota-muted shrink-0" />
+                    <span>Video, tài liệu, đề</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <CalendarDays className="w-3.5 h-3.5 text-azota-muted shrink-0" />
+                    <span>Giao theo lịch</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-azota-muted shrink-0" />
+                    <span>Theo dõi tiến độ</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-2">
+                <Link
+                  href="/courses"
+                  className="h-9 rounded-xl bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white inline-flex items-center justify-center gap-1 transition"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tạo khóa học
+                </Link>
+                <Link
+                  href="/courses"
+                  className="h-9 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center justify-center transition"
+                >
+                  Khóa học của tôi
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Hỗ trợ section matching Azota teacher dashboard */}
+        <section className="space-y-3.5">
+          <h2 className="text-sm font-semibold text-white">Hỗ trợ</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { href: "/exams/new", icon: HelpCircle, color: "bg-purple-500/20 text-purple-300", title: "Hướng dẫn", desc: "Quy chuẩn file đề .docx / .pdf", ext: false },
+              { href: "/exams/new", icon: Sparkles, color: "bg-indigo-500/20 text-indigo-300", title: "Tính năng mới", desc: "DSL Editor & AI dự phòng rẻ nhất", ext: false },
+              { href: "/history", icon: MessageSquare, color: "bg-emerald-500/20 text-emerald-300", title: "Lịch sử làm bài", desc: "Xem lại điểm và chi tiết câu", ext: false },
+              { href: "/account", icon: ExternalLink, color: "bg-blue-500/20 text-blue-300", title: "Cài đặt tài khoản", desc: "Hồ sơ, mật khẩu, định dạng ngày", ext: false },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.title}
+                  href={item.href}
+                  className="rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-4 flex items-center justify-between gap-3 transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${item.color}`}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white truncate">{item.title}</div>
+                      <div className="text-[11px] text-azota-muted truncate">{item.desc}</div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-azota-muted shrink-0" />
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Published community exams */}
+        {publicExams.length > 0 && (
+          <section className="space-y-3.5">
+            <h2 className="text-sm font-semibold text-white">Đề thi đã xuất bản gần đây</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {publicExams.map((ex) => (
                 <Link
                   key={ex.id}
                   href={`/exam/${ex.code}`}
-                  className="rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 transition flex flex-col gap-3"
+                  className="rounded-2xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-4 space-y-2.5 transition"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="font-semibold text-white line-clamp-2">{ex.title}</div>
-                    <span className="shrink-0 px-2 py-0.5 rounded bg-azota-blue/20 text-blue-300 text-xs font-mono">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-semibold text-sm text-white line-clamp-2">{ex.title}</div>
+                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-200 text-[11px] font-mono">
                       {ex.code}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-azota-muted">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-azota-muted">
                     <span>{ex.total_questions} câu</span>
                     <span>{ex.duration_min} phút</span>
-                    <span>{ex.subject}</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5" />
-                      {ex.attempt_count} lượt
-                    </span>
+                    <span>{ex.attempt_count} lượt</span>
                   </div>
                 </Link>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
       </div>
     </AppShell>
   );

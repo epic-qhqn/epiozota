@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser, hashPassword } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { loadExamByIdOrCode } from "@/lib/exams";
+import { getCurrentUser, hashPassword } from "@/lib/auth/session";
+import { getDb } from "@/lib/db/sqlite";
+import { loadExamByIdOrCode } from "@/lib/exam/exams";
 import {
   DEFAULT_EXAM_CONFIG,
   DEFAULT_GRADING_CONFIG,
@@ -59,6 +59,7 @@ interface UpdateExamBody {
   dsl_text?: string;
   media_manifest?: Record<string, string>;
   tables_manifest?: Record<string, RichTable>;
+  folder_id?: string | null;
   groups?: GroupDTO[];
 }
 
@@ -126,6 +127,25 @@ export async function PATCH(
   const mediaManifest = body.media_manifest !== undefined ? body.media_manifest : existing.media_manifest || {};
   const tablesManifest = body.tables_manifest !== undefined ? body.tables_manifest : existing.tables_manifest || {};
 
+  // Optional folder_id update (null/"" moves exam back to root)
+  let updateFolder = false;
+  let newFolderId: string | null = null;
+  if (body.folder_id !== undefined) {
+    updateFolder = true;
+    const rawFid = (body.folder_id || "").trim();
+    if (rawFid) {
+      const fRow = db
+        .prepare("SELECT id FROM folders WHERE id = ? AND owner_id = ?")
+        .get(rawFid, user.id) as { id: string } | undefined;
+      if (!fRow) {
+        return NextResponse.json({ error: "Không tìm thấy thư mục." }, { status: 404 });
+      }
+      newFolderId = fRow.id;
+    } else {
+      newFolderId = null;
+    }
+  }
+
   db.prepare("BEGIN").run();
   try {
     let totalQ = existing.total_questions;
@@ -182,6 +202,14 @@ export async function PATCH(
         }
       }
       totalQ = qGlobal;
+    }
+
+    if (updateFolder) {
+      db.prepare("UPDATE exams SET folder_id = ?, updated_at = ? WHERE id = ?").run(
+        newFolderId,
+        now,
+        existing.id
+      );
     }
 
     if (updatePw) {

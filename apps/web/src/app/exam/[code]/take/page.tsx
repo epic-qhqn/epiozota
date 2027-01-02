@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  Calculator,
   ChevronLeft,
   Clock,
   Flag,
@@ -16,8 +17,9 @@ import {
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RichSegments, RichTableView } from "@/components/RichContent";
-import { seededShuffle } from "@/lib/shuffle";
+import { RichSegments, RichTableView } from "@/components/exam/RichContent";
+import { FloatingCasioWidget } from "@/components/tools/FloatingCasioWidget";
+import { seededShuffle } from "@/lib/exam/shuffle";
 import type { AttemptAnswerMap, ExamDTO, GroupDTO, QuestionDTO, ViolationLogEntry } from "@/lib/types";
 
 const MATH_SYMBOLS = ["π", "√", "²", "³", "±", "×", "÷", "≤", "≥", "≠", "°", "→", "α", "β", "Δ"];
@@ -57,6 +59,7 @@ export default function ExamTakePage() {
   const [hasTimer, setHasTimer] = useState(true);
   const [zoom, setZoom] = useState(100);
   const [showSidebar, setShowSidebar] = useState(true);
+  const [showCalc, setShowCalc] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -405,6 +408,21 @@ export default function ExamTakePage() {
           </button>
 
           <button
+            type="button"
+            onClick={() => setShowCalc((v) => !v)}
+            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
+              showCalc
+                ? "bg-azota-purple border-azota-purple text-white"
+                : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-white"
+            }`}
+            style={showCalc ? { color: "#ffffff" } : undefined}
+            title="Mở máy tính Casio fx-580VN X online"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Máy tính</span>
+          </button>
+
+          <button
             onClick={toggleFlagCurrent}
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
               activeQId && flagged.has(activeQId)
@@ -528,7 +546,7 @@ export default function ExamTakePage() {
                           const selected = ans?.type === "mcq" && ans.choice === opt.key;
                           return (
                             <button
-                              key={opt.key}
+                              key={`${opt.key}-${optIdx}`}
                               type="button"
                               onClick={() => setMcq(q.id, opt.key)}
                               className="w-full text-left flex items-center gap-3 group"
@@ -559,10 +577,10 @@ export default function ExamTakePage() {
 
                     {q.type === "true_false" && (
                       <div className="space-y-2.5">
-                        {q.sub_items.map((si) => {
+                        {q.sub_items.map((si, siIdx) => {
                           const curVal = ans?.type === "true_false" ? ans.choices[si.key] : undefined;
                           return (
-                            <div key={si.key} className="flex flex-wrap items-center gap-2.5">
+                            <div key={`${si.key}-${siIdx}`} className="flex flex-wrap items-center gap-2.5">
                               <div className="px-3.5 py-2 rounded-lg bg-azota-pill/80 border border-azota-borderSubtle text-[14px] text-slate-100 leading-snug max-w-full">
                                 <span className="font-semibold mr-1.5">{si.key})</span>
                                 <RichSegments segments={si.segments} fallbackText={si.text} />
@@ -678,6 +696,9 @@ export default function ExamTakePage() {
           </aside>
         )}
       </div>
+
+      {/* Floating draggable & minimizable Casio fx-580VN X calculator */}
+      {showCalc && <FloatingCasioWidget onClose={() => setShowCalc(false)} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createSession, getSessionCookieName, getSessionCookieOptions, verifyPassword } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { createSession, getSessionCookieName, getSessionCookieOptions, verifyPassword } from "@/lib/auth/session";
+import { getDb } from "@/lib/db/sqlite";
 
 const LoginSchema = z.object({
   email: z.string().email(),

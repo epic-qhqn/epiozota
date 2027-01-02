@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getDb } from "@/lib/db/sqlite";
 import { DEFAULT_EXAM_CONFIG, type ExamOnlineConfig } from "@/lib/types";
 
 export async function GET(

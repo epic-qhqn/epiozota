@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { generateExamCode, getDb } from "@/lib/db";
-import { serializeGroupsToDsl } from "@/lib/dsl";
+import { getCurrentUser } from "@/lib/auth/session";
+import { generateExamCode, getDb } from "@/lib/db/sqlite";
+import { parseDslToGroups, serializeGroupsToDsl } from "@/lib/exam/dsl";
 import {
   DEFAULT_EXAM_CONFIG,
   DEFAULT_GRADING_CONFIG,
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const rows = db
       .prepare(
         `SELECT e.id, e.code, e.owner_id, e.title, e.subject, e.duration_min, e.status,
-                e.access_mode, e.total_questions, e.created_at, e.updated_at, e.source_filename,
+                e.access_mode, e.total_questions, e.folder_id, e.created_at, e.updated_at, e.source_filename,
                 u.display_name AS owner_name,
                 (SELECT COUNT(*) FROM exam_attempts a WHERE a.exam_id = e.id AND a.status = 'submitted') AS attempt_count
          FROM exams e
@@ -72,6 +72,12 @@ export async function POST(req: Request) {
   if (!user) {
     return NextResponse.json({ error: "Vui lòng đăng nhập để lưu đề thi." }, { status: 401 });
   }
+  if (user.role === "student") {
+    return NextResponse.json(
+      { error: "Tài khoản học sinh không có quyền tạo đề thi." },
+      { status: 403 }
+    );
+  }
 
   try {
     const body = (await req.json()) as SaveExamBody;
@@ -92,11 +98,19 @@ export async function POST(req: Request) {
       },
     };
 
-    const groups = Array.isArray(body.groups) ? body.groups : [];
+    let groups = Array.isArray(body.groups) ? body.groups : [];
+    const mediaManifest: Record<string, string> = { ...(body.media_manifest || {}) };
+    let dslText = body.dsl_text || "";
+    let tablesManifest: Record<string, RichTable> = body.tables_manifest || {};
+
+    // Ensure creating a visual/template exam from DSL immediately populates groups & question count
+    if (groups.length === 0 && dslText.trim()) {
+      groups = parseDslToGroups(dslText, mediaManifest, tablesManifest);
+    }
+
     const totalQuestions = groups.reduce((acc, g) => acc + (g.questions?.length || 0), 0);
 
     // Ensure media manifest & tables manifest + DSL are populated immediately
-    const mediaManifest: Record<string, string> = { ...(body.media_manifest || {}) };
     for (const g of groups) {
       for (const s of g.passage_segments || []) {
         if (s.kind === "image" && s.image_id && s.image_url) mediaManifest[s.image_id] = s.image_url;
@@ -118,8 +132,6 @@ export async function POST(req: Request) {
       }
     }
 
-    let dslText = body.dsl_text || "";
-    let tablesManifest: Record<string, RichTable> = body.tables_manifest || {};
     if (!dslText && groups.length > 0) {
       const built = serializeGroupsToDsl(groups, tablesManifest);
       dslText = built.dsl;

@@ -4,19 +4,27 @@ import {
   Calculator,
   Check,
   ChevronLeft,
+  Download,
+  FlaskConical,
   ImagePlus,
   Info,
+  Landmark,
+  ListOrdered,
   Loader2,
   Lock,
+  MoreVertical,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import katex from "katex";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DslCodeEditor, type DslEditorHandle } from "@/components/DslCodeEditor";
-import { RichSegments, RichTableView } from "@/components/RichContent";
+import { DslCodeEditor, type DslEditorHandle } from "@/components/editor/DslCodeEditor";
+import { MathFormulaModal } from "@/components/editor/MathFormulaModal";
+import { PersonalBankModal } from "@/components/editor/PersonalBankModal";
+import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import {
   DSL_TEMPLATES,
   findQuestionLineInDsl,
@@ -24,7 +32,7 @@ import {
   parseDslToGroups,
   serializeGroupsToDsl,
   toggleAnswerInDsl,
-} from "@/lib/dsl";
+} from "@/lib/exam/dsl";
 import type { ExamDTO, GroupDTO, QuestionDTO, RichTable } from "@/lib/types";
 
 const LATEX_SNIPPETS = [
@@ -69,6 +77,55 @@ export default function AzotaStyleEditorPage() {
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [jumpInput, setJumpInput] = useState("1");
   const [cursorLine, setCursorLine] = useState(1);
+  const [viewMode, setViewMode] = useState<"split" | "cards">("split");
+  const [showToolsMenu, setShowToolsMenu] = useState(false);
+  const [chemMode, setChemMode] = useState(false);
+  const [showBankModal, setShowBankModal] = useState(false);
+
+  const handleAutoFormat = () => {
+    const cleaned = dslText
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((l) => l.replace(/[ \t]+$/g, ""))
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .replace(/^(Câu\s+\d+)\s*[:.]\s*/gim, "$1. ")
+      .trim();
+    setDslText(cleaned + "\n");
+    setShowToolsMenu(false);
+    notify("ok", "Đã tự động định dạng nội dung DSL.");
+  };
+
+  const handleAutoRenumber = () => {
+    let qNum = 0;
+    const lines = dslText.replace(/\r\n/g, "\n").split("\n");
+    const out = lines.map((line) => {
+      if (/^(PHẦN|PART)\s+/i.test(line.trim())) {
+        qNum = 0;
+        return line;
+      }
+      const m = line.match(/^(\s*(?:Câu|Bài|Question)\s*)\d+(\s*[:\.])/i);
+      if (m) {
+        qNum += 1;
+        return `${m[1]}${qNum}${m[2]}${line.slice(m[0].length)}`;
+      }
+      return line;
+    });
+    setDslText(out.join("\n"));
+    setShowToolsMenu(false);
+    notify("ok", "Đã tự động đánh lại STT câu theo từng phần.");
+  };
+
+  const handleDownloadDsl = () => {
+    const blob = new Blob([dslText], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(title || "de-thi").replace(/[\\/:*?"<>|]/g, "_")}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setShowToolsMenu(false);
+  };
 
   // Modals matching real Azota editor
   const [showInfoModal, setShowInfoModal] = useState(false);
@@ -409,31 +466,133 @@ export default function AzotaStyleEditorPage() {
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImg}
-              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+              className="h-8 px-3 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
             >
               {uploadingImg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5 text-amber-400" />}
               Upload ảnh
             </button>
             <button
+              type="button"
+              onClick={() => setShowBankModal(true)}
+              className="h-8 px-3 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+            >
+              <Landmark className="w-3.5 h-3.5 text-emerald-300" />
+              Ngân hàng
+            </button>
+            <button
               onClick={() => setShowFormulaModal(true)}
-              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+              className="h-8 px-3 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
             >
               <span className="font-serif text-sm text-purple-300">Σ</span>
               Chèn công thức
             </button>
+            {chemMode && (
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300 inline-flex items-center gap-1">
+                <FlaskConical className="w-3 h-3" /> Hóa học
+              </span>
+            )}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowToolsMenu((v) => !v)}
+                className="h-8 w-8 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-slate-200 inline-flex items-center justify-center"
+                title="Công cụ nâng cao"
+              >
+                <MoreVertical className="w-4 h-4" />
+              </button>
+              {showToolsMenu && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowToolsMenu(false)} />
+                  <div className="absolute left-0 mt-1.5 z-40 w-60 rounded-2xl bg-azota-card border border-azota-border shadow-2xl p-1.5 text-xs space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={handleAutoFormat}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-azota-cardHover"
+                    >
+                      <Wand2 className="w-3.5 h-3.5 text-purple-300" />
+                      <span>Tự động định dạng nội dung</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAutoRenumber}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-azota-cardHover"
+                    >
+                      <ListOrdered className="w-3.5 h-3.5 text-blue-300" />
+                      <span>Tự động sửa lỗi STT câu</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadDsl}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-azota-cardHover"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>Lưu về máy (.txt)</span>
+                    </button>
+                    <div className="my-1 border-t border-azota-borderSubtle" />
+                    <button
+                      type="button"
+                      onClick={() => setChemMode((v) => !v)}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-slate-200 hover:bg-azota-cardHover"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <FlaskConical className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Bật công thức hóa học</span>
+                      </span>
+                      <span
+                        className={`w-8 h-4.5 rounded-full p-0.5 transition flex items-center ${
+                          chemMode ? "bg-azota-purple justify-end" : "bg-slate-600 justify-start"
+                        }`}
+                      >
+                        <span className="w-3.5 h-3.5 rounded-full bg-white" />
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          <button
-            onClick={() => handleSaveAndContinue(false)}
-            disabled={saving}
-            className="h-8 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-slate-200"
-          >
-            Lưu nháp
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-xl bg-azota-canvas border border-azota-border p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("cards")}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                  viewMode === "cards"
+                    ? "bg-azota-purple text-white shadow-sm"
+                    : "text-azota-muted hover:text-white"
+                }`}
+              >
+                Thẻ
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("split")}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                  viewMode === "split"
+                    ? "bg-azota-purple text-white shadow-sm"
+                    : "text-azota-muted hover:text-white"
+                }`}
+              >
+                Mã
+              </button>
+            </div>
+            <button
+              onClick={() => handleSaveAndContinue(false)}
+              disabled={saving}
+              className="h-8 px-3 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs text-slate-200"
+            >
+              Lưu nháp
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Main 2-Pane Split View */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
+      {/* Main 2-Pane Split View OR Visual Cards + Tổng quan đề */}
+      <div
+        className={`flex-1 grid min-h-0 ${
+          viewMode === "cards" ? "grid-cols-1 lg:grid-cols-[1fr_300px]" : "grid-cols-1 lg:grid-cols-2"
+        }`}
+      >
         {/* LEFT PANE: Live Preview Cards */}
         <section className="overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-azota-borderSubtle bg-azota-canvas">
           {previewGroups.length === 0 ? (
@@ -512,9 +671,9 @@ export default function AzotaStyleEditorPage() {
                       {/* MCQ options with checkmark badge matching Azota screenshot 1 */}
                       {q.type === "mcq" && (
                         <div className="space-y-2 pt-1">
-                          {q.options.map((opt) => (
+                          {q.options.map((opt, optIdx) => (
                             <div
-                              key={opt.key}
+                              key={`${opt.key}-${optIdx}`}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleToggleMcq(q.global_index, opt.key);
@@ -551,9 +710,9 @@ export default function AzotaStyleEditorPage() {
                       {/* True / False sub-items */}
                       {q.type === "true_false" && (
                         <div className="space-y-2 pt-1">
-                          {q.sub_items.map((si) => (
+                          {q.sub_items.map((si, siIdx) => (
                             <div
-                              key={si.key}
+                              key={`${si.key}-${siIdx}`}
                               onClick={(e) => e.stopPropagation()}
                               className="flex flex-wrap items-center gap-2"
                             >
@@ -610,43 +769,109 @@ export default function AzotaStyleEditorPage() {
           )}
         </section>
 
-        {/* RIGHT PANE: CodeMirror 6 DSL Editor + Sample Templates bar + Floating AI sparkle */}
-        <section className="flex flex-col min-h-0 relative bg-[#141b29]">
-          <div className="flex-1 min-h-0">
-            <DslCodeEditor
-              ref={editorRef}
-              value={dslText}
-              onChange={setDslText}
-              onCursorLineChange={setCursorLine}
-            />
-          </div>
+        {/* RIGHT PANE: Either Tổng quan đề (Thẻ mode) OR CodeMirror 6 DSL Editor (Mã mode) */}
+        {viewMode === "cards" ? (
+          <aside className="overflow-y-auto p-4 bg-[#141b29]">
+            <div className="rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4 sticky top-0 shadow-card">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-white">Tổng quan đề</h3>
+                  <p className="text-xs text-azota-muted">{allQuestions.length} câu</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowPointsModal(true)}
+                    className="h-8 px-3 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
+                  >
+                    Chia điểm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowInfoModal(true)}
+                    className="w-8 h-8 rounded-xl bg-azota-canvas hover:bg-azota-cardHover border border-azota-border text-xs font-semibold text-slate-300"
+                    title="Chi tiết đề thi"
+                  >
+                    i
+                  </button>
+                </div>
+              </div>
 
-          {/* Floating AI repair sparkle button matching Azota screenshot 1 */}
-          <button
-            onClick={handleAiRepairCurrent}
-            disabled={aiBusy}
-            title="Nhờ AI (model rẻ nhất) chuẩn hóa riêng câu hỏi tại vị trí con trỏ"
-            className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-900/50 border border-blue-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
-          >
-            {aiBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
-          </button>
+              <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
+                {previewGroups.map((g, gi) => (
+                  <div key={`ov-${g.id}`} className="space-y-2">
+                    <div className="text-xs font-semibold text-slate-200 truncate" title={g.title}>
+                      {g.title || `Phần ${gi + 1}`}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {g.questions.map((q) => {
+                        const answered =
+                          q.options.some((o) => o.is_correct) ||
+                          q.sub_items.some((s) => s.answer !== null && s.answer !== undefined) ||
+                          q.accepted_answers.length > 0 ||
+                          q.type === "essay";
+                        return (
+                          <button
+                            key={`ov-q-${q.id}`}
+                            type="button"
+                            onClick={() => {
+                              const el = document.getElementById(`preview-q-${q.global_index}`);
+                              el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }}
+                            className={`min-w-[34px] h-8 px-2 rounded-xl border text-xs font-semibold transition ${
+                              answered
+                                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+                                : "bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25"
+                            }`}
+                          >
+                            {q.display_number}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </aside>
+        ) : (
+          <section className="flex flex-col min-h-0 relative bg-[#141b29]">
+            <div className="flex-1 min-h-0">
+              <DslCodeEditor
+                ref={editorRef}
+                value={dslText}
+                onChange={setDslText}
+                onCursorLineChange={setCursorLine}
+              />
+            </div>
 
-          {/* Bottom template bar matching Azota screenshot 1 */}
-          <div className="shrink-0 h-9 px-3 bg-azota-rail border-t border-azota-borderSubtle flex items-center gap-2 overflow-x-auto text-[11px] whitespace-nowrap">
-            <span className="text-azota-muted font-medium">Nội dung mẫu:</span>
-            {DSL_TEMPLATES.map((tpl, i) => (
-              <React.Fragment key={tpl.id}>
-                {i > 0 && <span className="text-slate-600">|</span>}
-                <button
-                  onClick={() => editorRef.current?.insertAtCursor(`\n\n${tpl.content}\n`)}
-                  className="text-blue-400 hover:text-blue-300 hover:underline"
-                >
-                  {tpl.label}
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
-        </section>
+            {/* Floating AI repair sparkle button matching Azota screenshot */}
+            <button
+              onClick={handleAiRepairCurrent}
+              disabled={aiBusy}
+              title="Nhờ AI (model rẻ nhất) chuẩn hóa riêng câu hỏi tại vị trí con trỏ"
+              className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-azota-purple hover:bg-azota-purpleHover shadow-lg shadow-purple-900/50 border border-purple-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
+            >
+              {aiBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+            </button>
+
+            {/* Bottom template bar matching Azota screenshot */}
+            <div className="shrink-0 h-9 px-3 bg-azota-rail border-t border-azota-borderSubtle flex items-center gap-2 overflow-x-auto text-[11px] whitespace-nowrap">
+              <span className="text-azota-muted font-medium">Nội dung mẫu:</span>
+              {DSL_TEMPLATES.map((tpl, i) => (
+                <React.Fragment key={tpl.id}>
+                  {i > 0 && <span className="text-slate-600">|</span>}
+                  <button
+                    onClick={() => editorRef.current?.insertAtCursor(`\n\n${tpl.content}\n`)}
+                    className="text-purple-300 hover:text-purple-200 hover:underline"
+                  >
+                    {tpl.label}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Toast */}
@@ -793,7 +1018,7 @@ export default function AzotaStyleEditorPage() {
           >
             <h2 className="text-lg font-bold text-white">Chia điểm tự động</h2>
             <p className="text-xs text-azota-muted">
-              Nhập tổng điểm cho từng dạng câu — hệ thống tự chia đều và cập nhật vào DSL.
+              Nhập tổng điểm cho từng dạng câu - hệ thống tự chia đều và cập nhật vào DSL.
             </p>
             <div className="space-y-3 text-sm">
               <div className="flex items-center justify-between gap-3">
@@ -851,56 +1076,28 @@ export default function AzotaStyleEditorPage() {
         </div>
       )}
 
-      {/* Modal: Σ Chèn công thức LaTeX */}
+      {/* Modal: Σ Soạn thảo công thức (6-tab visual builder matching Azota) */}
       {showFormulaModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => setShowFormulaModal(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className="text-lg font-bold text-white">Chèn công thức toán / lý / hóa (LaTeX)</h2>
-            <div className="flex flex-wrap gap-1.5">
-              {LATEX_SNIPPETS.map((sn) => (
-                <button
-                  key={sn.label}
-                  onClick={() => setFormulaInput((v) => `${v}${sn.tex}`)}
-                  className="px-2.5 py-1 rounded-lg bg-azota-canvas hover:bg-azota-pill border border-azota-border text-xs text-slate-200"
-                >
-                  {sn.label}
-                </button>
-              ))}
-            </div>
-            <textarea
-              value={formulaInput}
-              onChange={(e) => setFormulaInput(e.target.value)}
-              rows={3}
-              className="w-full rounded-lg bg-azota-canvas border border-azota-border px-3 py-2 text-sm font-mono text-white"
-            />
-            <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-4 text-center min-h-[56px]">
-              <span dangerouslySetInnerHTML={{ __html: formulaPreviewHtml }} />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setShowFormulaModal(false)}
-                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-white"
-              >
-                Đóng
-              </button>
-              <button
-                onClick={() => {
-                  editorRef.current?.insertAtCursor(`$${formulaInput.trim()}$`);
-                  setShowFormulaModal(false);
-                }}
-                className="h-9 px-4 rounded-lg bg-azota-blue hover:bg-azota-blueHover text-xs font-semibold text-white"
-              >
-                Chèn vào DSL
-              </button>
-            </div>
-          </div>
-        </div>
+        <MathFormulaModal
+          initialValue={formulaInput}
+          onClose={() => setShowFormulaModal(false)}
+          onInsert={(tex) => {
+            setFormulaInput(tex);
+            editorRef.current?.insertAtCursor(chemMode ? `$\\mathrm{${tex}}$` : `$${tex}$`);
+            setShowFormulaModal(false);
+          }}
+        />
+      )}
+
+      {/* Modal: Chọn từ ngân hàng cá nhân */}
+      {showBankModal && (
+        <PersonalBankModal
+          onClose={() => setShowBankModal(false)}
+          onInsertDsl={(snippet) => {
+            editorRef.current?.insertAtCursor(snippet);
+            notify("ok", "Đã chèn câu hỏi từ ngân hàng cá nhân vào DSL.");
+          }}
+        />
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 import { Keyboard, Loader2, Sigma, Type } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell } from "@/components/layout/AppShell";
 import { DEFAULT_EXAM_CONFIG, type ExamDTO, type ExamOnlineConfig } from "@/lib/types";
 
 const TOC = [
@@ -153,7 +153,7 @@ export default function ExamSettingsPage() {
           <h1 className="text-xl font-bold text-white">Cấu hình đề thi Online</h1>
           {exam && (
             <p className="text-xs text-azota-muted mt-1">
-              Tên đề thi: <span className="text-slate-200">{exam.title}</span> — Mã đề:{" "}
+              Tên đề thi: <span className="text-slate-200">{exam.title}</span> - Mã đề:{" "}
               <span className="font-mono text-blue-300">{exam.code}</span>
             </p>
           )}
@@ -528,7 +528,7 @@ export default function ExamSettingsPage() {
             <section id="sec-scale" className="scroll-mt-20 rounded-2xl bg-azota-card border border-azota-border p-5 space-y-3">
               <h2 className="text-sm font-semibold text-white">Cấu hình thang điểm câu hỏi Đúng / Sai</h2>
               <p className="text-xs text-azota-muted">
-                Cấu hình % số điểm nhận được theo số ý trả lời đúng (mặc định theo chuẩn mới 10% – 25% – 50% – 100%).
+                Cấu hình % số điểm nhận được theo số ý trả lời đúng (mặc định theo chuẩn mới 10% - 25% - 50% - 100%).
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 {([1, 2, 3, 4] as const).map((k) => (
@@ -622,7 +622,7 @@ export default function ExamSettingsPage() {
                 <div>
                   <div className="text-sm font-medium text-white">Ẩn đáp án cho câu trả lời sai</div>
                   <div className="text-[11px] text-azota-muted">
-                    Chỉ báo đúng/sai chứ không lộ đáp án đúng ở câu làm sai — giúp tự luyện hiệu quả hơn.
+                    Chỉ báo đúng/sai chứ không lộ đáp án đúng ở câu làm sai - giúp tự luyện hiệu quả hơn.
                   </div>
                 </div>
                 <Toggle

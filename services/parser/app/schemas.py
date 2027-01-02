@@ -146,7 +146,7 @@ class PrecheckIssue(BaseModel):
 class ParseResult(BaseModel):
     filename: str
     file_hash: str
-    file_type: Literal["docx", "pdf"]
+    file_type: Literal["docx", "pdf", "xlsx"]
     detected_answer_mode: str = "none"  # highlight:yellow | underline | color | asterisk | answer_table | mixed | none
     has_het_marker: bool = False
     has_answer_section: bool = False

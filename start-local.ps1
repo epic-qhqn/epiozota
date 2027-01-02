@@ -1,4 +1,4 @@
-# Starts Epizota locally (Python parser on :8001 + Next.js web on :3000)
+# Starts Epiozota locally (Python parser on :8001 + Next.js web on :3000)
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 Write-Host "Starting Python parser service on http://127.0.0.1:8001 ..." -ForegroundColor Cyan

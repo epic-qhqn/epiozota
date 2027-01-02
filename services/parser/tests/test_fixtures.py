@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.ooxml_extractor import DocxExtractor
-from app.rule_parser import parse_blocks_to_result
+from app.extractors.ooxml_extractor import DocxExtractor
+from app.parser.rule_parser import parse_blocks_to_result
 from app.schemas import BlockIR, ContentSegment
 
 FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
@@ -109,7 +109,7 @@ def test_chemistry_het_answer_section_and_ole():
 
 
 def test_inline_answers_and_latex_dsl():
-    from app.ooxml_extractor import _split_inline_latex_segments
+    from app.extractors.ooxml_extractor import _split_inline_latex_segments
 
     latex_segs = _split_inline_latex_segments([
         ContentSegment(kind="text", text=r"Tính $x^2 + 1$ khi giá trị là \frac{1}{2} và giá $5 USD với \(\sqrt{x}\)")
@@ -134,3 +134,54 @@ def test_inline_answers_and_latex_dsl():
     dsl = res.exams[0].dsl_text
     assert "*C. 3" in dsl
     assert "Đáp án: 3,14; 3.14" in dsl
+
+
+def test_azota_official_online_dung_sai():
+    res = _parse_fixture("Phiếu tô Azota/File de online dung sai Azota.docx")
+    assert res.total_questions == 22
+    assert res.total_answered == 22
+    assert res.detected_answer_mode == "answer_table"
+    all_qs = [q for ex in res.exams for g in ex.groups for q in g.questions]
+    tf_qs = [q for q in all_qs if q.type == "true_false"]
+    sa_qs = [q for q in all_qs if q.type == "short_answer"]
+    assert len(tf_qs) == 4
+    assert len(sa_qs) == 6
+    assert [(s.key, s.answer) for s in tf_qs[0].sub_items] == [("a", True), ("b", False), ("c", False), ("d", True)]
+    assert [q.accepted_answers[0] for q in sa_qs] == ["10", "31", "21", "50", "45", "3"]
+
+
+def test_azota_official_bgd_ignores_explanation_clobber():
+    res = _parse_fixture("Phiếu tô Azota/mau_de_dung_sai_azota_bgd.docx")
+    assert res.total_questions == 22
+    assert res.total_answered == 22
+    all_qs = [q for ex in res.exams for g in ex.groups for q in g.questions]
+    sa_qs = [q for q in all_qs if q.type == "short_answer"]
+    assert [q.accepted_answers[0] for q in sa_qs] == ["10", "31", "21", "50", "45", "3"]
+
+
+def test_azota_official_rut_gon():
+    res = _parse_fixture("Phiếu tô Azota/mau_de_dung_sai_azota_rut_gon.docx")
+    assert res.total_questions == 9
+    assert res.total_answered == 9
+    all_qs = [q for ex in res.exams for g in ex.groups for q in g.questions]
+    sa_qs = [q for q in all_qs if q.type == "short_answer"]
+    assert [q.accepted_answers[0] for q in sa_qs] == ["5", "31"]
+
+
+def test_azota_excel_v2_7_and_legacy():
+    from app.extractors.xlsx_extractor import parse_xlsx_exam
+
+    p_new = FIXTURES_DIR / "de_mau_azota_excel_v2_7.xlsx"
+    res_new = parse_xlsx_exam(p_new.read_bytes(), p_new.name)
+    assert res_new.file_type == "xlsx"
+    assert len(res_new.exams) == 9
+    assert res_new.total_questions == 513
+    assert res_new.total_answered == 513
+    assert res_new.exams[0].exam_code == "0001"
+
+    p_old = FIXTURES_DIR / "Phiếu tô Azota/File mẫu bảng đáp án excel.xlsx"
+    res_old = parse_xlsx_exam(p_old.read_bytes(), p_old.name)
+    assert res_old.file_type == "xlsx"
+    assert len(res_old.exams) == 9
+    assert res_old.total_questions == 513
+    assert res_old.exams[0].exam_code == "001"

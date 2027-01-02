@@ -1,4 +1,4 @@
-"""FastAPI service for Epizota document parsing & optional quota-saving Gemini helpers."""
+"""FastAPI service for Epiozota document parsing & optional quota-saving Gemini helpers."""
 from __future__ import annotations
 
 import hashlib
@@ -17,14 +17,15 @@ _ENV_FILE = _REPO_ROOT / ".env"
 if _ENV_FILE.exists():
     load_dotenv(_ENV_FILE)
 
-from .gemini_repair import ocr_image_to_latex, repair_question_text
-from .model_resolver import resolve_models
-from .ooxml_extractor import DocxExtractor
-from .pdf_extractor import extract_pdf_blocks
-from .rule_parser import parse_blocks_to_result
-from .schemas import ParseResult, PrecheckIssue
+from .ai.gemini_repair import ocr_image_to_latex, repair_question_text
+from .ai.model_resolver import resolve_models
+from .extractors.ooxml_extractor import DocxExtractor
+from .extractors.pdf_extractor import extract_pdf_blocks
+from .extractors.xlsx_extractor import parse_xlsx_exam, PrecheckIssue
+from .parser.rule_parser import parse_blocks_to_result
+from .schemas import ParseResult
 
-app = FastAPI(title="Epizota Parser Service", version="0.1.0")
+app = FastAPI(title="Epiozota Parser Service", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -40,7 +41,7 @@ class RepairRequest(BaseModel):
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "service": "epizota-parser"}
+    return {"status": "ok", "service": "epiozota-parser"}
 
 
 @app.get("/ai/models")
@@ -57,16 +58,22 @@ async def parse_exam_file(
 ) -> ParseResult:
     filename = file.filename or "exam.docx"
     ext = os.path.splitext(filename)[1].lower()
-    if ext not in (".docx", ".pdf"):
+    if ext not in (".docx", ".pdf", ".xlsx"):
         raise HTTPException(
             status_code=400,
-            detail=f"Định dạng {ext or 'không rõ'} chưa hỗ trợ. Hiện hỗ trợ .docx và .pdf.",
+            detail=f"Định dạng {ext or 'không rõ'} chưa hỗ trợ. Hiện hỗ trợ .docx, .pdf và .xlsx.",
         )
 
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="File rỗng.")
     file_hash = hashlib.sha256(raw).hexdigest()
+
+    if ext == ".xlsx":
+        try:
+            return parse_xlsx_exam(raw, filename)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Không đọc được file .xlsx: {exc}") from exc
 
     if ext == ".docx":
         try:
@@ -117,7 +124,7 @@ async def parse_exam_file(
                 suggestion="Bạn nên dùng file Word (.docx) gốc nếu có, hoặc chuyển từng trang/câu quan trọng bằng AI OCR.",
             ),
         )
-        result.guidance.insert(0, "PDF scan không có lớp text chuẩn — cần OCR hoặc dùng bản .docx gốc.")
+        result.guidance.insert(0, "PDF scan không có lớp text chuẩn - cần OCR hoặc dùng bản .docx gốc.")
     return result
 
 

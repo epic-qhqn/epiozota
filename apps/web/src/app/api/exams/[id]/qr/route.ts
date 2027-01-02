@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import QRCode from "qrcode";
-import { loadExamByIdOrCode } from "@/lib/exams";
+import { loadExamByIdOrCode } from "@/lib/exam/exams";
 
 export async function GET(
   req: Request,

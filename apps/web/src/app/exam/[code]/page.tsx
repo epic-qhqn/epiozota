@@ -13,7 +13,7 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell } from "@/components/layout/AppShell";
 import type { ExamDTO } from "@/lib/types";
 
 function getExamTypeLabel(exam: ExamDTO): string {

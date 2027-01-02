@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { verifyPassword } from "@/lib/auth";
-import { getExamPasswordHash } from "@/lib/exams";
+import { verifyPassword } from "@/lib/auth/session";
+import { getExamPasswordHash } from "@/lib/exam/exams";
 
 export async function POST(
   req: Request,

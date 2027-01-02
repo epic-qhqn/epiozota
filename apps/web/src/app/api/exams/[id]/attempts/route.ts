@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser, verifyPassword } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { getExamPasswordHash, loadExamByIdOrCode } from "@/lib/exams";
-import { gradeAttempt } from "@/lib/grading";
+import { getCurrentUser, verifyPassword } from "@/lib/auth/session";
+import { getDb } from "@/lib/db/sqlite";
+import { getExamPasswordHash, loadExamByIdOrCode } from "@/lib/exam/exams";
+import { gradeAttempt } from "@/lib/exam/grading";
 import type { AttemptAnswerMap, ViolationLogEntry } from "@/lib/types";
 
 export async function GET(

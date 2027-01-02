@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getParserBaseUrl } from "@/lib/exams";
+import { getParserBaseUrl } from "@/lib/exam/exams";
 
 export async function GET() {
   try {

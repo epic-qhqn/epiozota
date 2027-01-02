@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { getUploadsDir } from "@/lib/db";
-import { getParserBaseUrl } from "@/lib/exams";
+import { getCurrentUser } from "@/lib/auth/session";
+import { getUploadsDir } from "@/lib/db/sqlite";
+import { getParserBaseUrl } from "@/lib/exam/exams";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: "Vui lòng chọn file .docx hoặc .pdf." }, { status: 400 });
+      return NextResponse.json({ error: "Vui lòng chọn file .docx, .pdf hoặc .xlsx." }, { status: 400 });
     }
 
     const uploadToken = crypto.randomBytes(8).toString("hex");

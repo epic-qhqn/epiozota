@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, EyeOff, HelpCircle, Lock, XCirc
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { AppShell } from "@/components/AppShell";
+import { AppShell } from "@/components/layout/AppShell";
 
 interface GradeDetail {
   question_id: string;
