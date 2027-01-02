@@ -197,7 +197,7 @@ export default function ShuffleExamPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px] gap-6 items-start">
           <div className="space-y-5">
             {/* Config card */}
             <section className="print:hidden rounded-3xl bg-azota-card border border-azota-border p-5 space-y-4">

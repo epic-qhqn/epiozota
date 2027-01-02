@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getSystemSettings, purgeExpiredArchivedUsers } from "@/lib/admin/adminService";
 import {
   createSession,
+  getBanStatus,
   getSessionCookieName,
   getSessionCookieOptions,
   hashPassword,
@@ -107,18 +109,33 @@ export async function GET(req: Request) {
 
     const displayName = (profile.name || email.split("@")[0] || "Người dùng Google").trim();
     const avatarUrl = profile.picture || null;
+    purgeExpiredArchivedUsers();
     const db = getDb();
     const now = new Date().toISOString();
 
     // 3. Upsert or safely link existing verified email
     let userRow = db
       .prepare(
-        "SELECT id FROM users WHERE provider = 'google' AND provider_account_id = ?"
+        "SELECT id, is_admin, banned_until, ban_reason, deleted_at FROM users WHERE provider = 'google' AND provider_account_id = ?"
       )
-      .get(sub) as { id: string } | undefined;
+      .get(sub) as
+      | {
+          id: string;
+          is_admin: number;
+          banned_until: string | null;
+          ban_reason: string | null;
+          deleted_at: string | null;
+        }
+      | undefined;
 
     let userId: string;
     if (userRow) {
+      if (!userRow.is_admin && userRow.deleted_at) {
+        return redirectError(cfg.origin, "account_archived");
+      }
+      if (!userRow.is_admin && getBanStatus(userRow.banned_until, userRow.ban_reason).isBanned) {
+        return redirectError(cfg.origin, "account_banned");
+      }
       userId = userRow.id;
       db.prepare("UPDATE users SET display_name = ?, avatar_url = ? WHERE id = ?").run(
         displayName,
@@ -127,18 +144,37 @@ export async function GET(req: Request) {
       );
     } else {
       const byEmail = db
-        .prepare("SELECT id FROM users WHERE email = ?")
-        .get(email) as { id: string } | undefined;
+        .prepare(
+          "SELECT id, is_admin, banned_until, ban_reason, deleted_at FROM users WHERE lower(email) = ?"
+        )
+        .get(email) as
+        | {
+            id: string;
+            is_admin: number;
+            banned_until: string | null;
+            ban_reason: string | null;
+            deleted_at: string | null;
+          }
+        | undefined;
 
       if (byEmail) {
         if (!profile.email_verified) {
           return redirectError(cfg.origin, "google_email_unverified");
+        }
+        if (!byEmail.is_admin && byEmail.deleted_at) {
+          return redirectError(cfg.origin, "account_archived");
+        }
+        if (!byEmail.is_admin && getBanStatus(byEmail.banned_until, byEmail.ban_reason).isBanned) {
+          return redirectError(cfg.origin, "account_banned");
         }
         userId = byEmail.id;
         db.prepare(
           "UPDATE users SET provider = 'google', provider_account_id = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?"
         ).run(sub, avatarUrl, userId);
       } else {
+        if (!getSystemSettings().allow_registration) {
+          return redirectError(cfg.origin, "registration_disabled");
+        }
         userId = crypto.randomUUID();
         const randomSecret = await hashPassword(crypto.randomBytes(32).toString("hex"));
         db.prepare(

@@ -231,7 +231,7 @@ export function StudentHomeDashboard({ user }: { user: UserDTO }) {
       </header>
 
       {/* Main 2-column layout matching Azota Student Home */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1fr_308px] gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_308px] gap-5 items-start">
         {/* Left column */}
         <div className="space-y-5 min-w-0">
           {/* Top row: Hôm nay cần làm + Tự học thôi! */}

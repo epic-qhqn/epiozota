@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  AlertTriangle,
   Calculator,
   Check,
+  CheckCircle2,
   ChevronLeft,
   Download,
   FileText,
@@ -88,6 +90,10 @@ export default function AzotaStyleEditorPage() {
   const [showToolsMenu, setShowToolsMenu] = useState(false);
   const [chemMode, setChemMode] = useState(false);
   const [showBankModal, setShowBankModal] = useState(false);
+  const [aiModelName, setAiModelName] = useState<string | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<{ title: string; dsl: string; savedAt: number } | null>(null);
+  const [issueCursor, setIssueCursor] = useState(0);
+  const savedSnapshotRef = useRef<{ title: string; dsl: string }>({ title: "", dsl: "" });
 
   const handleAutoFormat = () => {
     const cleaned = dslText
@@ -169,6 +175,20 @@ export default function AzotaStyleEditorPage() {
         setMediaManifest(mm);
         setDslText(dsl);
         setDebouncedDsl(dsl);
+        savedSnapshotRef.current = { title: loaded.title, dsl };
+        try {
+          const rawDraft = localStorage.getItem(`epio_editor_draft_${loaded.id}`);
+          if (rawDraft) {
+            const parsed = JSON.parse(rawDraft) as { title?: string; dsl?: string; savedAt?: number };
+            if (typeof parsed.dsl === "string" && parsed.dsl !== dsl && parsed.dsl.trim()) {
+              setPendingDraft({
+                title: parsed.title || loaded.title,
+                dsl: parsed.dsl,
+                savedAt: parsed.savedAt || Date.now(),
+              });
+            }
+          }
+        } catch {}
         setSourceFileUrl(loaded.source_file_url || null);
         if (loaded.source_file_url) {
           setViewMode("pdf");
@@ -176,7 +196,44 @@ export default function AzotaStyleEditorPage() {
       })
       .catch((e) => notify("err", e.message))
       .finally(() => setLoading(false));
+
+    fetch("/api/ai/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.configured && d.is_valid && d.text_model) setAiModelName(d.text_model);
+      })
+      .catch(() => {});
   }, [params.id]);
+
+  const isDirty =
+    !loading &&
+    Boolean(exam) &&
+    (title !== savedSnapshotRef.current.title || dslText !== savedSnapshotRef.current.dsl);
+
+  // Auto-save local draft (debounced 800ms) when dirty
+  useEffect(() => {
+    if (!exam || !isDirty) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          `epio_editor_draft_${exam.id}`,
+          JSON.stringify({ title, dsl: dslText, savedAt: Date.now() })
+        );
+      } catch {}
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [exam, isDirty, title, dslText]);
+
+  // Warn before closing tab with unsaved changes
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   // Debounce live preview parse (~150ms just like Azota)
   useEffect(() => {
@@ -193,6 +250,25 @@ export default function AzotaStyleEditorPage() {
     () => previewGroups.flatMap((g) => g.questions),
     [previewGroups]
   );
+
+  const issueQuestions = useMemo(() => {
+    return allQuestions.filter((q) => {
+      if (q.warnings && q.warnings.length > 0) return true;
+      if (q.type === "essay") return false;
+      const hasAns =
+        q.options.some((o) => o.is_correct) ||
+        q.sub_items.some((s) => s.answer !== null && s.answer !== undefined) ||
+        q.accepted_answers.length > 0;
+      return !hasAns;
+    });
+  }, [allQuestions]);
+
+  const jumpToNextIssue = () => {
+    if (issueQuestions.length === 0) return;
+    const idx = issueCursor % issueQuestions.length;
+    jumpToQuestion(issueQuestions[idx].global_index);
+    setIssueCursor((idx + 1) % issueQuestions.length);
+  };
 
   const countsByType = useMemo(() => {
     const mcq: { q: QuestionDTO; gNum: number }[] = [];
@@ -250,6 +326,11 @@ export default function AzotaStyleEditorPage() {
         return;
       }
       setExam(data.exam);
+      savedSnapshotRef.current = { title: title.trim() || exam.title, dsl: dslText };
+      setPendingDraft(null);
+      try {
+        localStorage.removeItem(`epio_editor_draft_${exam.id}`);
+      } catch {}
       if (goNext) {
         router.push(`/exams/${exam.id}/actions`);
       } else {
@@ -346,7 +427,14 @@ export default function AzotaStyleEditorPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        notify("err", data.error || "AI repair thất bại.");
+        if (data.code === "AI_KEY_REQUIRED") {
+          notify(
+            "err",
+            "Bạn chưa cài Gemini API Key. Mở Tài khoản > Gemini API Key để tải lên và quét key."
+          );
+        } else {
+          notify("err", data.error || "AI repair thất bại.");
+        }
         return;
       }
       const d = data.data;
@@ -370,6 +458,62 @@ export default function AzotaStyleEditorPage() {
       notify(
         "ok",
         `Đã chuẩn hóa bằng ${data.model}${data.cached ? " (cache, 0 token)" : ` (${data.total_tokens} token)`}`
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  // Ctrl+S / Cmd+S quick save
+  useEffect(() => {
+    if (!exam) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (!saving) void handleSaveAndContinue(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [exam, saving, title, dslText]);
+
+  const handleAiExplainCurrent = async () => {
+    const ln = editorRef.current?.getCursorLine() || cursorLine;
+    const snippet = getQuestionSnippetAtLine(dslText, ln);
+    if (!snippet) {
+      notify("err", "Hãy đặt con trỏ vào 1 câu hỏi trong khung soạn thảo.");
+      return;
+    }
+    setShowToolsMenu(false);
+    setAiBusy(true);
+    try {
+      const res = await fetch("/api/ai/repair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_text: snippet, mode: "explain" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.code === "AI_KEY_REQUIRED") {
+          notify(
+            "err",
+            "Bạn chưa cài Gemini API Key. Mở Tài khoản > Gemini API Key để tải lên và quét key."
+          );
+        } else {
+          notify("err", data.error || "AI gợi ý lời giải thất bại.");
+        }
+        return;
+      }
+      const explanation = String(data.explanation || "").trim();
+      if (!explanation) {
+        notify("err", "AI không trả về lời giải.");
+        return;
+      }
+      const nextSnippet = `${snippet.trimEnd()}\n  Lời giải: ${explanation}`;
+      setDslText(dslText.replace(snippet, nextSnippet));
+      notify(
+        "ok",
+        `Đã chèn lời giải bằng ${data.model}${data.cached ? " (cache, 0 token)" : ` (${data.total_tokens} token)`}`
       );
     } finally {
       setAiBusy(false);
@@ -465,6 +609,42 @@ export default function AzotaStyleEditorPage() {
         </div>
       </header>
 
+      {/* Local draft restore banner */}
+      {pendingDraft && (
+        <div className="shrink-0 px-4 py-2 bg-amber-500/15 border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-300">
+          <span>
+            Phát hiện bản nháp cục bộ chưa lưu lúc{" "}
+            {new Date(pendingDraft.savedAt).toLocaleString("vi-VN")}.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTitle(pendingDraft.title);
+                setDslText(pendingDraft.dsl);
+                setPendingDraft(null);
+                notify("ok", "Đã khôi phục bản nháp cục bộ.");
+              }}
+              className="h-7 px-3 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 font-semibold text-amber-200"
+            >
+              Khôi phục nháp
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingDraft(null);
+                try {
+                  localStorage.removeItem(`epio_editor_draft_${exam.id}`);
+                } catch {}
+              }}
+              className="h-7 px-2.5 rounded-lg bg-azota-card border border-azota-border text-azota-muted hover:text-azota-text"
+            >
+              Bỏ qua
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile 3-tab switcher (Soạn DSL | Xem thẻ | PDF gốc) */}
       <div className="lg:hidden shrink-0 px-3 py-2 bg-azota-rail border-b border-azota-borderSubtle flex items-center gap-1.5">
         {(
@@ -511,6 +691,23 @@ export default function AzotaStyleEditorPage() {
             <Info className="w-3.5 h-3.5 text-azota-muted" />
             Thông tin đề ({allQuestions.length})
           </button>
+          {issueQuestions.length > 0 ? (
+            <button
+              type="button"
+              onClick={jumpToNextIssue}
+              className="h-8 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-semibold text-amber-400 inline-flex items-center gap-1.5"
+              title="Nhấn liên tiếp để nhảy qua các câu thiếu đáp án hoặc có cảnh báo"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Cần kiểm tra ({issueQuestions.length})
+            </button>
+          ) : (
+            allQuestions.length > 0 && (
+              <span className="hidden sm:inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-medium text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Đủ đáp án
+              </span>
+            )
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -604,6 +801,15 @@ export default function AzotaStyleEditorPage() {
                     >
                       <ListOrdered className="w-3.5 h-3.5 text-blue-300" />
                       <span>Tự động sửa lỗi STT câu</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAiExplainCurrent()}
+                      disabled={aiBusy}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-azota-text hover:bg-azota-cardHover disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>AI gợi ý lời giải câu này</span>
                     </button>
                     <button
                       type="button"
@@ -879,7 +1085,11 @@ export default function AzotaStyleEditorPage() {
             <button
               onClick={handleAiRepairCurrent}
               disabled={aiBusy}
-              title="Nhờ AI (model rẻ nhất) chuẩn hóa riêng câu hỏi tại vị trí con trỏ"
+              title={
+                aiModelName
+                  ? `Nhờ AI (${aiModelName}) chuẩn hóa riêng câu hỏi tại vị trí con trỏ`
+                  : "Cài Gemini API Key trong Tài khoản để dùng AI chuẩn hóa câu hỏi"
+              }
               className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-azota-purple hover:bg-azota-purpleHover shadow-lg shadow-purple-900/50 border border-purple-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
             >
               {aiBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
@@ -929,7 +1139,7 @@ export default function AzotaStyleEditorPage() {
             {/* Desktop 2-pane split view */}
             <div
               className={`hidden lg:grid flex-1 min-h-0 ${
-                viewMode === "cards" ? "lg:grid-cols-[1fr_300px]" : "lg:grid-cols-2"
+                viewMode === "cards" ? "lg:grid-cols-[minmax(0,1fr)_300px]" : "lg:grid-cols-2"
               }`}
             >
             {/* LEFT PANE: PdfReferencePane (PDF mode) OR Live Preview Cards */}

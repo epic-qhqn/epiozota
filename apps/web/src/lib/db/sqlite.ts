@@ -373,6 +373,37 @@ function initSchema(db: DatabaseSync) {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS user_ai_settings (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      encrypted_api_key TEXT NOT NULL,
+      key_hint TEXT NOT NULL DEFAULT '',
+      selected_model TEXT NOT NULL DEFAULT '',
+      default_lowest_model TEXT NOT NULL DEFAULT '',
+      available_models_json TEXT NOT NULL DEFAULT '[]',
+      is_valid INTEGER NOT NULL DEFAULT 0,
+      last_scanned_at TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id TEXT PRIMARY KEY,
+      admin_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      admin_email TEXT NOT NULL DEFAULT '',
+      action TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL DEFAULT '',
+      target_label TEXT NOT NULL DEFAULT '',
+      details_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_exams_owner ON exams(owner_id);
     CREATE INDEX IF NOT EXISTS idx_exams_code ON exams(code);
     CREATE INDEX IF NOT EXISTS idx_groups_exam ON exam_groups(exam_id);
@@ -396,6 +427,7 @@ function initSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_tgroups_owner ON teacher_groups(owner_id);
     CREATE INDEX IF NOT EXISTS idx_tgm_user ON teacher_group_members(user_id);
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read, created_at);
+    CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_logs(created_at DESC);
   `);
 }
 
@@ -421,6 +453,11 @@ function runMigrations(db: DatabaseSync) {
   addColumnIfMissing(db, "users", "used_invite_code", "TEXT");
   addColumnIfMissing(db, "users", "banned_until", "TEXT");
   addColumnIfMissing(db, "users", "ban_reason", "TEXT");
+  addColumnIfMissing(db, "users", "deleted_at", "TEXT");
+  addColumnIfMissing(db, "users", "purge_after", "TEXT");
+  addColumnIfMissing(db, "users", "deleted_by", "TEXT");
+  addColumnIfMissing(db, "users", "delete_reason", "TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_users_deleted ON users(deleted_at, purge_after);");
   db.exec("UPDATE users SET can_teach = 1 WHERE role = 'teacher' AND can_teach = 0;");
 
   // Seed unique default admin account

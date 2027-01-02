@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getSystemSettings, purgeExpiredArchivedUsers } from "@/lib/admin/adminService";
 import { consumeTeacherInviteCode } from "@/lib/auth/inviteCodes";
 import {
   createSession,
@@ -29,11 +30,30 @@ export async function POST(req: Request) {
       );
     }
 
+    purgeExpiredArchivedUsers();
+    if (!getSystemSettings().allow_registration) {
+      return NextResponse.json(
+        { error: "Hệ thống hiện đang tạm đóng đăng ký tài khoản mới." },
+        { status: 403 }
+      );
+    }
+
     const role = parsed.data.role;
     const db = getDb();
     const email = parsed.data.email.trim().toLowerCase();
-    const existing = db.prepare("SELECT id FROM users WHERE lower(email) = ?").get(email);
+    const existing = db
+      .prepare("SELECT id, deleted_at FROM users WHERE lower(email) = ?")
+      .get(email) as { id: string; deleted_at: string | null } | undefined;
     if (existing) {
+      if (existing.deleted_at) {
+        return NextResponse.json(
+          {
+            error:
+              "Email này thuộc tài khoản đang trong mục lưu trữ 30 ngày. Vui lòng liên hệ quản trị viên để khôi phục hoặc chờ xóa vĩnh viễn.",
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: "Email này đã được đăng ký." }, { status: 409 });
     }
 

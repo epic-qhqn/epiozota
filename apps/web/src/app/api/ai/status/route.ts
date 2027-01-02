@@ -1,13 +1,33 @@
 import { NextResponse } from "next/server";
-import { getParserBaseUrl } from "@/lib/exam/exams";
+import { getSystemSettings } from "@/lib/admin/adminService";
+import { getUserAiSettingsRow } from "@/lib/ai/userGeminiKey";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export async function GET() {
-  try {
-    const res = await fetch(`${getParserBaseUrl()}/ai/models`, { cache: "no-store" });
-    if (!res.ok) return NextResponse.json({ error: "Parser service error" }, { status: 502 });
-    const data = await res.json();
-    return NextResponse.json(data);
-  } catch {
-    return NextResponse.json({ error: "Parser service offline", available: [] }, { status: 502 });
+  const user = await getCurrentUser();
+  const settings = getSystemSettings();
+
+  if (!user) {
+    return NextResponse.json({
+      configured: false,
+      is_valid: false,
+      key_hint: "",
+      text_model: null,
+      default_lowest_model: null,
+      ai_globally_enabled: settings.ai_enabled,
+    });
   }
+
+  const row = getUserAiSettingsRow(user.id);
+  const configured = Boolean(row && row.is_valid);
+  const activeModel = configured ? row?.selected_model || row?.default_lowest_model || null : null;
+
+  return NextResponse.json({
+    configured,
+    is_valid: Boolean(row?.is_valid),
+    key_hint: row?.key_hint || "",
+    text_model: activeModel,
+    default_lowest_model: row?.default_lowest_model || null,
+    ai_globally_enabled: settings.ai_enabled,
+  });
 }

@@ -104,6 +104,45 @@ function isSameDay(isoDate: string, target: Date): boolean {
   );
 }
 
+function formatDeadlineBadge(
+  dueAt: string | null,
+  status: "pending" | "done" | "overdue"
+): { label: string; cls: string } | null {
+  if (!dueAt || status === "done") return null;
+  const diffMs = new Date(dueAt).getTime() - Date.now();
+  if (!Number.isFinite(diffMs)) return null;
+  if (diffMs <= 0 || status === "overdue") {
+    return {
+      label: "Quá hạn",
+      cls: "bg-rose-500/15 border-rose-500/30 text-rose-500",
+    };
+  }
+  const hours = Math.floor(diffMs / 3600_000);
+  if (hours < 1) {
+    return {
+      label: "Còn < 1 giờ",
+      cls: "bg-amber-500/15 border-amber-500/30 text-amber-500",
+    };
+  }
+  if (hours < 24) {
+    return {
+      label: `Còn ${hours} giờ`,
+      cls: "bg-amber-500/15 border-amber-500/30 text-amber-500",
+    };
+  }
+  const days = Math.ceil(diffMs / (24 * 3600_000));
+  if (days <= 3) {
+    return {
+      label: `Còn ${days} ngày`,
+      cls: "bg-blue-500/15 border-blue-500/30 text-blue-400",
+    };
+  }
+  return {
+    label: `Hạn ${new Date(dueAt).toLocaleDateString("vi-VN")}`,
+    cls: "bg-azota-pill border-azota-borderSubtle text-azota-muted",
+  };
+}
+
 export default function StudentAssignedPage() {
   const router = useRouter();
   const [tab, setTab] = useState<StatusTab>("all");
@@ -567,6 +606,14 @@ export default function StudentAssignedPage() {
                           Cần làm
                         </span>
                       )}
+                      {(() => {
+                        const badge = formatDeadlineBadge(row.due_at, row.status);
+                        return badge ? (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ${badge.cls}`}>
+                            {badge.label}
+                          </span>
+                        ) : null;
+                      })()}
                     </div>
                     <button
                       type="button"

@@ -21,6 +21,7 @@ import {
   Monitor,
   Send,
   Sigma,
+  Strikethrough,
   X,
   ZoomIn,
   ZoomOut,
@@ -94,6 +95,8 @@ export default function ExamTakePage() {
 
   const [answers, setAnswers] = useState<AttemptAnswerMap>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
+  const [eliminated, setEliminated] = useState<Record<string, string[]>>({});
+  const [paletteFilter, setPaletteFilter] = useState<"all" | "unanswered" | "flagged">("all");
   const [activeQId, setActiveQId] = useState<string | null>(null);
   const [activeGroupIdx, setActiveGroupIdx] = useState(0);
   const [expandedGroupBanner, setExpandedGroupBanner] = useState(false);
@@ -151,6 +154,13 @@ export default function ExamTakePage() {
         const firstQ = e.groups?.[0]?.questions?.[0];
         if (firstQ) setActiveQId(firstQ.id);
 
+        try {
+          const savedZoom = Number(localStorage.getItem("epio_exam_zoom"));
+          if (Number.isFinite(savedZoom) && savedZoom >= 80 && savedZoom <= 140) {
+            setZoom(savedZoom);
+          }
+        } catch {}
+
         // Restore saved draft (including shuffle seed & start time) if available
         try {
           const raw = localStorage.getItem(`epiozota-draft-${e.code}`);
@@ -160,6 +170,7 @@ export default function ExamTakePage() {
               startedAt?: string;
               answers?: AttemptAnswerMap;
               flagged?: string[];
+              eliminated?: Record<string, string[]>;
             };
             if (typeof parsed.seed === "number" && Number.isFinite(parsed.seed)) {
               setAttemptSeed(parsed.seed);
@@ -180,6 +191,15 @@ export default function ExamTakePage() {
             }
             if (Array.isArray(parsed.flagged)) {
               setFlagged(new Set(parsed.flagged.filter((id) => validIds.has(id))));
+            }
+            if (parsed.eliminated && typeof parsed.eliminated === "object") {
+              const cleanElim: Record<string, string[]> = {};
+              for (const [k, v] of Object.entries(parsed.eliminated)) {
+                if (validIds.has(k) && Array.isArray(v)) {
+                  cleanElim[k] = v.filter((x) => typeof x === "string");
+                }
+              }
+              setEliminated(cleanElim);
             }
           }
         } catch {
@@ -202,13 +222,20 @@ export default function ExamTakePage() {
           startedAt: startedAtRef.current,
           answers,
           flagged: Array.from(flagged),
+          eliminated,
           updatedAt: Date.now(),
         })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [draftKey, exam, attemptSeed, answers, flagged]);
+  }, [draftKey, exam, attemptSeed, answers, flagged, eliminated]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("epio_exam_zoom", String(zoom));
+    } catch {}
+  }, [zoom]);
 
   // Apply deterministic shuffle once per attempt
   const displayGroups: GroupDTO[] = useMemo(() => {
@@ -425,8 +452,21 @@ export default function ExamTakePage() {
     toggleFlag(activeQId);
   };
 
+  const toggleEliminate = (qid: string, optKey: string) => {
+    setEliminated((prev) => {
+      const cur = prev[qid] || [];
+      const next = cur.includes(optKey) ? cur.filter((k) => k !== optKey) : [...cur, optKey];
+      return { ...prev, [qid]: next };
+    });
+  };
+
   const setMcq = (qid: string, choice: string) => {
     setActiveQId(qid);
+    setEliminated((prev) => {
+      const cur = prev[qid];
+      if (!cur || !cur.includes(choice)) return prev;
+      return { ...prev, [qid]: cur.filter((k) => k !== choice) };
+    });
     setAnswers((prev) => ({ ...prev, [qid]: { type: "mcq", choice } }));
   };
 
@@ -455,6 +495,87 @@ export default function ExamTakePage() {
     const el = document.getElementById(`g-block-${gm.group.id}`);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  const flatQuestions = useMemo(
+    () => groupMeta.flatMap((gm) => gm.group.questions),
+    [groupMeta]
+  );
+
+  const jumpToNextUnanswered = useCallback(() => {
+    if (!flatQuestions.length) return;
+    const startIdx = activeQId
+      ? flatQuestions.findIndex((q) => q.id === activeQId)
+      : -1;
+    for (let step = 1; step <= flatQuestions.length; step++) {
+      const idx = (startIdx + step + flatQuestions.length) % flatQuestions.length;
+      const cand = flatQuestions[idx];
+      if (!isAnswered(cand, answers[cand.id])) {
+        scrollToQ(cand);
+        return;
+      }
+    }
+  }, [flatQuestions, activeQId, answers]);
+
+  // Exam room keyboard shortcuts (disabled inside text inputs / modals)
+  useEffect(() => {
+    if (!exam || !gateUnlocked || showSubmitModal || formulaTargetQ) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "c") {
+        e.preventDefault();
+        setShowCalc((v) => !v);
+        return;
+      }
+      if (!flatQuestions.length) return;
+      const curIdx = activeQId ? flatQuestions.findIndex((q) => q.id === activeQId) : 0;
+      const safeIdx = curIdx >= 0 ? curIdx : 0;
+      const curQ = flatQuestions[safeIdx];
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const nextQ = flatQuestions[Math.min(flatQuestions.length - 1, safeIdx + 1)];
+        if (nextQ) scrollToQ(nextQ);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const prevQ = flatQuestions[Math.max(0, safeIdx - 1)];
+        if (prevQ) scrollToQ(prevQ);
+      } else if (key === "f") {
+        e.preventDefault();
+        if (curQ) toggleFlag(curQ.id);
+      } else if (curQ && curQ.type === "mcq") {
+        const idxMap: Record<string, number> = {
+          a: 0,
+          "1": 0,
+          b: 1,
+          "2": 1,
+          c: 2,
+          "3": 2,
+          d: 3,
+          "4": 3,
+        };
+        if (key in idxMap) {
+          const pickedOpt = curQ.options[idxMap[key]];
+          if (pickedOpt) {
+            e.preventDefault();
+            setMcq(curQ.id, pickedOpt.key);
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [exam, gateUnlocked, showSubmitModal, formulaTargetQ, flatQuestions, activeQId]);
 
   if (error) {
     return (
@@ -687,7 +808,7 @@ export default function ExamTakePage() {
 
       <div
         className={`flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid gap-4 items-start ${
-          showSidebar ? "grid-cols-1 lg:grid-cols-[1fr_290px]" : "grid-cols-1"
+          showSidebar ? "grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]" : "grid-cols-1"
         }`}
       >
         <div className="space-y-4 min-w-0">
@@ -851,33 +972,58 @@ export default function ExamTakePage() {
                               ? String.fromCharCode(65 + optIdx)
                               : opt.key;
                             const selected = ans?.type === "mcq" && ans.choice === opt.key;
+                            const isElim = (eliminated[q.id] || []).includes(opt.key);
                             return (
-                              <button
+                              <div
                                 key={`${opt.key}-${optIdx}`}
-                                type="button"
-                                onClick={() => setMcq(q.id, opt.key)}
-                                className="w-full text-left flex items-center gap-3 group"
+                                onContextMenu={(e) => {
+                                  e.preventDefault();
+                                  toggleEliminate(q.id, opt.key);
+                                }}
+                                className="flex items-center gap-2 group"
                               >
-                                <span
-                                  className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold border transition ${
-                                    selected
-                                      ? "bg-[#1D4ED8] border-[#1D4ED8]"
-                                      : "bg-azota-card border-azota-border text-azota-text group-hover:border-blue-400"
-                                  }`}
-                                  style={selected ? { color: "#ffffff" } : undefined}
+                                <button
+                                  type="button"
+                                  onClick={() => setMcq(q.id, opt.key)}
+                                  className="flex-1 min-w-0 text-left flex items-center gap-3"
                                 >
-                                  {displayLetter}
-                                </span>
-                                <span
-                                  className={`px-4 py-2.5 rounded-lg border text-[14px] transition max-w-full ${
-                                    selected
-                                      ? "bg-blue-500/10 border-blue-400/70 text-azota-text font-medium"
-                                      : "bg-azota-canvas/40 border-azota-borderSubtle text-azota-text group-hover:bg-azota-cardHover"
+                                  <span
+                                    className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold border transition ${
+                                      selected
+                                        ? "bg-[#1D4ED8] border-[#1D4ED8]"
+                                        : isElim
+                                        ? "bg-azota-canvas border-azota-borderSubtle text-azota-muted opacity-50"
+                                        : "bg-azota-card border-azota-border text-azota-text group-hover:border-blue-400"
+                                    }`}
+                                    style={selected ? { color: "#ffffff" } : undefined}
+                                  >
+                                    {displayLetter}
+                                  </span>
+                                  <span
+                                    className={`px-4 py-2.5 rounded-lg border text-[14px] transition max-w-full ${
+                                      selected
+                                        ? "bg-blue-500/10 border-blue-400/70 text-azota-text font-medium"
+                                        : isElim
+                                        ? "bg-azota-canvas/20 border-azota-borderSubtle text-azota-muted line-through opacity-45"
+                                        : "bg-azota-canvas/40 border-azota-borderSubtle text-azota-text group-hover:bg-azota-cardHover"
+                                    }`}
+                                  >
+                                    <RichSegments segments={opt.segments} fallbackText={opt.text} />
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleEliminate(q.id, opt.key)}
+                                  title={isElim ? "Bỏ gạch loại trừ" : "Gạch loại trừ đáp án (chuột phải)"}
+                                  className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 transition ${
+                                    isElim
+                                      ? "bg-rose-500/15 text-rose-400 opacity-100"
+                                      : "text-azota-muted opacity-40 hover:opacity-100 hover:bg-azota-pill"
                                   }`}
                                 >
-                                  <RichSegments segments={opt.segments} fallbackText={opt.text} />
-                                </span>
-                              </button>
+                                  <Strikethrough className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             );
                           })}
                         </div>
@@ -1085,20 +1231,54 @@ export default function ExamTakePage() {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              {flagged.size > 0 && (
-                <div className="text-[11px] text-amber-600 dark:text-amber-300">
-                  Đang đánh dấu: {flagged.size} câu
-                </div>
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-azota-canvas p-0.5 border border-azota-borderSubtle text-[10px]">
+                {(
+                  [
+                    { id: "all", label: "Tất cả" },
+                    { id: "unanswered", label: `Chưa (${progressStats.unanswered.length})` },
+                    { id: "flagged", label: `Cờ (${flagged.size})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setPaletteFilter(f.id)}
+                    className={`py-1 rounded-md font-semibold transition ${
+                      paletteFilter === f.id
+                        ? "bg-azota-card text-azota-text shadow-sm"
+                        : "text-azota-muted hover:text-azota-text"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {progressStats.unanswered.length > 0 && (
+                <button
+                  type="button"
+                  onClick={jumpToNextUnanswered}
+                  className="w-full h-7 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-[11px] font-medium text-azota-text transition"
+                >
+                  Câu chưa làm tiếp
+                </button>
               )}
             </div>
 
-            <div className="space-y-4 max-h-[calc(100vh-200px)] overflow-y-auto pr-1">
-              {groupMeta.map(({ group: g, index: gIdx, numbers }) => (
+            <div className="space-y-4 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
+              {groupMeta.map(({ group: g, index: gIdx, numbers }) => {
+                const visibleQs = g.questions
+                  .map((q, qi) => ({ q, labelNum: numbers[qi] }))
+                  .filter(({ q }) => {
+                    if (paletteFilter === "unanswered") return !isAnswered(q, answers[q.id]);
+                    if (paletteFilter === "flagged") return flagged.has(q.id);
+                    return true;
+                  });
+                if (visibleQs.length === 0) return null;
+                return (
                 <div key={g.id} className="space-y-2">
                   <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
                   <div className="grid grid-cols-5 gap-1.5">
-                    {g.questions.map((q, qi) => {
-                      const labelNum = numbers[qi];
+                    {visibleQs.map(({ q, labelNum }) => {
                       const state = getAnswerState(q, answers[q.id]);
                       const isFlag = flagged.has(q.id);
                       const isActive = activeQId === q.id;
@@ -1132,7 +1312,8 @@ export default function ExamTakePage() {
                     })}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </aside>
         )}
@@ -1175,12 +1356,42 @@ export default function ExamTakePage() {
               <div className="w-full h-2 rounded-full bg-azota-canvas overflow-hidden">
                 <div className="h-full bg-azota-blue transition-all" style={{ width: `${pct}%` }} />
               </div>
-              {groupMeta.map(({ group: g, index: gIdx, numbers }) => (
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-azota-canvas p-0.5 border border-azota-borderSubtle text-[11px]">
+                {(
+                  [
+                    { id: "all", label: "Tất cả" },
+                    { id: "unanswered", label: `Chưa (${progressStats.unanswered.length})` },
+                    { id: "flagged", label: `Cờ (${flagged.size})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={`m-${f.id}`}
+                    type="button"
+                    onClick={() => setPaletteFilter(f.id)}
+                    className={`py-1.5 rounded-md font-semibold transition ${
+                      paletteFilter === f.id
+                        ? "bg-azota-card text-azota-text shadow-sm"
+                        : "text-azota-muted"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              {groupMeta.map(({ group: g, index: gIdx, numbers }) => {
+                const visibleQs = g.questions
+                  .map((q, qi) => ({ q, labelNum: numbers[qi] }))
+                  .filter(({ q }) => {
+                    if (paletteFilter === "unanswered") return !isAnswered(q, answers[q.id]);
+                    if (paletteFilter === "flagged") return flagged.has(q.id);
+                    return true;
+                  });
+                if (visibleQs.length === 0) return null;
+                return (
                 <div key={`mob-g-${g.id}`} className="space-y-2">
                   <div className="text-xs font-semibold text-azota-muted">Nhóm {gIdx + 1}</div>
                   <div className="grid grid-cols-5 gap-2">
-                    {g.questions.map((q, qi) => {
-                      const labelNum = numbers[qi];
+                    {visibleQs.map(({ q, labelNum }) => {
                       const state = getAnswerState(q, answers[q.id]);
                       const isFlag = flagged.has(q.id);
                       const isActive = activeQId === q.id;
@@ -1214,7 +1425,8 @@ export default function ExamTakePage() {
                     })}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </Drawer.Content>
         </Drawer.Portal>

@@ -17,8 +17,8 @@ _ENV_FILE = _REPO_ROOT / ".env"
 if _ENV_FILE.exists():
     load_dotenv(_ENV_FILE)
 
-from .ai.gemini_repair import ocr_image_to_latex, repair_question_text
-from .ai.model_resolver import resolve_models
+from .ai.gemini_repair import explain_question_text, ocr_image_to_latex, repair_question_text
+from .ai.model_resolver import resolve_models, scan_api_key
 from .exporters.docx_exporter import ExportDocxRequest, export_shuffled_papers
 from .extractors.ooxml_extractor import DocxExtractor
 from .extractors.pdf_extractor import extract_pdf_blocks
@@ -38,6 +38,13 @@ app.add_middleware(
 
 class RepairRequest(BaseModel):
     raw_text: str
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+    mode: Optional[str] = "repair"
+
+
+class ScanKeyRequest(BaseModel):
+    api_key: str
 
 
 @app.get("/health")
@@ -48,6 +55,11 @@ def health() -> dict:
 @app.get("/ai/models")
 def get_ai_models(refresh: bool = False) -> dict:
     return resolve_models(force_refresh=refresh)
+
+
+@app.post("/ai/scan-key")
+def post_ai_scan_key(req: ScanKeyRequest) -> dict:
+    return scan_api_key(req.api_key)
 
 
 @app.post("/parse", response_model=ParseResult)
@@ -135,24 +147,54 @@ def ai_repair_block(req: RepairRequest) -> dict:
         raise HTTPException(status_code=400, detail="raw_text trống.")
     if len(req.raw_text) > 6000:
         raise HTTPException(status_code=400, detail="Mỗi lần chỉ gửi tối đa 6000 ký tự để tiết kiệm quota.")
+    if not (req.api_key or "").strip():
+        raise HTTPException(status_code=400, detail="Thiếu Gemini API Key cá nhân.")
     try:
-        return repair_question_text(req.raw_text)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        if req.mode == "explain":
+            return explain_question_text(
+                req.raw_text,
+                api_key=req.api_key,
+                model=req.model,
+                require_user_key=True,
+            )
+        return repair_question_text(
+            req.raw_text,
+            api_key=req.api_key,
+            model=req.model,
+            require_user_key=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception:
+        raise HTTPException(status_code=500, detail="AI chuẩn hóa câu hỏi thất bại.") from None
 
 
 @app.post("/ai/ocr-image")
-async def ai_ocr_image(file: UploadFile = File(...)) -> dict:
+async def ai_ocr_image(
+    file: UploadFile = File(...),
+    api_key: Optional[str] = Form(default=None),
+    model: Optional[str] = Form(default=None),
+) -> dict:
     raw = await file.read()
     if not raw:
         raise HTTPException(status_code=400, detail="Ảnh rỗng.")
     if len(raw) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Ảnh quá lớn (tối đa 5MB).")
+    if not (api_key or "").strip():
+        raise HTTPException(status_code=400, detail="Thiếu Gemini API Key cá nhân.")
     mime = file.content_type or "image/png"
     try:
-        return ocr_image_to_latex(raw, mime_type=mime)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        return ocr_image_to_latex(
+            raw,
+            mime_type=mime,
+            api_key=api_key,
+            model=model,
+            require_user_key=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception:
+        raise HTTPException(status_code=500, detail="AI OCR ảnh thất bại.") from None
 
 
 @app.post("/export-docx")

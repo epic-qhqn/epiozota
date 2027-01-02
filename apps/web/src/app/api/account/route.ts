@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { softDeleteUser } from "@/lib/admin/adminService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 
@@ -65,15 +66,20 @@ export async function PATCH(req: Request) {
 export async function DELETE() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
-  if (user.is_admin) {
-    return NextResponse.json(
-      { error: "Không thể xóa tài khoản quản trị viên mặc định." },
-      { status: 403 }
-    );
+  const result = softDeleteUser(
+    user.id,
+    user.id,
+    user.email,
+    "Người dùng tự yêu cầu xóa tài khoản"
+  );
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.status });
   }
-  const db = getDb();
-  db.prepare("DELETE FROM users WHERE id = ?").run(user.id);
-  const res = NextResponse.json({ ok: true });
+  const res = NextResponse.json({
+    ok: true,
+    archived: true,
+    purge_after: result.purge_after,
+  });
   res.cookies.delete("epiozota_session");
   return res;
 }

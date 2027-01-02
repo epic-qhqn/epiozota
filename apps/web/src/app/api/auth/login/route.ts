@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
+  getArchivedDaysRemaining,
+  purgeExpiredArchivedUsers,
+} from "@/lib/admin/adminService";
+import {
   createSession,
   getBanStatus,
   getSessionCookieName,
@@ -25,11 +29,12 @@ export async function POST(req: Request) {
       );
     }
 
+    purgeExpiredArchivedUsers();
     const db = getDb();
     const row = db
       .prepare(
         `SELECT id, email, password_hash, display_name, role, can_teach, is_admin,
-                banned_until, ban_reason, avatar_url, created_at
+                banned_until, ban_reason, deleted_at, purge_after, avatar_url, created_at
          FROM users WHERE lower(email) = ?`
       )
       .get(parsed.data.email.trim().toLowerCase()) as
@@ -43,6 +48,8 @@ export async function POST(req: Request) {
           is_admin: number;
           banned_until: string | null;
           ban_reason: string | null;
+          deleted_at: string | null;
+          purge_after: string | null;
           avatar_url: string | null;
           created_at: string;
         }
@@ -50,6 +57,16 @@ export async function POST(req: Request) {
 
     if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) {
       return NextResponse.json({ error: "Email hoặc mật khẩu không đúng." }, { status: 401 });
+    }
+
+    if (!row.is_admin && row.deleted_at) {
+      const daysLeft = getArchivedDaysRemaining(row.purge_after);
+      return NextResponse.json(
+        {
+          error: `Tài khoản này đang trong mục lưu trữ (còn ${daysLeft} ngày trước khi xóa vĩnh viễn). Liên hệ quản trị viên để khôi phục.`,
+        },
+        { status: 403 }
+      );
     }
 
     if (!row.is_admin) {

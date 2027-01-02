@@ -2,6 +2,7 @@
 
 import katex from "katex";
 import {
+  ArrowLeftRight,
   ExternalLink,
   FlaskConical,
   History,
@@ -10,6 +11,7 @@ import {
   Lock,
   Plus,
   RotateCcw,
+  Star,
   Trash2,
   Volume2,
   VolumeX,
@@ -31,11 +33,154 @@ import {
 } from "@/components/tools/casioThemes";
 import { balanceChemicalEquation } from "@/lib/tools/chemBalancer";
 import { FORMULA_SUBJECTS, PERIODIC_ELEMENTS } from "@/lib/tools/formulasData";
+import {
+  convertUnit,
+  formatConvertedValue,
+  UNIT_CATEGORIES,
+  type UnitCategoryId,
+} from "@/lib/tools/unitConverter";
 
 const MODEL_KEY = "epiozota-calc-model";
 const THEME_KEY = "epiozota-calc-theme";
 const IMAGE_KEY = "epiozota-calc-image";
 const SOUND_KEY = "epiozota-calc-sound";
+const PINNED_KEY = "epio_pinned_formulas";
+
+function UnitConverterPanel() {
+  const [catId, setCatId] = useState<UnitCategoryId>("speed");
+  const cat = UNIT_CATEGORIES.find((c) => c.id === catId) || UNIT_CATEGORIES[0];
+  const [fromUnit, setFromUnit] = useState(cat.defaultFrom);
+  const [toUnit, setToUnit] = useState(cat.defaultTo);
+  const [inputVal, setInputVal] = useState("36");
+
+  const selectCategory = (id: UnitCategoryId) => {
+    const nextCat = UNIT_CATEGORIES.find((c) => c.id === id) || UNIT_CATEGORIES[0];
+    setCatId(id);
+    setFromUnit(nextCat.defaultFrom);
+    setToUnit(nextCat.defaultTo);
+  };
+
+  const numVal = Number(inputVal.replace(",", "."));
+  const result = inputVal.trim() !== "" && Number.isFinite(numVal)
+    ? convertUnit(catId, numVal, fromUnit, toUnit)
+    : NaN;
+
+  return (
+    <section className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-5">
+      <div className="space-y-1">
+        <h2 className="text-sm font-bold text-azota-text flex items-center gap-2">
+          <ArrowLeftRight className="w-4 h-4 text-azota-purple" />
+          <span>Đổi đơn vị Toán - Lý - Hóa</span>
+        </h2>
+        <p className="text-xs text-azota-muted">
+          Chuyển đổi tức thì 8 nhóm đơn vị phổ thông (độ dài, khối lượng, vận tốc, năng lượng, áp suất, nhiệt độ, góc).
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {UNIT_CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => selectCategory(c.id)}
+            className={`h-8 px-3 rounded-full text-xs font-semibold border transition ${
+              catId === c.id
+                ? "bg-azota-purple border-azota-purple"
+                : "bg-azota-canvas border-azota-border text-azota-muted hover:text-azota-text"
+            }`}
+            style={catId === c.id ? { color: "#ffffff" } : undefined}
+          >
+            {c.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 items-end">
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-azota-muted">Giá trị nhập</label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="decimal"
+              value={inputVal}
+              onChange={(e) => setInputVal(e.target.value)}
+              className="flex-1 min-w-0 h-11 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm font-semibold text-azota-text"
+            />
+            <select
+              value={fromUnit}
+              onChange={(e) => setFromUnit(e.target.value)}
+              className="h-11 px-3 rounded-xl bg-azota-canvas border border-azota-border text-xs font-semibold text-azota-text"
+            >
+              {cat.units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.symbol} - {u.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const tmp = fromUnit;
+            setFromUnit(toUnit);
+            setToUnit(tmp);
+          }}
+          title="Đảo chiều đơn vị"
+          className="h-11 w-11 mx-auto rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-azota-purple flex items-center justify-center shrink-0"
+        >
+          <ArrowLeftRight className="w-4 h-4" />
+        </button>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-azota-muted">Kết quả</label>
+          <div className="flex gap-2">
+            <div className="flex-1 min-w-0 h-11 rounded-xl bg-azota-purple/10 border border-azota-purple/40 px-3 flex items-center text-sm font-bold font-mono text-azota-text truncate">
+              {formatConvertedValue(result)}
+            </div>
+            <select
+              value={toUnit}
+              onChange={(e) => setToUnit(e.target.value)}
+              className="h-11 px-3 rounded-xl bg-azota-canvas border border-azota-border text-xs font-semibold text-azota-text"
+            >
+              {cat.units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.symbol} - {u.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {Number.isFinite(numVal) && inputVal.trim() !== "" && (
+        <div className="pt-3 border-t border-azota-borderSubtle space-y-2">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-azota-muted">
+            Bảng quy đổi nhanh
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            {cat.units.map((u) => (
+              <div
+                key={u.id}
+                className={`rounded-xl border p-2.5 text-xs ${
+                  u.id === toUnit
+                    ? "bg-azota-purple/10 border-azota-purple/40"
+                    : "bg-azota-canvas border-azota-borderSubtle"
+                }`}
+              >
+                <div className="text-[10px] text-azota-muted">{u.label}</div>
+                <div className="font-mono font-bold text-azota-text mt-0.5 truncate">
+                  {formatConvertedValue(convertUnit(catId, numVal, fromUnit, u.id))} {u.symbol}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function renderMathText(s: string): string {
   return s
@@ -180,8 +325,21 @@ export default function FormulasPage() {
   const [skinNote, setSkinNote] = useState("");
   const [history, setHistory] = useState<CalcHistoryEntry[]>([]);
   const [externalExpr, setExternalExpr] = useState<{ expr: string; nonce: number } | null>(null);
+  const [pinnedFormulas, setPinnedFormulas] = useState<string[]>([]);
 
   const current = FORMULA_SUBJECTS.find((s) => s.id === subjectId) || FORMULA_SUBJECTS[0];
+
+  const togglePin = (formula: string) => {
+    setPinnedFormulas((prev) => {
+      const next = prev.includes(formula)
+        ? prev.filter((x) => x !== formula)
+        : [formula, ...prev].slice(0, 20);
+      try {
+        localStorage.setItem(PINNED_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -193,6 +351,8 @@ export default function FormulasPage() {
       if (img) setSkinImage(img);
       const s = localStorage.getItem(SOUND_KEY);
       if (s === "0") setSoundEnabled(false);
+      const pins = JSON.parse(localStorage.getItem(PINNED_KEY) || "[]");
+      if (Array.isArray(pins)) setPinnedFormulas(pins.filter((x) => typeof x === "string"));
     } catch {}
     fetch("/api/calc-emu/models")
       .then((r) => r.json())
@@ -289,13 +449,25 @@ export default function FormulasPage() {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setSubjectId("converter")}
+              className={`h-8 px-4 rounded-full text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+                subjectId === "converter"
+                  ? "bg-azota-purple border-azota-purple shadow-sm"
+                  : "bg-azota-card border-azota-border text-azota-muted hover:text-azota-text"
+              }`}
+              style={subjectId === "converter" ? { color: "#ffffff" } : undefined}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" /> Đổi đơn vị
+            </button>
           </nav>
         </div>
 
         {/* Math tab: Authentic 3-column layout matching maytinhcasiocu.com */}
         {subjectId === "toan" && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 xl:grid-cols-[270px_1fr_230px] gap-6 items-start">
+            <div className="grid grid-cols-1 xl:grid-cols-[270px_minmax(0,1fr)_230px] gap-6 items-start">
               {/* Left panel: model selector + add side-by-side + History card */}
               <div className="space-y-3">
                 {/* Pill model selector */}
@@ -632,24 +804,66 @@ export default function FormulasPage() {
               </div>
             </div>
 
+            {/* Pinned formulas */}
+            {pinnedFormulas.length > 0 && (
+              <section className="rounded-2xl bg-azota-card border border-amber-500/35 p-5 shadow-card space-y-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 fill-amber-400" />
+                  <span>Công thức đã ghim ({pinnedFormulas.length})</span>
+                </h2>
+                {pinnedFormulas.map((formula) => (
+                  <div
+                    key={`pin-${formula}`}
+                    className="py-2 border-b last:border-b-0 border-azota-borderSubtle text-sm text-azota-text flex items-center justify-between gap-3"
+                  >
+                    <span className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: renderMathText(formula) }} />
+                    <button
+                      type="button"
+                      onClick={() => togglePin(formula)}
+                      title="Bỏ ghim"
+                      className="p-1 text-amber-400 hover:text-azota-muted shrink-0"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-amber-400" />
+                    </button>
+                  </div>
+                ))}
+              </section>
+            )}
+
             {/* Formulas below */}
             <section className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-4">
               {current.groups.map(([groupTitle, items]) => (
                 <div key={groupTitle} className="space-y-1.5">
                   <h2 className="text-sm font-bold text-azota-text">{groupTitle}</h2>
-                  {items.map((formula) => (
-                    <div
-                      key={formula}
-                      className="py-2 border-b last:border-b-0 border-azota-borderSubtle text-sm text-azota-text overflow-x-auto"
-                    >
-                      <span dangerouslySetInnerHTML={{ __html: renderMathText(formula) }} />
-                    </div>
-                  ))}
+                  {items.map((formula) => {
+                    const isPinned = pinnedFormulas.includes(formula);
+                    return (
+                      <div
+                        key={formula}
+                        className="py-2 border-b last:border-b-0 border-azota-borderSubtle text-sm text-azota-text flex items-center justify-between gap-3"
+                      >
+                        <span className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: renderMathText(formula) }} />
+                        <button
+                          type="button"
+                          onClick={() => togglePin(formula)}
+                          title={isPinned ? "Bỏ ghim công thức" : "Ghim công thức yêu thích"}
+                          className={`p-1 rounded-lg shrink-0 transition ${
+                            isPinned ? "text-amber-400" : "text-azota-muted/50 hover:text-amber-400"
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${isPinned ? "fill-amber-400" : ""}`} />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </section>
           </div>
         )}
+
+        {/* Unit Converter tab */}
+        {subjectId === "converter" && <UnitConverterPanel />}
 
         {/* Chemistry tab */}
         {subjectId === "hoa" && (
@@ -660,19 +874,32 @@ export default function FormulasPage() {
         )}
 
         {/* Other subjects */}
-        {subjectId !== "toan" && (
+        {subjectId !== "toan" && subjectId !== "converter" && (
           <section className="rounded-2xl bg-azota-card border border-azota-border p-5 shadow-card space-y-5">
             {current.groups.map(([groupTitle, items]) => (
               <div key={groupTitle} className="space-y-1.5">
                 <h2 className="text-sm font-bold text-azota-text">{groupTitle}</h2>
-                {items.map((formula) => (
-                  <div
-                    key={formula}
-                    className="py-2 border-b last:border-b-0 border-azota-borderSubtle text-sm text-azota-text overflow-x-auto"
-                  >
-                    <span dangerouslySetInnerHTML={{ __html: renderMathText(formula) }} />
-                  </div>
-                ))}
+                {items.map((formula) => {
+                  const isPinned = pinnedFormulas.includes(formula);
+                  return (
+                    <div
+                      key={formula}
+                      className="py-2 border-b last:border-b-0 border-azota-borderSubtle text-sm text-azota-text flex items-center justify-between gap-3"
+                    >
+                      <span className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: renderMathText(formula) }} />
+                      <button
+                        type="button"
+                        onClick={() => togglePin(formula)}
+                        title={isPinned ? "Bỏ ghim công thức" : "Ghim công thức yêu thích"}
+                        className={`p-1 rounded-lg shrink-0 transition ${
+                          isPinned ? "text-amber-400" : "text-azota-muted/50 hover:text-amber-400"
+                        }`}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${isPinned ? "fill-amber-400" : ""}`} />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </section>

@@ -181,7 +181,7 @@ export default function ExamSettingsPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px] gap-6 items-start">
           {/* Left column: 8 configuration cards mirroring Azota screenshots 5-9 */}
           <div className="space-y-5">
             {/* 1. Loại cấu hình */}
@@ -297,7 +297,7 @@ export default function ExamSettingsPage() {
 
               <div>
                 <label className="block text-xs text-azota-muted mb-1">Thời gian giao đề (bỏ trống nếu không giới hạn)</label>
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3">
                   <input
                     type="datetime-local"
                     value={toLocalInput(cfg.open_at)}

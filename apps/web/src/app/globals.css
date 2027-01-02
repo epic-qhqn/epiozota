@@ -152,6 +152,7 @@ body {
   background-color: rgb(var(--az-rail));
   color: rgb(var(--az-text));
   min-height: 100%;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 

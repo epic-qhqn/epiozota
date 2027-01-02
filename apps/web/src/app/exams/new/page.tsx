@@ -63,13 +63,18 @@ export default function NewExamPage() {
   const [sourceFileUrl, setSourceFileUrl] = useState<string | null>(null);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [saving, setSaving] = useState(false);
-  const [aiModel, setAiModel] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<{ configured: boolean; text_model: string | null } | null>(null);
   const [showSamples, setShowSamples] = useState(false);
 
   useEffect(() => {
-    fetch("/api/ai/status")
+    fetch("/api/ai/status", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setAiModel(d.text_model || null))
+      .then((d) =>
+        setAiStatus({
+          configured: Boolean(d.configured && d.is_valid),
+          text_model: d.text_model || null,
+        })
+      )
       .catch(() => {});
   }, []);
 
@@ -236,18 +241,27 @@ export default function NewExamPage() {
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-bold text-azota-text">Tạo đề mới</h1>
-          {aiModel && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/30 text-xs text-blue-300">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>AI dự phòng tiết kiệm: {aiModel}</span>
-            </div>
-          )}
+          <Link
+            href="/account?tab=ai"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition ${
+              aiStatus?.configured && aiStatus.text_model
+                ? "bg-blue-500/10 border-blue-500/30 text-blue-300 hover:bg-blue-500/15"
+                : "bg-azota-card border-azota-border text-azota-muted hover:text-azota-text hover:border-azota-purple/50"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>
+              {aiStatus?.configured && aiStatus.text_model
+                ? `Gemini AI: ${aiStatus.text_model}`
+                : "Cài Gemini API Key"}
+            </span>
+          </Link>
         </div>
 
         {/* Exact Azota 70 / 30 2-column layout in Dark Mode */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-5 items-start">
           {/* Left 70%: Large Upload Dropzone */}
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -285,9 +299,9 @@ export default function NewExamPage() {
                     Kéo thả file vào đây hoặc chọn từ máy
                   </div>
                   <div className="text-xs text-azota-muted leading-relaxed">
-                    <span className="text-slate-200 font-medium">.docx · .pdf · .xlsx</span> - Tự nhận diện
+                    <span className="text-azota-text font-medium">.docx · .pdf · .xlsx</span> - Tự nhận diện
                     bảng đáp án 1×4 / 2×2, bảng Đúng/Sai 5×3, bảng dữ liệu, highlight vàng, gạch
-                    chân, chữ đỏ, <code className="text-slate-300">HẾT</code> + bảng đáp án, ảnh
+                    chân, chữ đỏ, <code className="text-azota-text">HẾT</code> + bảng đáp án, ảnh
                     DrawingML &amp; VML, công thức Word OMML / LaTeX.
                   </div>
                   <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300 pt-1">
@@ -307,26 +321,29 @@ export default function NewExamPage() {
                         <ChevronDown className="w-4 h-4 text-azota-muted" />
                       </button>
                       {showSamples && (
-                        <div className="absolute left-0 mt-2 w-64 rounded-2xl bg-azota-canvas border border-azota-border shadow-2xl p-1.5 z-20 text-left space-y-0.5">
-                          {DSL_TEMPLATES.map((tpl) => (
-                            <button
-                              key={tpl.id}
-                              onClick={() => handleCreateVisual(tpl.content, tpl.label)}
-                              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-azota-cardHover"
-                            >
-                              <span>Mở {tpl.label}</span>
-                              <span
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  downloadSampleTxt(tpl);
-                                }}
-                                className="text-purple-300 hover:underline ml-2"
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={() => setShowSamples(false)} />
+                          <div className="absolute left-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl bg-azota-canvas border border-azota-border shadow-2xl p-1.5 z-20 text-left space-y-0.5">
+                            {DSL_TEMPLATES.map((tpl) => (
+                              <button
+                                key={tpl.id}
+                                onClick={() => handleCreateVisual(tpl.content, tpl.label)}
+                                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-azota-text hover:bg-azota-cardHover"
                               >
-                                Tải .txt
-                              </span>
-                            </button>
-                          ))}
-                        </div>
+                                <span className="truncate">Mở {tpl.label}</span>
+                                <span
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    downloadSampleTxt(tpl);
+                                  }}
+                                  className="text-purple-300 hover:underline ml-2 shrink-0"
+                                >
+                                  Tải .txt
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </>
                       )}
                     </div>
 
@@ -340,6 +357,7 @@ export default function NewExamPage() {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (f) handleFile(f);
+                          e.target.value = "";
                         }}
                       />
                     </label>
@@ -365,9 +383,9 @@ export default function NewExamPage() {
 
             {/* Pre-check Report */}
             {result && (
-              <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-azota-borderSubtle">
-                  <div className="flex items-center gap-3 min-w-0">
+              <div className="rounded-2xl bg-azota-card border border-azota-border p-4 sm:p-6 space-y-5 min-w-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-azota-borderSubtle min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
                       <FileText className="w-5 h-5" />
                     </div>
@@ -383,7 +401,7 @@ export default function NewExamPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-azota-pill border border-azota-border text-xs text-slate-200">
+                  <span className="px-2.5 py-1 rounded-lg bg-azota-pill border border-azota-border text-xs text-azota-text shrink-0">
                     Chế độ ĐA:{" "}
                     <strong className="text-azota-text">
                       {result.detected_answer_mode === "none" ? "Chưa có" : result.detected_answer_mode}
@@ -429,19 +447,19 @@ export default function NewExamPage() {
                       <button
                         key={ex.id}
                         onClick={() => setSelectedIdx(idx)}
-                        className={`w-full text-left rounded-xl border p-3.5 flex items-center justify-between gap-4 transition ${
+                        className={`w-full min-w-0 text-left rounded-xl border p-3.5 flex items-start justify-between gap-4 transition ${
                           selectedIdx === idx
                             ? "bg-azota-blue/15 border-azota-blue"
                             : "bg-azota-canvas border-azota-borderSubtle hover:border-azota-border"
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
                           <CheckCircle2
-                            className={`w-4 h-4 shrink-0 ${
-                              selectedIdx === idx ? "text-blue-400" : "text-slate-600"
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              selectedIdx === idx ? "text-blue-400" : "text-azota-muted"
                             }`}
                           />
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-azota-text truncate">
                               {ex.title}
                               {ex.exam_code && (
@@ -450,8 +468,21 @@ export default function NewExamPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-azota-muted truncate">
-                              {ex.groups.map((g) => `${g.title.slice(0, 28)} (${g.questions.length})`).join(" · ")}
+                            <div className="flex flex-wrap gap-1.5 mt-1.5">
+                              {ex.groups.slice(0, 6).map((g) => (
+                                <span
+                                  key={g.id}
+                                  className="max-w-[210px] truncate px-2 py-0.5 rounded-md bg-azota-pill/80 border border-azota-borderSubtle text-[11px] text-azota-muted"
+                                  title={`${g.title} (${g.questions.length})`}
+                                >
+                                  {g.title.slice(0, 28)} ({g.questions.length})
+                                </span>
+                              ))}
+                              {ex.groups.length > 6 && (
+                                <span className="px-2 py-0.5 rounded-md bg-azota-purple/15 border border-azota-purple/30 text-[11px] font-medium text-azota-purple">
+                                  +{ex.groups.length - 6} phần khác
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -487,7 +518,7 @@ export default function NewExamPage() {
           </div>
 
           {/* Right 30%: Action Menu mirroring Azota create-new-document */}
-          <aside className="rounded-2xl bg-azota-card border border-azota-border p-4 space-y-5">
+          <aside className="min-w-0 rounded-2xl bg-azota-card border border-azota-border p-4 space-y-5">
             <div className="space-y-1.5">
               <div className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-azota-muted">
                 Tạo trực tuyến

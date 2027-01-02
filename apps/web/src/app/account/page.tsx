@@ -16,6 +16,7 @@ import {
   Ruler,
   School,
   Shield,
+  Sparkles,
   Target,
   Trash2,
   User as UserIcon,
@@ -23,9 +24,10 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import { GeminiKeySettings } from "@/components/account/GeminiKeySettings";
 import { AppShell } from "@/components/layout/AppShell";
 
-type Tab = "overview" | "scores" | "general" | "password" | "units" | "privacy" | "delete";
+type Tab = "overview" | "scores" | "general" | "password" | "ai" | "units" | "privacy" | "delete";
 
 interface Profile {
   id: string;
@@ -79,7 +81,7 @@ export default function AccountPage() {
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const t = sp.get("tab") as Tab | null;
-    const validTabs: Tab[] = ["overview", "scores", "general", "password", "units", "privacy", "delete"];
+    const validTabs: Tab[] = ["overview", "scores", "general", "password", "ai", "units", "privacy", "delete"];
     const hasExplicitTab = Boolean(t && validTabs.includes(t));
     if (hasExplicitTab && t) {
       setTab(t);
@@ -182,9 +184,15 @@ export default function AccountPage() {
   };
 
   const deleteAccount = async () => {
-    if (!confirm("Bạn chắc chắn muốn xóa vĩnh viễn tài khoản và toàn bộ đề thi?")) return;
+    if (
+      !confirm(
+        "Tài khoản sẽ được chuyển vào mục lưu trữ trong 30 ngày trước khi xóa vĩnh viễn. Trong 30 ngày, quản trị viên có thể khôi phục lại. Bạn có chắc muốn tiếp tục?"
+      )
+    )
+      return;
     const res = await fetch("/api/account", { method: "DELETE" });
     if (res.ok) {
+      window.dispatchEvent(new Event("epiozota:auth-change"));
       router.push("/");
       router.refresh();
     }
@@ -193,7 +201,7 @@ export default function AccountPage() {
   return (
     <AppShell backHref="/" backLabel="Quay lại">
       <div className="max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7">
-        <div className="grid grid-cols-1 md:grid-cols-[230px_1fr] gap-6 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-[230px_minmax(0,1fr)] gap-6 items-start">
           {/* Left sub-sidebar matching Azota account / student profile */}
           <aside className="rounded-2xl bg-azota-card border border-azota-border p-3 space-y-4 shadow-card">
             {isStudent && (
@@ -251,6 +259,16 @@ export default function AccountPage() {
                 <KeyRound className="w-4 h-4" /> Đổi mật khẩu
               </button>
               <button
+                onClick={() => setTab("ai")}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition ${
+                  tab === "ai"
+                    ? "bg-azota-purple/15 text-azota-purple border border-azota-purple/30"
+                    : "text-azota-text hover:bg-azota-pill"
+                }`}
+              >
+                <Sparkles className="w-4 h-4" /> Gemini API Key
+              </button>
+              <button
                 onClick={() => setTab("units")}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition ${
                   tab === "units"
@@ -290,7 +308,7 @@ export default function AccountPage() {
           </aside>
 
           {/* Right settings panel */}
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0">
             {(msg || err) && (
               <div
                 className={`rounded-xl px-4 py-2.5 text-xs border ${
@@ -661,6 +679,8 @@ export default function AccountPage() {
                   </div>
                 </div>
               </form>
+            ) : tab === "ai" ? (
+              <GeminiKeySettings onFlash={flash} />
             ) : tab === "units" ? (
               <div className="space-y-5">
                 <div>
@@ -722,14 +742,18 @@ export default function AccountPage() {
             ) : (
               <div className="rounded-2xl bg-azota-card border border-rose-500/40 p-6 space-y-4">
                 <h1 className="text-lg font-bold text-rose-300">Xoá tài khoản</h1>
-                <p className="text-sm text-slate-300">
-                  Hành động này sẽ xóa vĩnh viễn tài khoản, các thư mục, đề thi và lịch sử liên quan. Không thể hoàn tác.
+                <p className="text-sm text-azota-muted">
+                  Khi xác nhận xoá, tài khoản của bạn sẽ được đăng xuất và chuyển vào mục lưu trữ
+                  trong <strong className="text-azota-text">30 ngày</strong> trước khi bị xoá vĩnh
+                  viễn. Trong thời gian này, quản trị viên vẫn có thể khôi phục tài khoản và dữ
+                  liệu cho bạn.
                 </p>
                 <button
                   onClick={deleteAccount}
                   className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white"
+                  style={{ color: "#ffffff" }}
                 >
-                  Xoá tài khoản vĩnh viễn
+                  Chuyển vào lưu trữ 30 ngày
                 </button>
               </div>
             )}

@@ -75,7 +75,7 @@ export async function getCurrentUser(): Promise<UserDTO | null> {
   const row = db
     .prepare(
       `SELECT u.id, u.email, u.display_name, u.role, u.can_teach, u.is_admin,
-              u.banned_until, u.ban_reason, u.avatar_url, u.provider, u.created_at, s.expires_at
+              u.banned_until, u.ban_reason, u.deleted_at, u.avatar_url, u.provider, u.created_at, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`
@@ -90,6 +90,7 @@ export async function getCurrentUser(): Promise<UserDTO | null> {
         is_admin?: number;
         banned_until?: string | null;
         ban_reason?: string | null;
+        deleted_at?: string | null;
         avatar_url?: string | null;
         provider?: string;
         created_at: string;
@@ -100,6 +101,9 @@ export async function getCurrentUser(): Promise<UserDTO | null> {
   if (!row) return null;
   if (new Date(row.expires_at).getTime() < Date.now()) {
     destroySession(token);
+    return null;
+  }
+  if (!row.is_admin && row.deleted_at) {
     return null;
   }
   if (!row.is_admin && getBanStatus(row.banned_until, row.ban_reason).isBanned) {

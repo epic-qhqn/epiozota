@@ -74,9 +74,9 @@ export default function PrintOmrPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_240px] gap-6 items-start">
           <div className="space-y-5">
-            <section className="rounded-3xl bg-azota-card border border-azota-border p-5 grid grid-cols-1 xl:grid-cols-[1fr_340px] gap-5 print:border-0 print:bg-white print:p-0 print:block">
+            <section className="rounded-3xl bg-azota-card border border-azota-border p-5 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 print:border-0 print:bg-white print:p-0 print:block">
               {/* Template selector */}
               <div className="print:hidden space-y-3">
                 <h2 className="text-sm font-semibold text-azota-text">Chọn mẫu phiếu trả lời</h2>
@@ -174,7 +174,7 @@ export default function PrintOmrPage() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-5">
+            <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-5">
               <div className="space-y-2.5 max-h-[65vh] overflow-y-auto pr-1">
                 {editableKeys.map((k) => (
                   <input

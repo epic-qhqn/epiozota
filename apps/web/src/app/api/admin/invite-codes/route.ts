@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { logAdminAction } from "@/lib/admin/adminService";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDb } from "@/lib/db/sqlite";
 
@@ -125,6 +126,16 @@ export async function POST(req: Request) {
      VALUES (?, ?, ?, 0, 1, ?, ?, ?)`
   ).run(code, d.label, d.max_uses, d.expires_at || null, auth.user.id, now);
 
+  logAdminAction({
+    adminId: auth.user.id,
+    adminEmail: auth.user.email,
+    action: "create_invite_code",
+    targetType: "invite_code",
+    targetId: code,
+    targetLabel: code,
+    details: { label: d.label, max_uses: d.max_uses, expires_at: d.expires_at || null },
+  });
+
   return NextResponse.json(
     {
       invite_code: {
@@ -174,6 +185,16 @@ export async function PATCH(req: Request) {
     String(cur.code)
   );
 
+  logAdminAction({
+    adminId: auth.user.id,
+    adminEmail: auth.user.email,
+    action: "update_invite_code",
+    targetType: "invite_code",
+    targetId: String(cur.code),
+    targetLabel: String(cur.code),
+    details: { is_active: d.is_active, max_uses: d.max_uses, label: d.label },
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -187,5 +208,15 @@ export async function DELETE(req: Request) {
   getDb()
     .prepare("DELETE FROM teacher_invite_codes WHERE UPPER(code) = UPPER(?)")
     .run(code);
+
+  logAdminAction({
+    adminId: auth.user.id,
+    adminEmail: auth.user.email,
+    action: "delete_invite_code",
+    targetType: "invite_code",
+    targetId: code.toUpperCase(),
+    targetLabel: code.toUpperCase(),
+  });
+
   return NextResponse.json({ ok: true });
 }

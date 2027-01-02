@@ -201,7 +201,7 @@ export function AssignmentForm({ initial }: { initial?: AssignmentDTO }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
         {/* Left Column (~68%): Info, Content, Assign to Classes */}
         <div className="space-y-5">
           {/* Card 1: Thông tin bài tập */}

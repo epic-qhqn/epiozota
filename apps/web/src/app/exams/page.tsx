@@ -5,6 +5,8 @@ import {
   ArrowUp,
   Check,
   Copy,
+  CopyPlus,
+  Download,
   Edit3,
   ExternalLink,
   Folder,
@@ -22,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 
 interface MyExam {
@@ -235,6 +238,18 @@ export default function MyExamsPage() {
     if (res.ok) setExams((prev) => prev.filter((item) => item.id !== ex.id));
   };
 
+  const handleDuplicate = async (ex: MyExam) => {
+    setMenuExamId(null);
+    const res = await fetch(`/api/exams/${ex.id}/duplicate`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      toast.error(data.error || "Không nhân bản được đề thi.");
+      return;
+    }
+    toast.success("Đã nhân bản đề thi thành bản nháp.");
+    load();
+  };
+
   return (
     <AppShell backHref="/" backLabel="Quay lại">
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-5 sm:py-7 space-y-5">
@@ -253,14 +268,14 @@ export default function MyExamsPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/bank"
-              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-slate-200 transition"
+              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text transition"
             >
               <Landmark className="w-4 h-4 text-azota-muted" />
               <span>Từ ngân hàng chung</span>
             </Link>
             <button
               onClick={() => setShowNewFolder(true)}
-              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-slate-200 transition"
+              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text transition"
             >
               <FolderPlus className="w-4 h-4 text-azota-muted" />
               <span>Tạo thư mục</span>
@@ -278,7 +293,7 @@ export default function MyExamsPage() {
         {/* Recently created strip matching Azota screenshot */}
         {!activeFolderId && !query.trim() && exams.length > 0 && (
           <div className="space-y-2.5">
-            <div className="text-xs font-semibold text-slate-300">Mới tạo gần đây</div>
+            <div className="text-xs font-semibold text-azota-muted">Mới tạo gần đây</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {exams.slice(0, 3).map((ex) => (
                 <Link
@@ -614,7 +629,7 @@ export default function MyExamsPage() {
                     <td className="px-3 py-3.5 text-center">
                       <Link
                         href={`/exams/${ex.id}/attempts`}
-                        className="inline-flex items-center gap-1 text-slate-200 hover:text-azota-text"
+                        className="inline-flex items-center gap-1 text-azota-text hover:text-azota-text"
                       >
                         <Users className="w-3.5 h-3.5 text-azota-muted" />
                         {ex.attempt_count}
@@ -631,7 +646,7 @@ export default function MyExamsPage() {
                         {ex.status === "published" ? "Đã xuất bản" : "Nháp"}
                       </span>
                     </td>
-                    <td className="px-3 py-3.5 text-center text-slate-300">{ex.total_questions}</td>
+                    <td className="px-3 py-3.5 text-center text-azota-muted">{ex.total_questions}</td>
                     <td className="px-3 py-3.5 text-xs text-azota-muted">
                       {new Date(ex.updated_at).toLocaleDateString("vi-VN")}
                     </td>
@@ -639,21 +654,21 @@ export default function MyExamsPage() {
                       <div className="flex items-center justify-end gap-1.5">
                         <Link
                           href={`/exams/${ex.id}/edit`}
-                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-slate-200"
+                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-azota-text"
                           title="Sửa đề DSL"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </Link>
                         <Link
                           href={`/exams/${ex.id}/settings`}
-                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-slate-200"
+                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-azota-text"
                           title="Cấu hình"
                         >
                           <Settings2 className="w-3.5 h-3.5" />
                         </Link>
                         <button
                           onClick={() => copyShare(ex)}
-                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-slate-200"
+                          className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-purple/30 text-azota-text"
                           title="Copy link chia sẻ"
                         >
                           {copiedId === ex.id ? (
@@ -686,7 +701,7 @@ export default function MyExamsPage() {
                         <div className="relative">
                           <button
                             onClick={() => setMenuExamId((cur) => (cur === ex.id ? null : ex.id))}
-                            className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-slate-200"
+                            className="p-1.5 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-azota-text"
                             title="Thêm thao tác"
                           >
                             <MoreVertical className="w-3.5 h-3.5" />
@@ -701,14 +716,14 @@ export default function MyExamsPage() {
                                 <Link
                                   href={`/exam/${ex.code}`}
                                   onClick={() => setMenuExamId(null)}
-                                  className="flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-azota-cardHover"
+                                  className="flex items-center gap-2 px-3 py-2 text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5 text-azota-muted" /> Xem nội dung đề
                                 </Link>
                                 <Link
                                   href={`/exams/${ex.id}/attempts`}
                                   onClick={() => setMenuExamId(null)}
-                                  className="flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-azota-cardHover"
+                                  className="flex items-center gap-2 px-3 py-2 text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <Users className="w-3.5 h-3.5 text-azota-muted" /> Danh sách đã làm
                                 </Link>
@@ -717,7 +732,7 @@ export default function MyExamsPage() {
                                     copyShare(ex);
                                     setMenuExamId(null);
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-slate-200 hover:bg-azota-cardHover"
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <Copy className="w-3.5 h-3.5 text-azota-muted" /> Sao chép link
                                 </button>
@@ -726,28 +741,34 @@ export default function MyExamsPage() {
                                     setQrExam(ex);
                                     setMenuExamId(null);
                                   }}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-slate-200 hover:bg-azota-cardHover"
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <QrCode className="w-3.5 h-3.5 text-azota-muted" /> Mã QR chia sẻ
                                 </button>
                                 <button
                                   onClick={() => openMoveModal(ex)}
-                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-slate-200 hover:bg-azota-cardHover"
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <Folder className="w-3.5 h-3.5 text-purple-300" /> Chuyển vào thư mục
+                                </button>
+                                <button
+                                  onClick={() => void handleDuplicate(ex)}
+                                  className="w-full flex items-center gap-2 px-3 py-2 text-left text-azota-text hover:bg-azota-cardHover"
+                                >
+                                  <CopyPlus className="w-3.5 h-3.5 text-emerald-400" /> Nhân bản đề
                                 </button>
                                 <div className="my-1 border-t border-azota-borderSubtle" />
                                 <Link
                                   href={`/exams/${ex.id}/settings`}
                                   onClick={() => setMenuExamId(null)}
-                                  className="flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-azota-cardHover"
+                                  className="flex items-center gap-2 px-3 py-2 text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <Settings2 className="w-3.5 h-3.5 text-azota-muted" /> Cài đặt
                                 </Link>
                                 <Link
                                   href={`/exams/${ex.id}/edit`}
                                   onClick={() => setMenuExamId(null)}
-                                  className="flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-azota-cardHover"
+                                  className="flex items-center gap-2 px-3 py-2 text-azota-text hover:bg-azota-cardHover"
                                 >
                                   <Edit3 className="w-3.5 h-3.5 text-azota-muted" /> Chỉnh sửa
                                 </Link>
@@ -800,6 +821,14 @@ export default function MyExamsPage() {
                   >
                     Sửa đề
                   </Link>
+                  <button
+                    type="button"
+                    title="Nhân bản đề"
+                    onClick={() => void handleDuplicate(ex)}
+                    className="h-8 w-8 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-azota-muted hover:text-emerald-400 inline-flex items-center justify-center shrink-0"
+                  >
+                    <CopyPlus className="w-3.5 h-3.5" />
+                  </button>
                   <Link
                     href={`/exam/${ex.code}`}
                     className="flex-1 h-8 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold text-white inline-flex items-center justify-center"
@@ -835,7 +864,7 @@ export default function MyExamsPage() {
                 className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium transition ${
                   moveTargetFolderId === ""
                     ? "bg-azota-purple/20 border-azota-purple text-purple-200"
-                    : "bg-azota-canvas border-azota-border text-slate-300 hover:border-slate-500"
+                    : "bg-azota-canvas border-azota-border text-azota-muted hover:border-slate-500"
                 }`}
               >
                 <Folder className="w-4 h-4" /> Ngoài thư mục (Tất cả)
@@ -848,7 +877,7 @@ export default function MyExamsPage() {
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-xs font-medium transition ${
                     moveTargetFolderId === f.id
                       ? "bg-azota-purple/20 border-azota-purple text-purple-200"
-                      : "bg-azota-canvas border-azota-border text-slate-300 hover:border-slate-500"
+                      : "bg-azota-canvas border-azota-border text-azota-muted hover:border-slate-500"
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5 truncate">
@@ -931,7 +960,27 @@ export default function MyExamsPage() {
               <img src={`/api/exams/${qrExam.code}/qr`} alt="QR" className="w-44 h-44" />
             </div>
             <div className="text-xs text-azota-muted font-mono">
-              Mã đề: <span className="text-azota-text">{qrExam.code}</span>
+              Mã đề: <span className="text-azota-text font-semibold">{qrExam.code}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(qrExam.code);
+                  toast.success(`Đã sao chép mã đề ${qrExam.code}`);
+                }}
+                className="h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center justify-center gap-1.5"
+              >
+                <Copy className="w-3.5 h-3.5" /> Chép mã
+              </button>
+              <a
+                href={`/api/exams/${qrExam.code}/qr`}
+                download={`qr-${qrExam.code}.png`}
+                className="h-9 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                style={{ color: "#ffffff" }}
+              >
+                <Download className="w-3.5 h-3.5" /> Tải QR PNG
+              </a>
             </div>
             <button
               onClick={() => setQrExam(null)}

@@ -212,7 +212,7 @@ export default function CourseDetailPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
               {/* Left Curriculum Sidebar */}
               <div className="rounded-2xl bg-azota-card border border-azota-border p-4 space-y-4">
                 <div className="text-sm font-bold text-azota-text">Nội dung khóa học</div>

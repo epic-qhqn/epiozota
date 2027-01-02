@@ -258,7 +258,7 @@ export default function AssignmentSubmissionsPage() {
             Chưa có học sinh nào nộp bài tập này. Hãy sao chép link nộp bài gửi cho lớp.
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
             <div className="rounded-2xl bg-azota-card border border-azota-border overflow-hidden shadow-card">
               <div className="divide-y divide-azota-borderSubtle max-h-[640px] overflow-y-auto">
                 {filtered.map((s) => {

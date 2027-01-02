@@ -16,6 +16,10 @@ const OAUTH_ERROR_MAP: Record<string, string> = {
   google_token_failed: "Không trao đổi được mã xác thực với Google.",
   google_profile_failed: "Không lấy được thông tin tài khoản Google.",
   google_failed: "Đăng nhập Google thất bại. Vui lòng thử lại.",
+  account_archived:
+    "Tài khoản này đang trong mục lưu trữ 30 ngày. Vui lòng liên hệ quản trị viên để khôi phục.",
+  account_banned: "Tài khoản này hiện đang bị khóa bởi quản trị viên.",
+  registration_disabled: "Hệ thống hiện đang tạm đóng đăng ký tài khoản mới.",
 };
 
 export function AuthGate({ children }: { children: React.ReactNode }) {

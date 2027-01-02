@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Search,
   Settings2,
+  Target,
   Trash2,
   Trophy,
   Users,
@@ -37,14 +38,31 @@ interface AttemptRow {
   submitted_at: string;
 }
 
+interface QuestionAnalysisRow {
+  question_id: string;
+  display_number: string;
+  global_index: number;
+  type: string;
+  stem_preview: string;
+  total_attempts: number;
+  correct_count: number;
+  wrong_count: number;
+  unanswered_count: number;
+  correct_rate: number;
+  difficulty: "hard" | "medium" | "easy" | "ungraded";
+  top_wrong_choice: string | null;
+}
+
 export default function ExamAttemptsPage() {
   const params = useParams<{ id: string }>();
   const [attempts, setAttempts] = useState<AttemptRow[]>([]);
+  const [questionAnalysis, setQuestionAnalysis] = useState<QuestionAnalysisRow[]>([]);
+  const [analysisSort, setAnalysisSort] = useState<"order" | "hardest">("order");
   const [examTitle, setExamTitle] = useState("");
   const [examCode, setExamCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<"list" | "leaderboard" | "distribution">("list");
+  const [tab, setTab] = useState<"list" | "leaderboard" | "distribution" | "analysis">("list");
   const [onlyNeedsGrading, setOnlyNeedsGrading] = useState(false);
   const [violationModal, setViolationModal] = useState<AttemptRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -55,6 +73,7 @@ export default function ExamAttemptsPage() {
       .then((r) => r.json())
       .then((d) => {
         setAttempts(d.attempts || []);
+        setQuestionAnalysis(d.question_analysis || []);
         setExamTitle(d.exam_title || "");
         setExamCode(d.exam_code || "");
       })
@@ -300,9 +319,21 @@ export default function ExamAttemptsPage() {
             >
               <BarChart3 className="w-3.5 h-3.5" /> Phổ điểm
             </button>
+            <button
+              type="button"
+              onClick={() => setTab("analysis")}
+              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                tab === "analysis"
+                  ? "bg-azota-purple shadow-sm"
+                  : "text-azota-muted hover:text-azota-text"
+              }`}
+              style={tab === "analysis" ? { color: "#ffffff" } : undefined}
+            >
+              <Target className="w-3.5 h-3.5" /> Phân tích câu hỏi
+            </button>
           </div>
 
-          {tab !== "distribution" && (
+          {tab !== "distribution" && tab !== "analysis" && (
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {needsGradingCount > 0 && (
                 <button
@@ -421,6 +452,110 @@ export default function ExamAttemptsPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )
+        ) : tab === "analysis" ? (
+          questionAnalysis.length === 0 ? (
+            <div className="rounded-2xl bg-azota-card border border-azota-border p-10 text-center text-sm text-azota-muted">
+              Chưa có dữ liệu phân tích câu hỏi.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs text-azota-muted">
+                  Thống kê tỷ lệ đúng/sai/bỏ trống và phương án hay chọn nhầm cho từng câu.
+                </div>
+                <div className="inline-flex rounded-xl bg-azota-card border border-azota-border p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setAnalysisSort("order")}
+                    className={`px-3 py-1 rounded-lg font-semibold ${
+                      analysisSort === "order" ? "bg-azota-purple" : "text-azota-muted"
+                    }`}
+                    style={analysisSort === "order" ? { color: "#ffffff" } : undefined}
+                  >
+                    Theo thứ tự đề
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAnalysisSort("hardest")}
+                    className={`px-3 py-1 rounded-lg font-semibold ${
+                      analysisSort === "hardest" ? "bg-azota-purple" : "text-azota-muted"
+                    }`}
+                    style={analysisSort === "hardest" ? { color: "#ffffff" } : undefined}
+                  >
+                    Khó nhất trước
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {(() => {
+                  const sorted =
+                    analysisSort === "hardest"
+                      ? [...questionAnalysis].sort((a, b) => a.correct_rate - b.correct_rate)
+                      : questionAnalysis;
+                  return sorted.map((row) => {
+                    const diffBadge =
+                      row.difficulty === "hard"
+                        ? { label: "Khó", cls: "bg-rose-500/15 text-rose-400 border-rose-500/30" }
+                        : row.difficulty === "medium"
+                        ? { label: "Trung bình", cls: "bg-amber-500/15 text-amber-400 border-amber-500/30" }
+                        : row.difficulty === "easy"
+                        ? { label: "Dễ", cls: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30" }
+                        : { label: "Tự luận / Chưa thi", cls: "bg-azota-pill text-azota-muted border-azota-border" };
+                    return (
+                      <div
+                        key={row.question_id}
+                        className="rounded-2xl bg-azota-card border border-azota-border p-4 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            <span className="px-2 py-0.5 rounded-lg bg-azota-purple/15 text-azota-purple text-xs font-bold shrink-0">
+                              Câu {row.display_number}
+                            </span>
+                            <span className="text-xs text-azota-text truncate">
+                              {row.stem_preview || "(Không có nội dung văn bản)"}
+                            </span>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold shrink-0 ${diffBadge.cls}`}>
+                            {diffBadge.label}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3 text-[11px]">
+                          <div className="flex items-center gap-3 text-azota-muted">
+                            <span className="text-emerald-400 font-semibold">
+                              Đúng: {row.correct_count}
+                            </span>
+                            <span className="text-rose-400 font-semibold">
+                              Sai: {row.wrong_count}
+                            </span>
+                            <span>Bỏ trống: {row.unanswered_count}</span>
+                            {row.top_wrong_choice && (
+                              <span className="text-amber-400 font-medium">
+                                Hay chọn nhầm: {row.top_wrong_choice}
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-bold text-azota-text">{row.correct_rate}% đúng</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-azota-canvas overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              row.correct_rate >= 80
+                                ? "bg-emerald-500"
+                                : row.correct_rate >= 40
+                                ? "bg-amber-500"
+                                : "bg-rose-500"
+                            }`}
+                            style={{ width: `${row.correct_rate}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             </div>
           )

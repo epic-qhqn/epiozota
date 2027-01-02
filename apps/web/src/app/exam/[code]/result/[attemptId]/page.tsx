@@ -13,18 +13,21 @@ import {
   HelpCircle,
   Lock,
   Monitor,
+  Printer,
   RotateCcw,
   Save,
+  Sparkles,
   Trophy,
   User,
   X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { AppShell } from "@/components/layout/AppShell";
+import { computeResultBreakdown } from "@/lib/exam/resultAnalytics";
 import type { GroupDTO, QuestionDTO } from "@/lib/types";
 
 interface GradeDetail {
@@ -110,6 +113,7 @@ function isDetailUnanswered(d?: GradeDetail): boolean {
 
 function ResultPageInner() {
   const params = useParams<{ code: string; attemptId: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [attempt, setAttempt] = useState<AttemptData | null>(null);
   const [error, setError] = useState("");
@@ -124,6 +128,13 @@ function ResultPageInner() {
   const [teacherComment, setTeacherComment] = useState("");
   const [savingGrade, setSavingGrade] = useState(false);
   const [gradeToast, setGradeToast] = useState("");
+  const [nextUngradedId, setNextUngradedId] = useState<string | null>(null);
+  const [showPracticeModal, setShowPracticeModal] = useState(false);
+  const [practiceIdx, setPracticeIdx] = useState(0);
+  const [practicePick, setPracticePick] = useState<string>("");
+  const [practiceTf, setPracticeTf] = useState<Record<string, boolean>>({});
+  const [practiceChecked, setPracticeChecked] = useState(false);
+  const [practiceSolvedIds, setPracticeSolvedIds] = useState<string[]>([]);
   const [leaderboard, setLeaderboard] = useState<
     { rank: number; attempt_id: string; participant_name: string; score: number; max_score: number; duration_seconds: number | null }[]
   >([]);
@@ -147,6 +158,20 @@ function ResultPageInner() {
         if (att.is_owner && searchParams.get("grade") === "1") {
           setViewMode("answers");
         }
+        if (att.is_owner) {
+          fetch(`/api/exams/${att.exam_code}/attempts`)
+            .then((ar) => (ar.ok ? ar.json() : null))
+            .then((ad) => {
+              if (ad && Array.isArray(ad.attempts)) {
+                const next = ad.attempts.find(
+                  (x: { id: string; needs_grading?: boolean }) =>
+                    x.needs_grading && x.id !== att.id
+                );
+                setNextUngradedId(next ? next.id : null);
+              }
+            })
+            .catch(() => {});
+        }
         if ((!att.hide_leaderboard || att.is_owner) && att.can_show_score) {
           fetch(`/api/exams/${att.exam_code}/leaderboard`)
             .then(async (lr) => {
@@ -160,7 +185,7 @@ function ResultPageInner() {
       .catch((e) => setError(e.message));
   }, [params.attemptId, searchParams]);
 
-  const handleSaveGrades = async () => {
+  const handleSaveGrades = async (goNext = false) => {
     if (!attempt || !attempt.is_owner) return;
     setSavingGrade(true);
     setGradeToast("");
@@ -193,6 +218,10 @@ function ResultPageInner() {
             }
           : prev
       );
+      if (goNext && nextUngradedId) {
+        router.push(`/exam/${attempt.exam_code}/result/${nextUngradedId}?grade=1`);
+        return;
+      }
       setGradeToast("Đã lưu điểm chấm và nhận xét thành công.");
       setTimeout(() => setGradeToast(""), 3000);
     } finally {
@@ -240,6 +269,54 @@ function ResultPageInner() {
     }
     return { all: attempt.details.length, correct, wrong, unanswered };
   }, [attempt]);
+
+  const breakdown = useMemo(() => {
+    if (!attempt) return { byGroup: [], byLevel: [], practiceQuestionIds: [] };
+    return computeResultBreakdown(attempt.groups, attempt.details);
+  }, [attempt]);
+
+  const practiceQuestions = useMemo(() => {
+    if (!attempt || !attempt.can_show_answers) return [];
+    const allowedSet = new Set(breakdown.practiceQuestionIds);
+    return attempt.groups.flatMap((g) => g.questions.filter((q) => allowedSet.has(q.id)));
+  }, [attempt, breakdown.practiceQuestionIds]);
+
+  const openPracticeModal = () => {
+    setPracticeIdx(0);
+    setPracticePick("");
+    setPracticeTf({});
+    setPracticeChecked(false);
+    setPracticeSolvedIds([]);
+    setShowPracticeModal(true);
+  };
+
+  const evaluatePracticeCurrent = () => {
+    const q = practiceQuestions[practiceIdx];
+    if (!q) return;
+    const d = detailById.get(q.id);
+    if (!d || d.answer_hidden_for_retry) return;
+    let ok = false;
+    if (q.type === "mcq") {
+      ok = typeof d.expected === "string" && practicePick === d.expected;
+    } else if (q.type === "true_false") {
+      const exp = (d.expected && typeof d.expected === "object"
+        ? d.expected
+        : {}) as Record<string, boolean | null>;
+      ok = q.sub_items.every(
+        (si) => exp[si.key] === null || exp[si.key] === undefined || practiceTf[si.key] === exp[si.key]
+      );
+    } else if (q.type === "short_answer") {
+      const expList = Array.isArray(d.expected)
+        ? d.expected.map((x) => String(x).trim().toLowerCase().replace(",", "."))
+        : [];
+      const userVal = practicePick.trim().toLowerCase().replace(",", ".");
+      ok = Boolean(userVal && expList.includes(userVal));
+    }
+    setPracticeChecked(true);
+    if (ok && !practiceSolvedIds.includes(q.id)) {
+      setPracticeSolvedIds((prev) => [...prev, q.id]);
+    }
+  };
 
   useEffect(() => {
     if (viewMode !== "answers" || !groupMeta.length) return;
@@ -521,14 +598,27 @@ function ResultPageInner() {
                 )}
 
                 {attempt.can_show_answers ? (
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("answers")}
-                    className="w-full h-11 rounded-lg border border-blue-600 bg-azota-card hover:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-sm flex items-center justify-center gap-1.5 transition"
-                  >
-                    <span>Xem đáp án</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                  <div className="space-y-2.5 print:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("answers")}
+                      className="w-full h-11 rounded-lg border border-blue-600 bg-azota-card hover:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold text-sm flex items-center justify-center gap-1.5 transition"
+                    >
+                      <span>Xem đáp án</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    {practiceQuestions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={openPracticeModal}
+                        className="w-full h-10 rounded-lg bg-azota-purple hover:bg-azota-purpleHover font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition"
+                        style={{ color: "#ffffff" }}
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>Luyện lại {practiceQuestions.length} câu làm sai / bỏ trống</span>
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <div className="rounded-lg bg-azota-canvas border border-azota-borderSubtle p-3 text-center text-xs text-azota-muted">
                     Đáp án và lời giải chi tiết hiện đang được ẩn theo cấu hình của đề thi.
@@ -537,7 +627,65 @@ function ResultPageInner() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-center gap-3">
+            {/* Group & cognitive level accuracy breakdown */}
+            {attempt.can_show_score &&
+              (breakdown.byGroup.length > 1 || breakdown.byLevel.length > 0) && (
+                <div className="rounded-2xl bg-azota-card border border-azota-borderSubtle p-5 shadow-sm space-y-4">
+                  <div className="text-sm font-bold text-azota-text">Phân tích kết quả</div>
+                  {breakdown.byGroup.length > 1 && (
+                    <div className="space-y-2.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-azota-muted">
+                        Theo nhóm câu hỏi
+                      </div>
+                      {breakdown.byGroup.map((g) => (
+                        <div key={g.groupId} className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="text-azota-text truncate">{g.title}</span>
+                            <span className="text-azota-muted shrink-0 font-semibold">
+                              {g.correct}/{g.total} ({g.pct}%)
+                            </span>
+                          </div>
+                          <div className="h-2 rounded-full bg-azota-canvas overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                g.pct >= 80
+                                  ? "bg-emerald-500"
+                                  : g.pct >= 50
+                                  ? "bg-amber-500"
+                                  : "bg-rose-500"
+                              }`}
+                              style={{ width: `${g.pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {breakdown.byLevel.length > 0 && (
+                    <div className="space-y-2 pt-2 border-t border-azota-borderSubtle">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-azota-muted">
+                        Theo mức độ nhận thức
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {breakdown.byLevel.map((lv) => (
+                          <div
+                            key={lv.level}
+                            className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-2.5 text-center"
+                          >
+                            <div className="text-[11px] font-bold text-azota-purple">{lv.level}</div>
+                            <div className="text-sm font-bold text-azota-text mt-0.5">
+                              {lv.correct}/{lv.total}
+                            </div>
+                            <div className="text-[10px] text-azota-muted">{lv.pct}% đúng</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+            <div className="flex flex-wrap justify-center gap-3 print:hidden">
               <Link
                 href={`/exam/${attempt.exam_code}/take`}
                 className="h-10 px-5 rounded-lg bg-azota-orange hover:bg-azota-orangeHover text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition"
@@ -546,6 +694,13 @@ function ResultPageInner() {
                 <RotateCcw className="w-4 h-4" style={{ color: "#ffffff" }} />
                 <span style={{ color: "#ffffff" }}>Làm lại</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-10 px-4 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-text inline-flex items-center gap-1.5 shadow-sm transition"
+              >
+                <Printer className="w-4 h-4" /> In / Lưu PDF
+              </button>
               <Link
                 href="/history"
                 className="h-10 px-5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-text inline-flex items-center gap-1.5 shadow-sm transition"
@@ -850,23 +1005,241 @@ function ResultPageInner() {
                     {gradeToast}
                   </div>
                 )}
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex flex-wrap items-center justify-end gap-3">
                   <button
                     type="button"
                     disabled={savingGrade}
-                    onClick={() => void handleSaveGrades()}
+                    onClick={() => void handleSaveGrades(false)}
                     className="h-9 px-4 rounded-xl bg-azota-purple hover:bg-azota-purpleHover disabled:opacity-60 text-xs font-semibold text-white inline-flex items-center gap-1.5"
                     style={{ color: "#ffffff" }}
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>{savingGrade ? "Đang lưu..." : "Lưu điểm chấm"}</span>
                   </button>
+                  {nextUngradedId && (
+                    <button
+                      type="button"
+                      disabled={savingGrade}
+                      onClick={() => void handleSaveGrades(true)}
+                      className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-1.5"
+                      style={{ color: "#ffffff" }}
+                    >
+                      <span>Lưu &amp; Chấm bài tiếp theo</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Wrong-answer interactive retry modal (only when can_show_answers is true) */}
+      {showPracticeModal && practiceQuestions[practiceIdx] && (() => {
+        const pq = practiceQuestions[practiceIdx];
+        const pd = detailById.get(pq.id);
+        const solvedCount = practiceSolvedIds.length;
+        const expText = Array.isArray(pd?.expected)
+          ? pd!.expected.map(String).join(" | ")
+          : typeof pd?.expected === "string"
+          ? pd.expected
+          : "";
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 print:hidden"
+            onClick={() => setShowPracticeModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xl max-h-[88vh] rounded-2xl bg-azota-card border border-azota-border flex flex-col overflow-hidden shadow-2xl"
+            >
+              <div className="px-5 py-3.5 border-b border-azota-borderSubtle flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-azota-text flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-azota-purple" />
+                    <span>
+                      Luyện lại câu sai ({practiceIdx + 1}/{practiceQuestions.length})
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-azota-muted">
+                    Đã sửa đúng {solvedCount}/{practiceQuestions.length} câu (không đổi điểm đã nộp)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPracticeModal(false)}
+                  className="p-1 text-azota-muted hover:text-azota-text"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-4">
+                <div className="text-sm text-azota-text leading-relaxed">
+                  <RichSegments segments={pq.stem_segments} fallbackText={pq.stem_text} />
+                </div>
+
+                {pq.type === "mcq" && (
+                  <div className="space-y-2">
+                    {pq.options.map((opt) => {
+                      const picked = practicePick === opt.key;
+                      const isExp = practiceChecked && pd?.expected === opt.key;
+                      const isWrongPick = practiceChecked && picked && pd?.expected !== opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          disabled={practiceChecked}
+                          onClick={() => setPracticePick(opt.key)}
+                          className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm flex items-center gap-2.5 transition ${
+                            isExp
+                              ? "bg-emerald-500/15 border-emerald-500 text-azota-text"
+                              : isWrongPick
+                              ? "bg-rose-500/15 border-rose-500 text-azota-text"
+                              : picked
+                              ? "bg-azota-purple/15 border-azota-purple text-azota-text"
+                              : "bg-azota-canvas border-azota-border text-azota-text"
+                          }`}
+                        >
+                          <span className="font-bold shrink-0">{opt.key}.</span>
+                          <RichSegments segments={opt.segments} fallbackText={opt.text} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {pq.type === "true_false" && (
+                  <div className="space-y-2">
+                    {pq.sub_items.map((si) => {
+                      const cur = practiceTf[si.key];
+                      return (
+                        <div
+                          key={si.key}
+                          className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="text-azota-text flex-1 min-w-0">
+                            <strong>{si.key})</strong>{" "}
+                            <RichSegments segments={si.segments} fallbackText={si.text} />
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={practiceChecked}
+                              onClick={() => setPracticeTf((p) => ({ ...p, [si.key]: true }))}
+                              className={`h-7 px-2.5 rounded-lg border font-semibold ${
+                                cur === true
+                                  ? "bg-azota-purple border-azota-purple"
+                                  : "bg-azota-card border-azota-border text-azota-text"
+                              }`}
+                              style={cur === true ? { color: "#ffffff" } : undefined}
+                            >
+                              Đúng
+                            </button>
+                            <button
+                              type="button"
+                              disabled={practiceChecked}
+                              onClick={() => setPracticeTf((p) => ({ ...p, [si.key]: false }))}
+                              className={`h-7 px-2.5 rounded-lg border font-semibold ${
+                                cur === false
+                                  ? "bg-azota-purple border-azota-purple"
+                                  : "bg-azota-card border-azota-border text-azota-text"
+                              }`}
+                              style={cur === false ? { color: "#ffffff" } : undefined}
+                            >
+                              Sai
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {pq.type === "short_answer" && (
+                  <input
+                    value={practicePick}
+                    disabled={practiceChecked}
+                    onChange={(e) => setPracticePick(e.target.value)}
+                    placeholder="Nhập đáp án ngắn..."
+                    className="w-full h-10 rounded-xl bg-azota-canvas border border-azota-border px-3 text-sm text-azota-text"
+                  />
+                )}
+
+                {practiceChecked && (
+                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 text-xs space-y-1">
+                    <div className="font-bold text-emerald-500">
+                      {practiceSolvedIds.includes(pq.id)
+                        ? "Chính xác! Bạn đã làm đúng câu này."
+                        : "Chưa chính xác. Hãy xem lại đáp án bên dưới."}
+                    </div>
+                    {expText && (
+                      <div className="text-azota-text">
+                        Đáp án đúng: <strong>{expText}</strong>
+                      </div>
+                    )}
+                    {pq.explanation_text && (
+                      <div className="text-azota-muted pt-1">{pq.explanation_text}</div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="px-5 py-3 border-t border-azota-borderSubtle flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled={practiceIdx === 0}
+                  onClick={() => {
+                    setPracticeIdx((i) => Math.max(0, i - 1));
+                    setPracticePick("");
+                    setPracticeTf({});
+                    setPracticeChecked(false);
+                  }}
+                  className="h-9 px-3 rounded-lg bg-azota-pill border border-azota-border text-xs text-azota-text disabled:opacity-40"
+                >
+                  Câu trước
+                </button>
+                <div className="flex items-center gap-2">
+                  {!practiceChecked ? (
+                    <button
+                      type="button"
+                      onClick={evaluatePracticeCurrent}
+                      className="h-9 px-4 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold"
+                      style={{ color: "#ffffff" }}
+                    >
+                      Kiểm tra
+                    </button>
+                  ) : practiceIdx < practiceQuestions.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPracticeIdx((i) => i + 1);
+                        setPracticePick("");
+                        setPracticeTf({});
+                        setPracticeChecked(false);
+                      }}
+                      className="h-9 px-4 rounded-lg bg-azota-purple hover:bg-azota-purpleHover text-xs font-semibold"
+                      style={{ color: "#ffffff" }}
+                    >
+                      Câu tiếp theo
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowPracticeModal(false)}
+                      className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold"
+                      style={{ color: "#ffffff" }}
+                    >
+                      Hoàn thành
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </AppShell>
   );
 }

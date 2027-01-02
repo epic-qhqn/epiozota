@@ -161,7 +161,7 @@ export function PersonalBankModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[270px_1fr]">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)]">
           {/* Left: folders & exams */}
           <div className="border-b md:border-b-0 md:border-r border-azota-borderSubtle overflow-y-auto p-3 space-y-3 bg-azota-canvas/40">
             <div className="space-y-1">

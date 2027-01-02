@@ -10,6 +10,7 @@ import {
 import { getDb } from "@/lib/db/sqlite";
 import { getExamPasswordHash, isUserInAnyClassroom, loadExamByIdOrCode } from "@/lib/exam/exams";
 import { gradeAttempt } from "@/lib/exam/grading";
+import { computeQuestionItemAnalysis, type AttemptDetailEntry } from "@/lib/exam/itemAnalysis";
 import { createNotification } from "@/lib/notifications";
 import type { AttemptAnswerMap, ViolationLogEntry } from "@/lib/types";
 
@@ -37,11 +38,15 @@ export async function GET(
       )
       .all(exam.id) as Record<string, unknown>[];
 
+    const parsedDetailsList: AttemptDetailEntry[][] = [];
     const attempts = rawRows.map((r) => {
       let details: Record<string, unknown>[] = [];
       try {
         details = JSON.parse(String(r.detail_json || "[]"));
       } catch {}
+      if (r.status === "submitted") {
+        parsedDetailsList.push(details as unknown as AttemptDetailEntry[]);
+      }
       const essayCount = details.filter((d) => d.type === "essay").length;
       const needsGrading =
         essayCount > 0 &&
@@ -72,11 +77,17 @@ export async function GET(
       };
     });
 
+    const examWithAnswers = loadExamByIdOrCode(id, true);
+    const questionAnalysis = examWithAnswers
+      ? computeQuestionItemAnalysis(examWithAnswers.groups, parsedDetailsList)
+      : [];
+
     return NextResponse.json({
       attempts,
       is_owner: true,
       exam_title: exam.title,
       exam_code: exam.code,
+      question_analysis: questionAnalysis,
     });
   }
 

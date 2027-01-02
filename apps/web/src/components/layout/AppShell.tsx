@@ -10,6 +10,7 @@ import {
   FolderOpen,
   History,
   Home,
+  Keyboard,
   KeyRound,
   Landmark,
   Layers,
@@ -52,6 +53,7 @@ export function AppShell({
   const [showAuth, setShowAuth] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [showTheme, setShowTheme] = useState(false);
   const [showMobileTheme, setShowMobileTheme] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -63,6 +65,8 @@ export function AppShell({
   const [uiTheme, setUiTheme] = useState<"light" | "dark" | "system">("dark");
   const [accentHex, setAccentHex] = useState("#7c3aed");
   const [authErrorMsg, setAuthErrorMsg] = useState<string>("");
+  const [announcementBanner, setAnnouncementBanner] = useState<string>("");
+  const [dismissedBanner, setDismissedBanner] = useState<string>("");
   const [switchingMode, setSwitchingMode] = useState(false);
   const [showTeacherUnlockModal, setShowTeacherUnlockModal] = useState(false);
   const [teacherInviteCode, setTeacherInviteCode] = useState("");
@@ -79,9 +83,12 @@ export function AppShell({
   };
 
   useEffect(() => {
-    fetch("/api/auth/me")
+    fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setUser(d.user || null))
+      .then((d) => {
+        setUser(d.user || null);
+        setAnnouncementBanner(typeof d.announcement_banner === "string" ? d.announcement_banner : "");
+      })
       .catch(() => {});
   }, [pathname]);
 
@@ -119,6 +126,10 @@ export function AppShell({
           google_token_failed: "Không trao đổi được mã xác thực với Google.",
           google_profile_failed: "Không lấy được thông tin tài khoản Google.",
           google_failed: "Đăng nhập Google thất bại. Vui lòng thử lại.",
+          account_archived:
+            "Tài khoản này đang trong mục lưu trữ 30 ngày. Liên hệ quản trị viên để khôi phục.",
+          account_banned: "Tài khoản này hiện đang bị khóa bởi quản trị viên.",
+          registration_disabled: "Hệ thống hiện đang tạm đóng đăng ký tài khoản mới.",
         };
         setAuthErrorMsg(map[errCode] || "Không thể đăng nhập bằng Google.");
       }
@@ -127,12 +138,24 @@ export function AppShell({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setShowSearch(true);
+      } else if (e.key === "?" && !inEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        setShowShortcuts((v) => !v);
       } else if (e.key === "Escape") {
         setShowSearch(false);
         setShowTheme(false);
+        setShowShortcuts(false);
       }
     };
     const onOpenAuth = () => setShowAuth(true);
@@ -988,6 +1011,15 @@ export function AppShell({
                       <button
                         onClick={() => {
                           setMenuOpen(false);
+                          setShowShortcuts(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
+                      >
+                        <Keyboard className="w-4 h-4 text-azota-muted" /> Phím tắt (?)
+                      </button>
+                      <button
+                        onClick={() => {
+                          setMenuOpen(false);
                           window.location.reload();
                         }}
                         className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-azota-text hover:bg-azota-cardHover"
@@ -1017,6 +1049,20 @@ export function AppShell({
           </header>
 
           <main className="flex-1 min-w-0 pb-20 md:pb-0">
+            {announcementBanner && announcementBanner !== dismissedBanner && (
+              <div className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-3">
+                <div className="rounded-xl bg-azota-purple/15 border border-azota-purple/35 px-4 py-2 text-xs text-azota-text flex items-center justify-between gap-3">
+                  <span className="truncate">{announcementBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedBanner(announcementBanner)}
+                    className="text-azota-muted hover:text-azota-text font-semibold shrink-0"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
+            )}
             {authErrorMsg && (
               <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-4">
                 <div className="rounded-2xl bg-rose-500/15 border border-rose-500/30 px-4 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-3">
@@ -1291,7 +1337,56 @@ export function AppShell({
       </Drawer.Root>
 
       {showSearch && (
-        <QuickSearchModal onClose={() => setShowSearch(false)} isStudent={isStudent} />
+        <QuickSearchModal
+          onClose={() => setShowSearch(false)}
+          isStudent={isStudent}
+          isAdmin={Boolean(user?.is_admin)}
+        />
+      )}
+
+      {showShortcuts && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          onClick={() => setShowShortcuts(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-azota-text flex items-center gap-2">
+                <Keyboard className="w-4 h-4 text-azota-purple" />
+                <span>Phím tắt nhanh</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowShortcuts(false)}
+                className="p-1 text-azota-muted hover:text-azota-text"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="divide-y divide-azota-borderSubtle text-xs">
+              {[
+                { key: "Ctrl + K", desc: "Tìm kiếm & hành động nhanh" },
+                { key: "?", desc: "Mở / đóng bảng phím tắt này" },
+                { key: "Ctrl + S", desc: "Lưu nháp nhanh trong Editor" },
+                { key: "A-D / 1-4", desc: "Chọn đáp án trắc nghiệm trong phòng thi" },
+                { key: "← / →", desc: "Chuyển câu trước / sau trong phòng thi" },
+                { key: "F", desc: "Cắm cờ / bỏ cắm cờ câu hỏi" },
+                { key: "C", desc: "Mở / ẩn máy tính Casio khi làm bài" },
+                { key: "Esc", desc: "Đóng hộp thoại đang mở" },
+              ].map((s) => (
+                <div key={s.key} className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-azota-muted">{s.desc}</span>
+                  <kbd className="px-2 py-0.5 rounded-md bg-azota-canvas border border-azota-border font-mono text-[11px] font-semibold text-azota-text shrink-0">
+                    {s.key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       {showAuth && (

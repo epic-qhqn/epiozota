@@ -2,6 +2,7 @@
 
 import {
   CheckCircle2,
+  Download,
   FileInput,
   Loader2,
   Plus,
@@ -15,6 +16,7 @@ import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { RichSegments, RichTableView } from "@/components/exam/RichContent";
 import { AppShell } from "@/components/layout/AppShell";
+import { serializeGroupsToDsl } from "@/lib/exam/dsl";
 import type {
   BankQuestionDTO,
   CognitiveLevel,
@@ -346,6 +348,49 @@ function BankDetailInner() {
     }
   };
 
+  const handleExportDsl = () => {
+    const source = questions;
+    if (source.length === 0) {
+      toast.error("Ngân hàng chưa có câu hỏi để xuất.");
+      return;
+    }
+    const { dsl } = serializeGroupsToDsl([
+      {
+        id: "export-g1",
+        title: bank?.name || "Ngân hàng câu hỏi",
+        subtitle: "",
+        passage_text: "",
+        passage_segments: [],
+        passage_tables: [],
+        questions: source.map((q, idx) => ({
+          id: q.id,
+          global_index: idx + 1,
+          display_number: String(idx + 1),
+          cognitive_level: q.cognitive_level,
+          points: q.points,
+          type: q.type,
+          stem_text: q.stem_text,
+          stem_segments: q.stem_segments || [],
+          stem_tables: q.stem_tables || [],
+          options: q.options || [],
+          sub_items: q.sub_items || [],
+          accepted_answers: q.accepted_answers || [],
+          explanation_text: q.explanation_text || "",
+          confidence: 1,
+          warnings: [],
+        })),
+      },
+    ]);
+    const blob = new Blob([dsl], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(bank?.name || "ngan-hang").replace(/[\\/:*?"<>|]/g, "_")}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Đã xuất ${source.length} câu hỏi ra file DSL.`);
+  };
+
   return (
     <AppShell backHref="/bank" backLabel="Ngân hàng câu hỏi">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-7 space-y-5">
@@ -415,6 +460,13 @@ function BankDetailInner() {
                   style={{ color: "#ffffff" }}
                 >
                   <Plus className="w-3.5 h-3.5" /> Thêm câu hỏi
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportDsl}
+                  className="h-9 px-3 rounded-xl bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-text inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> Xuất DSL
                 </button>
                 <button
                   type="button"
