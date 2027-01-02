@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RichSegments, RichTableView } from "@/components/RichContent";
+import { AppearanceMenu } from "@/components/AppearanceMenu";
 import { seededShuffle } from "@/lib/shuffle";
 import type { AttemptAnswerMap, ExamDTO, GroupDTO, QuestionDTO, ViolationLogEntry } from "@/lib/types";
 
@@ -303,7 +304,7 @@ export default function ExamTakePage() {
             <div className="w-11 h-11 rounded-xl bg-azota-blue/20 text-blue-300 flex items-center justify-center mx-auto mb-2">
               <Lock className="w-5 h-5" />
             </div>
-            <h1 className="font-bold text-white text-base">{exam.title}</h1>
+            <h1 className="font-bold text-azota-strong text-base">{exam.title}</h1>
             <p className="text-xs text-azota-muted">Vui lòng xác nhận thông tin trước khi vào phòng thi</p>
           </div>
 
@@ -315,7 +316,7 @@ export default function ExamTakePage() {
                   required
                   value={participantName}
                   onChange={(e) => setParticipantName(e.target.value)}
-                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong"
                 />
               </div>
               <div>
@@ -324,7 +325,7 @@ export default function ExamTakePage() {
                   value={studentClass}
                   onChange={(e) => setStudentClass(e.target.value)}
                   placeholder="VD: 12A5"
-                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                  className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong"
                 />
               </div>
             </>
@@ -339,7 +340,7 @@ export default function ExamTakePage() {
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 placeholder="Nhập mật khẩu..."
-                className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white"
+                className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong"
               />
             </div>
           )}
@@ -369,7 +370,7 @@ export default function ExamTakePage() {
       <header className="h-[58px] shrink-0 px-4 bg-azota-card border-b border-azota-borderSubtle flex items-center justify-between gap-3 sticky top-0 z-30">
         <Link
           href={`/exam/${exam.code}`}
-          className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white shrink-0"
+          className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong shrink-0"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Quay lại</span>
@@ -377,19 +378,21 @@ export default function ExamTakePage() {
 
         <div className="hidden md:flex items-center gap-2 text-sm text-slate-300 truncate">
           <span>Thí sinh:</span>
-          <strong className="text-white">{participantName}</strong>
+          <strong className="text-azota-strong">{participantName}</strong>
           {violations.length > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[11px]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[0.6875rem]">
               <AlertTriangle className="w-3 h-3" /> Rời màn hình: {violations.length}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-2.5 h-9 text-sm font-mono font-semibold text-white">
+          <div className="inline-flex items-center gap-1.5 px-2.5 h-9 text-sm font-mono font-semibold text-azota-strong">
             <Clock className="w-4 h-4 text-slate-300" />
             <span>{hasTimer ? formatTime(secondsLeft) : "∞"}</span>
           </div>
+
+          <AppearanceMenu placement="header" className="hidden sm:block" />
 
           <button
             onClick={() => setZoom((z) => Math.max(80, z - 10))}
@@ -409,7 +412,7 @@ export default function ExamTakePage() {
             className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-medium transition ${
               activeQId && flagged.has(activeQId)
                 ? "bg-azota-cream border-amber-300 text-slate-900"
-                : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-white"
+                : "bg-azota-pill hover:bg-azota-cardHover border-azota-border text-azota-strong"
             }`}
           >
             <Flag className="w-3.5 h-3.5" />
@@ -425,7 +428,7 @@ export default function ExamTakePage() {
 
           <button
             onClick={toggleFullscreen}
-            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
+            className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong"
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             <span>Toàn màn hình</span>
@@ -470,12 +473,12 @@ export default function ExamTakePage() {
                       <div className="space-y-1 pb-2">
                         {!exam.config.hide_group_titles && (
                           <>
-                            <div className="font-bold text-[15px] text-white">{g.title}</div>
-                            {g.subtitle && <div className="text-[13px] italic text-slate-300">{g.subtitle}</div>}
+                            <div className="font-bold text-[0.9375rem] text-azota-strong">{g.title}</div>
+                            {g.subtitle && <div className="text-[0.8125rem] italic text-slate-300">{g.subtitle}</div>}
                           </>
                         )}
                         {(g.passage_text || g.passage_segments?.length > 0) && (
-                          <div className="mt-2 rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-4 text-[14px] leading-relaxed text-slate-200 whitespace-pre-wrap">
+                          <div className="mt-2 rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-4 text-[0.875rem] leading-relaxed text-slate-200 whitespace-pre-wrap">
                             <RichSegments segments={g.passage_segments} fallbackText={g.passage_text} />
                             {g.passage_tables?.map((t, ti) => (
                               <RichTableView key={ti} table={t} />
@@ -486,15 +489,15 @@ export default function ExamTakePage() {
                     )}
 
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-white text-[14px]">
+                      <div className="flex items-center gap-2 font-bold text-azota-strong text-[0.875rem]">
                         <span>Câu {displayIdx}</span>
                         {flagged.has(q.id) && (
-                          <span className="px-1.5 py-0.5 rounded bg-azota-cream text-slate-900 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-azota-cream text-slate-900 text-[0.625rem] font-semibold">
                             Đánh dấu
                           </span>
                         )}
                       </div>
-                      <div className="text-[14px] leading-relaxed text-slate-100">
+                      <div className="text-[0.875rem] leading-relaxed text-slate-100">
                         {q.points != null && (
                           <span className="italic text-slate-300 mr-1.5">
                             ({String(q.points).replace(".", ",")} điểm)
@@ -543,9 +546,9 @@ export default function ExamTakePage() {
                                 {displayLetter}
                               </span>
                               <span
-                                className={`px-3.5 py-2 rounded-lg border text-[14px] transition ${
+                                className={`px-3.5 py-2 rounded-lg border text-[0.875rem] transition ${
                                   selected
-                                    ? "bg-azota-blue/20 border-blue-400/70 text-white"
+                                    ? "bg-azota-blue/20 border-blue-400/70 text-azota-strong"
                                     : "bg-azota-pill/80 border-azota-borderSubtle text-slate-100 group-hover:bg-azota-cardHover"
                                 }`}
                               >
@@ -563,14 +566,14 @@ export default function ExamTakePage() {
                           const curVal = ans?.type === "true_false" ? ans.choices[si.key] : undefined;
                           return (
                             <div key={si.key} className="flex flex-wrap items-center gap-2.5">
-                              <div className="px-3.5 py-2 rounded-lg bg-azota-pill/80 border border-azota-borderSubtle text-[14px] text-slate-100 leading-snug max-w-full">
+                              <div className="px-3.5 py-2 rounded-lg bg-azota-pill/80 border border-azota-borderSubtle text-[0.875rem] text-slate-100 leading-snug max-w-full">
                                 <span className="font-semibold mr-1.5">{si.key})</span>
                                 <RichSegments segments={si.segments} fallbackText={si.text} />
                               </div>
                               <button
                                 type="button"
                                 onClick={() => setTf(q.id, si.key, true)}
-                                className={`w-11 h-11 rounded-full shrink-0 text-[11px] font-semibold border transition ${
+                                className={`w-11 h-11 rounded-full shrink-0 text-[0.6875rem] font-semibold border transition ${
                                   curVal === true
                                     ? "bg-azota-blue border-blue-300 text-white"
                                     : "bg-azota-pill border-azota-border text-slate-200 hover:border-blue-400"
@@ -581,7 +584,7 @@ export default function ExamTakePage() {
                               <button
                                 type="button"
                                 onClick={() => setTf(q.id, si.key, false)}
-                                className={`w-11 h-11 rounded-full shrink-0 text-[11px] font-semibold border transition ${
+                                className={`w-11 h-11 rounded-full shrink-0 text-[0.6875rem] font-semibold border transition ${
                                   curVal === false
                                     ? "bg-azota-blue border-blue-300 text-white"
                                     : "bg-azota-pill border-azota-border text-slate-200 hover:border-blue-400"
@@ -626,7 +629,7 @@ export default function ExamTakePage() {
                           onChange={(e) => setTextAns(q.id, q.type as "short_answer" | "essay", e.target.value)}
                           rows={3}
                           placeholder="Đáp án của bạn"
-                          className="w-full rounded-lg bg-azota-canvas border border-azota-borderSubtle px-3.5 py-2.5 text-[14px] text-white placeholder:text-slate-400 focus:outline-none focus:border-azota-blue resize-y"
+                          className="w-full rounded-lg bg-azota-canvas border border-azota-borderSubtle px-3.5 py-2.5 text-[0.875rem] text-azota-strong placeholder:text-slate-400 focus:outline-none focus:border-azota-blue resize-y"
                         />
                       </div>
                     )}
@@ -639,7 +642,7 @@ export default function ExamTakePage() {
 
         {showSidebar && (
           <aside className="lg:sticky lg:top-[74px] rounded-xl bg-azota-card border border-azota-borderSubtle p-4 space-y-4">
-            <h2 className="text-sm font-semibold text-white">Danh sách câu hỏi</h2>
+            <h2 className="text-sm font-semibold text-azota-strong">Danh sách câu hỏi</h2>
             <div className="space-y-4 max-h-[calc(100vh-160px)] overflow-y-auto pr-1">
               {(() => {
                 let sideIdx = 0;

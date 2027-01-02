@@ -70,9 +70,9 @@ export default function ResultPage() {
               <div className="text-xs uppercase tracking-wider text-azota-muted">
                 Kết quả bài làm
               </div>
-              <h1 className="text-xl font-bold text-white">{attempt.exam_title}</h1>
+              <h1 className="text-xl font-bold text-azota-strong">{attempt.exam_title}</h1>
               <div className="text-sm text-slate-300">
-                Thí sinh: <strong className="text-white">{attempt.participant_name}</strong>
+                Thí sinh: <strong className="text-azota-strong">{attempt.participant_name}</strong>
               </div>
 
               {attempt.can_show_score && attempt.score !== null ? (
@@ -108,7 +108,7 @@ export default function ResultPage() {
                 </Link>
                 <Link
                   href="/history"
-                  className="h-10 px-5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white inline-flex items-center gap-1.5"
+                  className="h-10 px-5 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-strong inline-flex items-center gap-1.5"
                 >
                   <ArrowLeft className="w-4 h-4" /> Lịch sử làm bài
                 </Link>
@@ -117,7 +117,7 @@ export default function ResultPage() {
 
             {attempt.can_show_answers ? (
               <div className="rounded-2xl bg-azota-card border border-azota-border p-6 space-y-3">
-                <h2 className="text-sm font-semibold text-white">Chi tiết từng câu</h2>
+                <h2 className="text-sm font-semibold text-azota-strong">Chi tiết từng câu</h2>
                 <div className="divide-y divide-azota-borderSubtle">
                   {attempt.details.map((d, i) => (
                     <div key={d.question_id} className="py-3 space-y-1">
@@ -130,7 +130,7 @@ export default function ResultPage() {
                           ) : (
                             <HelpCircle className="w-4 h-4 text-amber-300 shrink-0" />
                           )}
-                          <span className="font-medium text-white">Câu {i + 1}</span>
+                          <span className="font-medium text-azota-strong">Câu {i + 1}</span>
                           <span className="text-xs text-azota-muted uppercase">
                             {d.type === "true_false"
                               ? `Đ/S (${d.correct_sub_count ?? 0}/${d.total_sub_count ?? 4} ý)`

@@ -53,12 +53,12 @@ export function AuthModal({
       <div className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 shadow-2xl relative">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 p-1 rounded-lg text-azota-muted hover:text-white hover:bg-white/5"
+          className="absolute right-4 top-4 p-1 rounded-lg text-azota-muted hover:text-azota-strong hover:bg-azota-overlay/5"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <h2 className="text-xl font-semibold text-white mb-1">
+        <h2 className="text-xl font-semibold text-azota-strong mb-1">
           {mode === "login" ? "Đăng nhập Epizota" : "Tạo tài khoản miễn phí"}
         </h2>
         <p className="text-sm text-azota-muted mb-5">
@@ -76,7 +76,7 @@ export function AuthModal({
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="VD: Phan Anh Khoa"
-                className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+                className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong focus:outline-none focus:border-azota-blue"
               />
             </div>
           )}
@@ -89,7 +89,7 @@ export function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ban@example.com"
-              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong focus:outline-none focus:border-azota-blue"
             />
           </div>
 
@@ -104,7 +104,7 @@ export function AuthModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Tối thiểu 6 ký tự"
-              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-white focus:outline-none focus:border-azota-blue"
+              className="w-full h-10 rounded-lg bg-azota-canvas border border-azota-border px-3 text-sm text-azota-strong focus:outline-none focus:border-azota-blue"
             />
           </div>
 

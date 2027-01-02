@@ -17,6 +17,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DslCodeEditor, type DslEditorHandle } from "@/components/DslCodeEditor";
 import { RichSegments, RichTableView } from "@/components/RichContent";
+import { AppearanceMenu } from "@/components/AppearanceMenu";
 import {
   DSL_TEMPLATES,
   findQuestionLineInDsl,
@@ -317,11 +318,11 @@ export default function AzotaStyleEditorPage() {
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <Link
             href="/exams"
-            className="flex items-center gap-2 text-white hover:opacity-80 shrink-0"
+            className="flex items-center gap-2 text-azota-strong hover:opacity-80 shrink-0"
             title="Quay lại"
           >
             <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
-              <path d="M18 4L31 28H23.5L18 17.5L12.5 28H5L18 4Z" fill="#FFFFFF" />
+              <path d="M18 4L31 28H23.5L18 17.5L12.5 28H5L18 4Z" fill="currentColor" />
               <circle cx="18" cy="26" r="3" fill="#f97316" />
             </svg>
             <ChevronLeft className="w-4 h-4 text-azota-muted" />
@@ -329,11 +330,12 @@ export default function AzotaStyleEditorPage() {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="flex-1 max-w-2xl h-9 rounded-lg bg-azota-canvas/80 border border-azota-border px-3 text-sm font-medium text-white focus:outline-none focus:border-azota-blue truncate"
+            className="flex-1 max-w-2xl h-9 rounded-lg bg-azota-canvas/80 border border-azota-border px-3 text-sm font-medium text-azota-strong focus:outline-none focus:border-azota-blue truncate"
           />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <AppearanceMenu placement="header" />
           <Link
             href="/exams"
             className="h-9 px-4 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-slate-200 inline-flex items-center"
@@ -364,7 +366,7 @@ export default function AzotaStyleEditorPage() {
           </button>
           <button
             onClick={() => setShowInfoModal(true)}
-            className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+            className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong inline-flex items-center gap-1.5"
           >
             <Info className="w-3.5 h-3.5 text-azota-muted" />
             Thông tin đề ({allQuestions.length})
@@ -381,7 +383,7 @@ export default function AzotaStyleEditorPage() {
             <input
               value={jumpInput}
               onChange={(e) => setJumpInput(e.target.value)}
-              className="w-12 h-8 rounded-lg bg-azota-canvas border border-azota-border px-2 text-center text-xs text-white"
+              className="w-12 h-8 rounded-lg bg-azota-canvas border border-azota-border px-2 text-center text-xs text-azota-strong"
             />
             <button
               type="submit"
@@ -409,14 +411,14 @@ export default function AzotaStyleEditorPage() {
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingImg}
-              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong inline-flex items-center gap-1.5"
             >
               {uploadingImg ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5 text-amber-400" />}
               Upload ảnh
             </button>
             <button
               onClick={() => setShowFormulaModal(true)}
-              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white inline-flex items-center gap-1.5"
+              className="h-8 px-3 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong inline-flex items-center gap-1.5"
             >
               <span className="font-serif text-sm text-purple-300">Σ</span>
               Chèn công thức
@@ -460,7 +462,7 @@ export default function AzotaStyleEditorPage() {
                       {g.fixed_order ? "Cố định nhóm" : "Cho phép đảo"}
                     </span>
                   </div>
-                  <div className="font-bold text-sm text-white">{g.title}</div>
+                  <div className="font-bold text-sm text-azota-strong">{g.title}</div>
                   {g.subtitle && <div className="text-xs italic text-slate-300">{g.subtitle}</div>}
                   {g.passage_text && (
                     <div className="rounded-lg bg-azota-canvas/70 border border-azota-borderSubtle p-3 text-xs text-slate-200 max-h-40 overflow-y-auto">
@@ -497,7 +499,7 @@ export default function AzotaStyleEditorPage() {
                       </div>
 
                       {hasWarn && (
-                        <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                        <div className="text-[0.6875rem] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
                           {q.warnings[0]}
                         </div>
                       )}
@@ -537,7 +539,7 @@ export default function AzotaStyleEditorPage() {
                               <div
                                 className={`flex-1 rounded-lg border px-3 py-2 text-sm min-w-0 ${
                                   opt.is_correct
-                                    ? "bg-emerald-500/10 border-emerald-500/40 text-white"
+                                    ? "bg-emerald-500/10 border-emerald-500/40 text-azota-strong"
                                     : "bg-azota-canvas/60 border-azota-borderSubtle text-slate-200"
                                 }`}
                               >
@@ -611,7 +613,7 @@ export default function AzotaStyleEditorPage() {
         </section>
 
         {/* RIGHT PANE: CodeMirror 6 DSL Editor + Sample Templates bar + Floating AI sparkle */}
-        <section className="flex flex-col min-h-0 relative bg-[#141b29]">
+        <section className="flex flex-col min-h-0 relative bg-azota-editor">
           <div className="flex-1 min-h-0">
             <DslCodeEditor
               ref={editorRef}
@@ -626,13 +628,13 @@ export default function AzotaStyleEditorPage() {
             onClick={handleAiRepairCurrent}
             disabled={aiBusy}
             title="Nhờ AI (model rẻ nhất) chuẩn hóa riêng câu hỏi tại vị trí con trỏ"
-            className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-900/50 border border-blue-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
+            className="absolute right-5 bottom-12 w-11 h-11 rounded-full bg-azota-blue hover:bg-azota-blueHover shadow-lg shadow-blue-900/25 dark:shadow-blue-900/50 border border-blue-400/50 flex items-center justify-center text-white transition disabled:opacity-60"
           >
             {aiBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
           </button>
 
           {/* Bottom template bar matching Azota screenshot 1 */}
-          <div className="shrink-0 h-9 px-3 bg-azota-rail border-t border-azota-borderSubtle flex items-center gap-2 overflow-x-auto text-[11px] whitespace-nowrap">
+          <div className="shrink-0 h-9 px-3 bg-azota-rail border-t border-azota-borderSubtle flex items-center gap-2 overflow-x-auto text-[0.6875rem] whitespace-nowrap">
             <span className="text-azota-muted font-medium">Nội dung mẫu:</span>
             {DSL_TEMPLATES.map((tpl, i) => (
               <React.Fragment key={tpl.id}>
@@ -654,8 +656,8 @@ export default function AzotaStyleEditorPage() {
         <div
           className={`fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl text-xs font-medium shadow-xl border ${
             toast.kind === "err"
-              ? "bg-rose-950 border-rose-500/50 text-rose-200"
-              : "bg-emerald-950 border-emerald-500/50 text-emerald-200"
+              ? "bg-rose-50 dark:bg-rose-950 border-rose-500/50 text-rose-200"
+              : "bg-emerald-50 dark:bg-emerald-950 border-emerald-500/50 text-emerald-200"
           }`}
         >
           {toast.text}
@@ -673,17 +675,17 @@ export default function AzotaStyleEditorPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-azota-borderSubtle flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">Thông tin đề</h2>
+              <h2 className="text-lg font-bold text-azota-strong">Thông tin đề</h2>
               <button
                 onClick={() => setShowInfoModal(false)}
-                className="p-1 rounded-lg text-azota-muted hover:text-white"
+                className="p-1 rounded-lg text-azota-muted hover:text-azota-strong"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="p-6 overflow-y-auto space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-azota-strong">
                   Tổng số câu trong đề thi: {allQuestions.length} câu
                 </span>
                 {countsByType.mcq.length > 0 && (
@@ -730,8 +732,8 @@ export default function AzotaStyleEditorPage() {
                       .filter((row) => row.list.length > 0)
                       .map((row) => (
                         <tr key={row.label}>
-                          <td className="px-4 py-3 font-medium text-white align-top">{row.label}</td>
-                          <td className="px-3 py-3 text-center font-bold text-white align-top">
+                          <td className="px-4 py-3 font-medium text-azota-strong align-top">{row.label}</td>
+                          <td className="px-3 py-3 text-center font-bold text-azota-strong align-top">
                             {row.list.length}
                           </td>
                           <td className="px-4 py-3">
@@ -791,7 +793,7 @@ export default function AzotaStyleEditorPage() {
             className="w-full max-w-md rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold text-white">Chia điểm tự động</h2>
+            <h2 className="text-lg font-bold text-azota-strong">Chia điểm tự động</h2>
             <p className="text-xs text-azota-muted">
               Nhập tổng điểm cho từng dạng câu — hệ thống tự chia đều và cập nhật vào DSL.
             </p>
@@ -805,7 +807,7 @@ export default function AzotaStyleEditorPage() {
                   step="0.25"
                   value={ptsTotalMcq}
                   onChange={(e) => setPtsTotalMcq(Number(e.target.value) || 0)}
-                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-azota-strong"
                 />
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -817,7 +819,7 @@ export default function AzotaStyleEditorPage() {
                   step="0.25"
                   value={ptsTotalTf}
                   onChange={(e) => setPtsTotalTf(Number(e.target.value) || 0)}
-                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-azota-strong"
                 />
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -829,14 +831,14 @@ export default function AzotaStyleEditorPage() {
                   step="0.25"
                   value={ptsTotalShort}
                   onChange={(e) => setPtsTotalShort(Number(e.target.value) || 0)}
-                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-white"
+                  className="w-24 h-9 rounded-lg bg-azota-canvas border border-azota-border px-3 text-azota-strong"
                 />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setShowPointsModal(false)}
-                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-white"
+                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-azota-strong"
               >
                 Đóng
               </button>
@@ -861,7 +863,7 @@ export default function AzotaStyleEditorPage() {
             className="w-full max-w-lg rounded-2xl bg-azota-card border border-azota-border p-6 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold text-white">Chèn công thức toán / lý / hóa (LaTeX)</h2>
+            <h2 className="text-lg font-bold text-azota-strong">Chèn công thức toán / lý / hóa (LaTeX)</h2>
             <div className="flex flex-wrap gap-1.5">
               {LATEX_SNIPPETS.map((sn) => (
                 <button
@@ -877,7 +879,7 @@ export default function AzotaStyleEditorPage() {
               value={formulaInput}
               onChange={(e) => setFormulaInput(e.target.value)}
               rows={3}
-              className="w-full rounded-lg bg-azota-canvas border border-azota-border px-3 py-2 text-sm font-mono text-white"
+              className="w-full rounded-lg bg-azota-canvas border border-azota-border px-3 py-2 text-sm font-mono text-azota-strong"
             />
             <div className="rounded-xl bg-azota-canvas border border-azota-borderSubtle p-4 text-center min-h-[56px]">
               <span dangerouslySetInnerHTML={{ __html: formulaPreviewHtml }} />
@@ -885,7 +887,7 @@ export default function AzotaStyleEditorPage() {
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setShowFormulaModal(false)}
-                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-white"
+                className="h-9 px-4 rounded-lg bg-azota-pill border border-azota-border text-xs text-azota-strong"
               >
                 Đóng
               </button>

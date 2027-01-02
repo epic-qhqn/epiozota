@@ -64,7 +64,7 @@ export default function PreExamPage() {
           <div className="w-full max-w-[450px] flex flex-col items-center gap-5">
             <div className="w-full rounded-xl bg-azota-card border border-azota-borderSubtle p-7 shadow-xl space-y-6">
               <div className="text-center space-y-2.5">
-                <h1 className="text-[17px] font-bold text-white uppercase leading-snug tracking-wide">
+                <h1 className="text-[1.0625rem] font-bold text-azota-strong uppercase leading-snug tracking-wide">
                   {exam.title}
                 </h1>
                 {exam.config.header_note && (
@@ -72,7 +72,7 @@ export default function PreExamPage() {
                 )}
                 <div className="inline-flex items-center gap-2 text-xs text-slate-300">
                   <span>
-                    Mã đề thi: <strong className="font-mono text-white">{exam.code}</strong>
+                    Mã đề thi: <strong className="font-mono text-azota-strong">{exam.code}</strong>
                   </span>
                   <button
                     onClick={() => setShowQr(true)}
@@ -82,7 +82,7 @@ export default function PreExamPage() {
                     <QrCode className="w-4 h-4" />
                   </button>
                   {exam.config.has_password && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[0.625rem]">
                       <Lock className="w-3 h-3" /> Có mật khẩu
                     </span>
                   )}
@@ -95,7 +95,7 @@ export default function PreExamPage() {
                     <Clock className="w-4 h-4 text-azota-muted" />
                     Thời gian làm bài
                   </span>
-                  <span className="font-semibold text-white">
+                  <span className="font-semibold text-azota-strong">
                     {exam.duration_min === 0 ? "Không giới hạn" : `${exam.duration_min} phút`}
                   </span>
                 </div>
@@ -105,7 +105,7 @@ export default function PreExamPage() {
                     <CalendarClock className="w-4 h-4 text-azota-muted" />
                     Thời gian vào thi
                   </span>
-                  <span className="font-semibold text-white text-right text-xs">{timeWindowLabel(exam)}</span>
+                  <span className="font-semibold text-azota-strong text-right text-xs">{timeWindowLabel(exam)}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-4">
@@ -113,7 +113,7 @@ export default function PreExamPage() {
                     <HelpCircle className="w-4 h-4 text-azota-muted" />
                     Số lượng câu hỏi
                   </span>
-                  <span className="font-semibold text-white">{exam.total_questions}</span>
+                  <span className="font-semibold text-azota-strong">{exam.total_questions}</span>
                 </div>
 
                 <div className="flex items-center justify-between gap-4">
@@ -121,7 +121,7 @@ export default function PreExamPage() {
                     <FileText className="w-4 h-4 text-azota-muted" />
                     Loại đề
                   </span>
-                  <span className="font-semibold text-white">{getExamTypeLabel(exam)}</span>
+                  <span className="font-semibold text-azota-strong">{getExamTypeLabel(exam)}</span>
                 </div>
 
                 {!exam.config.hide_attempt_count && exam.attempt_count !== undefined && (
@@ -130,7 +130,7 @@ export default function PreExamPage() {
                       <Users className="w-4 h-4 text-azota-muted" />
                       Tổng lượt đã làm của đề
                     </span>
-                    <span className="font-semibold text-white">{exam.attempt_count} lượt</span>
+                    <span className="font-semibold text-azota-strong">{exam.attempt_count} lượt</span>
                   </div>
                 )}
               </div>
@@ -169,16 +169,16 @@ export default function PreExamPage() {
             className="bg-azota-card border border-azota-border rounded-2xl p-6 max-w-xs w-full text-center space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-semibold text-white text-sm">{exam.title}</h3>
+            <h3 className="font-semibold text-azota-strong text-sm">{exam.title}</h3>
             <div className="bg-white rounded-xl p-3 inline-block">
               <img src={`/api/exams/${exam.code}/qr`} alt="QR" className="w-44 h-44" />
             </div>
             <div className="text-xs text-azota-muted font-mono">
-              Mã đề: <span className="text-white font-bold">{exam.code}</span>
+              Mã đề: <span className="text-azota-strong font-bold">{exam.code}</span>
             </div>
             <button
               onClick={() => setShowQr(false)}
-              className="w-full h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-white"
+              className="w-full h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-azota-strong"
             >
               Đóng
             </button>

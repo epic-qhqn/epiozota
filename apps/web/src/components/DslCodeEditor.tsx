@@ -8,7 +8,7 @@ import {
   StreamLanguage,
   syntaxHighlighting,
 } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
   drawSelection,
   EditorView,
@@ -19,6 +19,7 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import React, { useEffect, useImperativeHandle, useRef } from "react";
+import { useIsDark } from "@/lib/appearance";
 
 export interface DslEditorHandle {
   goToLine: (lineNumber: number) => void;
@@ -29,7 +30,7 @@ export interface DslEditorHandle {
 const QUESTION_LINE_RE = /^(?:Câu|Bài|Question)\s*\d+(?:\s*\([^)]+\))?(?:\s*\[[^\]]+\])?\s*[:\.]/i;
 const GROUP_LINE_RE = /^\[!b:\$|^PHẦN\s+[IVX\d]+[\.:\s]|^PART\s+\d+[\.:\s]/i;
 
-/** Custom lightweight syntax highlighter for Epizota DSL (matches Azota editor colors in dark mode). */
+/** Custom lightweight syntax highlighter for Epizota DSL (matches Azota editor colors). */
 const dslLanguage = StreamLanguage.define({
   startState() {
     return { sol: true };
@@ -69,16 +70,16 @@ const dslLanguage = StreamLanguage.define({
   },
 });
 
-const azotaDarkHighlight = HighlightStyle.define([
-  { tag: t.heading, color: "#fca5a5", fontWeight: "700" }, // [!b:$...$]
-  { tag: t.keyword, color: "#60a5fa", fontWeight: "700" }, // Câu X:
-  { tag: t.bool, color: "#4ade80", fontWeight: "700" }, // *B. / *a)
-  { tag: t.invalid, color: "#fb7185", fontWeight: "700" }, // !b)
-  { tag: t.strong, color: "#e2e8f0", fontWeight: "700" }, // A. / a)
-  { tag: t.atom, color: "#fbbf24", backgroundColor: "rgba(251,191,36,0.12)" }, // [img:$...$] / [tbl:$...$]
-  { tag: t.string, color: "#c084fc" }, // $latex$
-  { tag: t.meta, color: "#38bdf8", fontWeight: "600" }, // Đáp án: / Lời giải:
-  { tag: t.comment, color: "#94a3b8", fontStyle: "italic" },
+const azotaHighlight = HighlightStyle.define([
+  { tag: t.heading, color: "rgb(var(--code-heading))", fontWeight: "700" }, // [!b:$...$]
+  { tag: t.keyword, color: "rgb(var(--code-keyword))", fontWeight: "700" }, // Câu X:
+  { tag: t.bool, color: "rgb(var(--code-correct))", fontWeight: "700" }, // *B. / *a)
+  { tag: t.invalid, color: "rgb(var(--code-wrong))", fontWeight: "700" }, // !b)
+  { tag: t.strong, color: "rgb(var(--code-label))", fontWeight: "700" }, // A. / a)
+  { tag: t.atom, color: "rgb(var(--code-atom))", backgroundColor: "rgba(251,191,36,0.12)" }, // [img:$...$] / [tbl:$...$]
+  { tag: t.string, color: "rgb(var(--code-math))" }, // $latex$
+  { tag: t.meta, color: "rgb(var(--code-meta))", fontWeight: "600" }, // Đáp án: / Lời giải:
+  { tag: t.comment, color: "rgb(var(--code-comment))", fontStyle: "italic" },
 ]);
 
 /** Fold each Câu block cleanly in the gutter just like Azota editor. */
@@ -99,32 +100,33 @@ const questionFoldService = foldService.of((state, lineStart) => {
   return endPos > line.to ? { from: line.to, to: endPos } : null;
 });
 
-const darkTheme = EditorView.theme(
+/** Colours come from CSS variables in globals.css, so they follow the light/dark switch. */
+const editorTheme = EditorView.theme(
   {
     "&": {
-      backgroundColor: "#141b29",
-      color: "#e2e8f0",
+      backgroundColor: "rgb(var(--azota-editor))",
+      color: "rgb(var(--azota-text))",
       height: "100%",
-      fontSize: "13.5px",
+      fontSize: "0.84375rem",
       fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     },
     ".cm-content": {
       padding: "12px 0",
-      caretColor: "#60a5fa",
+      caretColor: "rgb(var(--code-caret))",
       lineHeight: "1.65",
     },
     ".cm-line": {
       padding: "0 12px",
     },
     ".cm-gutters": {
-      backgroundColor: "#111826",
-      color: "#64748b",
-      borderRight: "1px solid #263147",
-      fontSize: "12px",
+      backgroundColor: "rgb(var(--code-gutter))",
+      color: "rgb(var(--code-gutter-text))",
+      borderRight: "1px solid rgb(var(--azota-border-subtle))",
+      fontSize: "0.75rem",
     },
     ".cm-activeLineGutter": {
-      backgroundColor: "#1e293b",
-      color: "#e2e8f0",
+      backgroundColor: "rgb(var(--code-gutter-active))",
+      color: "rgb(var(--azota-strong))",
     },
     ".cm-activeLine": {
       backgroundColor: "rgba(37, 99, 235, 0.08)",
@@ -133,13 +135,12 @@ const darkTheme = EditorView.theme(
       backgroundColor: "rgba(59, 130, 246, 0.35) !important",
     },
     ".cm-cursor": {
-      borderLeftColor: "#60a5fa",
+      borderLeftColor: "rgb(var(--code-caret))",
     },
     ".cm-scroller": {
       overflow: "auto",
     },
-  },
-  { dark: true }
+  }
 );
 
 export const DslCodeEditor = React.forwardRef<
@@ -155,6 +156,8 @@ export const DslCodeEditor = React.forwardRef<
   const onChangeRef = useRef(onChange);
   const onCursorRef = useRef(onCursorLineChange);
   const ignoreExternalRef = useRef(false);
+  const themeModeRef = useRef(new Compartment());
+  const isDark = useIsDark();
 
   onChangeRef.current = onChange;
   onCursorRef.current = onCursorLineChange;
@@ -174,8 +177,9 @@ export const DslCodeEditor = React.forwardRef<
         questionFoldService,
         EditorView.lineWrapping,
         dslLanguage,
-        syntaxHighlighting(azotaDarkHighlight),
-        darkTheme,
+        syntaxHighlighting(azotaHighlight),
+        editorTheme,
+        themeModeRef.current.of(EditorView.darkTheme.of(isDark)),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -202,6 +206,13 @@ export const DslCodeEditor = React.forwardRef<
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tell CodeMirror's own base styles which mode is active
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: themeModeRef.current.reconfigure(EditorView.darkTheme.of(isDark)),
+    });
+  }, [isDark]);
 
   // Sync external updates (e.g., clicking Preview option or loading sample template)
   useEffect(() => {

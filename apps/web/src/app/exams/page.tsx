@@ -67,7 +67,7 @@ export default function MyExamsPage() {
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-white">Đề thi của tôi</h1>
+            <h1 className="text-xl font-bold text-azota-strong">Đề thi của tôi</h1>
             <p className="text-sm text-azota-muted">
               Quản lý bản nháp, chỉnh sửa đáp án và chia sẻ link/QR cho bạn bè.
             </p>
@@ -104,9 +104,9 @@ export default function MyExamsPage() {
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-white truncate max-w-lg">{ex.title}</span>
+                    <span className="font-semibold text-azota-strong truncate max-w-lg">{ex.title}</span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                      className={`px-2 py-0.5 rounded text-[0.6875rem] font-medium ${
                         ex.status === "published"
                           ? "bg-emerald-500/20 text-emerald-300"
                           : "bg-amber-500/20 text-amber-300"
@@ -129,7 +129,7 @@ export default function MyExamsPage() {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <Link
                     href={`/exams/${ex.id}/edit`}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong"
                   >
                     <Edit3 className="w-3.5 h-3.5" /> Sửa đề
                   </Link>
@@ -147,7 +147,7 @@ export default function MyExamsPage() {
                   </Link>
                   <button
                     onClick={() => copyShare(ex)}
-                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-white"
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-xs font-medium text-azota-strong"
                   >
                     {copiedId === ex.id ? (
                       <>
@@ -195,16 +195,16 @@ export default function MyExamsPage() {
             className="bg-azota-card border border-azota-border rounded-2xl p-6 max-w-xs w-full text-center space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-semibold text-white text-sm line-clamp-2">{qrExam.title}</h3>
+            <h3 className="font-semibold text-azota-strong text-sm line-clamp-2">{qrExam.title}</h3>
             <div className="bg-white rounded-xl p-3 inline-block">
               <img src={`/api/exams/${qrExam.code}/qr`} alt="QR" className="w-44 h-44" />
             </div>
             <div className="text-xs text-azota-muted font-mono">
-              Mã đề: <span className="text-white">{qrExam.code}</span>
+              Mã đề: <span className="text-azota-strong">{qrExam.code}</span>
             </div>
             <button
               onClick={() => setQrExam(null)}
-              className="w-full h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-white"
+              className="w-full h-9 rounded-lg bg-azota-pill hover:bg-azota-cardHover text-xs font-medium text-azota-strong"
             >
               Đóng
             </button>

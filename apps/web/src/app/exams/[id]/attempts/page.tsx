@@ -37,7 +37,7 @@ export default function ExamAttemptsPage() {
     <AppShell backHref="/exams" backLabel="Đề thi của tôi">
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
         <div>
-          <h1 className="text-xl font-bold text-white">Danh sách đã thi</h1>
+          <h1 className="text-xl font-bold text-azota-strong">Danh sách đã thi</h1>
           {examTitle && (
             <p className="text-sm text-azota-muted mt-1">
               {examTitle} · Mã đề <span className="font-mono text-blue-300">{examCode}</span>
@@ -66,7 +66,7 @@ export default function ExamAttemptsPage() {
               <tbody className="divide-y divide-azota-borderSubtle">
                 {attempts.map((a) => (
                   <tr key={a.id} className="hover:bg-azota-cardHover/50">
-                    <td className="px-4 py-3 font-medium text-white">{a.participant_name}</td>
+                    <td className="px-4 py-3 font-medium text-azota-strong">{a.participant_name}</td>
                     <td className="px-3 py-3 text-center font-bold text-azota-orange">
                       {a.score ?? 0} / {a.max_score}
                     </td>

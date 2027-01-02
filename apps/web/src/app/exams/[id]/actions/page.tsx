@@ -37,13 +37,13 @@ export default function ExamActionsHubPage() {
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div>
-                <div className="font-semibold text-white text-sm">Đã tạo đề</div>
+                <div className="font-semibold text-azota-strong text-sm">Đã tạo đề</div>
                 <div className="text-xs text-azota-muted">
                   {exam ? `${exam.title} · Mã đề ${exam.code} · ${exam.total_questions} câu` : "Chọn cách giao đề ở bên dưới."}
                 </div>
               </div>
             </div>
-            <button onClick={() => setBannerOpen(false)} className="text-azota-muted hover:text-white">
+            <button onClick={() => setBannerOpen(false)} className="text-azota-muted hover:text-azota-strong">
               <X className="w-4 h-4" />
             </button>
           </div>

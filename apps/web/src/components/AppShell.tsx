@@ -16,7 +16,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import type { UserDTO } from "@/lib/types";
+import { AppearanceMenu } from "./AppearanceMenu";
 import { AuthModal } from "./AuthModal";
+import { FestiveDecor } from "./FestiveDecor";
 
 export function AppShell({
   children,
@@ -84,24 +86,25 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex bg-azota-canvas text-azota-text">
-      {/* Narrow dark icon rail matching Azota screenshot 0 */}
-      <aside className="w-[72px] shrink-0 bg-azota-rail border-r border-azota-borderSubtle flex flex-col items-center py-4 sticky top-0 h-screen z-30">
+      {/* Narrow icon rail matching Azota screenshot 0 */}
+      <aside className="w-[72px] shrink-0 bg-azota-sidebar dark:border-r dark:border-azota-borderSubtle flex flex-col items-center py-4 sticky top-0 h-screen z-30">
+        <FestiveDecor />
         <Link
           href="/"
-          className="mb-8 flex items-center justify-center w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 transition"
+          className="mb-8 flex items-center justify-center w-10 h-10 rounded-xl relative text-white bg-white/5 hover:bg-white/10 transition"
           title="Epizota"
         >
           {/* Minimal triangular A-like brand mark inspired by Azota rail */}
           <svg viewBox="0 0 36 36" className="w-7 h-7" fill="none">
             <path
               d="M18 4L31 28H23.5L18 17.5L12.5 28H5L18 4Z"
-              fill="#FFFFFF"
+              fill="currentColor"
             />
             <circle cx="18" cy="26" r="3" fill="#f97316" />
           </svg>
         </Link>
 
-        <nav className="flex flex-col gap-3 flex-1">
+        <nav className="relative flex flex-col gap-3 flex-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -111,8 +114,8 @@ export function AppShell({
                 title={item.label}
                 className={`w-11 h-11 rounded-xl flex items-center justify-center transition ${
                   item.active
-                    ? "bg-azota-pill text-white border border-azota-border"
-                    : "text-azota-muted hover:text-white hover:bg-white/5"
+                    ? "bg-white/20 text-white"
+                    : "text-white/75 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <Icon className="w-5 h-5" strokeWidth={1.8} />
@@ -124,10 +127,12 @@ export function AppShell({
         <Link
           href="/exams/new"
           title="Hướng dẫn định dạng file"
-          className="w-10 h-10 rounded-xl flex items-center justify-center text-azota-muted hover:text-white hover:bg-white/5 transition"
+          className="relative w-10 h-10 mb-2 rounded-xl flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition"
         >
           <BookOpen className="w-5 h-5" strokeWidth={1.7} />
         </Link>
+
+        <AppearanceMenu placement="rail" />
       </aside>
 
       {/* Main area */}
@@ -138,13 +143,13 @@ export function AppShell({
             {backHref ? (
               <Link
                 href={backHref}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-azota-text hover:text-white transition"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-azota-text hover:text-azota-strong transition"
               >
                 <span>&lt;</span>
                 <span>{backLabel}</span>
               </Link>
             ) : (
-              <span className="text-base font-semibold tracking-tight text-white">
+              <span className="text-base font-semibold tracking-tight text-azota-strong">
                 Epizota
               </span>
             )}
@@ -160,7 +165,7 @@ export function AppShell({
                   value={searchCode}
                   onChange={(e) => setSearchCode(e.target.value)}
                   placeholder="Nhập mã đề..."
-                  className="h-9 w-36 rounded-lg bg-azota-card border border-azota-border px-3 text-sm text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-blue"
+                  className="h-9 w-36 rounded-lg bg-azota-card border border-azota-border px-3 text-sm text-azota-strong placeholder:text-azota-muted focus:outline-none focus:border-azota-blue"
                 />
                 <button
                   type="submit"
@@ -172,7 +177,7 @@ export function AppShell({
             ) : (
               <button
                 onClick={() => setShowSearch(true)}
-                className="p-2 rounded-lg text-azota-muted hover:text-white hover:bg-white/5 transition"
+                className="p-2 rounded-lg text-azota-muted hover:text-azota-strong hover:bg-azota-overlay/5 transition"
                 title="Tìm nhanh theo mã đề"
               >
                 <Search className="w-[18px] h-[18px]" />
@@ -180,7 +185,7 @@ export function AppShell({
             )}
 
             <button
-              className="p-2 rounded-lg text-azota-muted hover:text-white hover:bg-white/5 transition"
+              className="p-2 rounded-lg text-azota-muted hover:text-azota-strong hover:bg-azota-overlay/5 transition"
               title="Thông báo"
             >
               <Bell className="w-[18px] h-[18px]" />
@@ -190,16 +195,16 @@ export function AppShell({
               <div className="relative">
                 <button
                   onClick={() => setMenuOpen((v) => !v)}
-                  className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-lg hover:bg-white/5 transition"
+                  className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-lg hover:bg-azota-overlay/5 transition"
                 >
                   <div className="w-8 h-8 rounded-full bg-azota-blue/30 border border-azota-blue/60 flex items-center justify-center text-xs font-semibold text-blue-200">
                     {user.display_name.slice(0, 1).toUpperCase()}
                   </div>
                   <div className="text-left hidden sm:block leading-tight">
-                    <div className="text-sm font-medium text-white max-w-[140px] truncate">
+                    <div className="text-sm font-medium text-azota-strong max-w-[140px] truncate">
                       {user.display_name}
                     </div>
-                    <div className="text-[11px] text-azota-muted">Tạo & làm đề</div>
+                    <div className="text-[0.6875rem] text-azota-muted">Tạo & làm đề</div>
                   </div>
                   <ChevronDown className="w-4 h-4 text-azota-muted" />
                 </button>
@@ -234,7 +239,7 @@ export function AppShell({
             ) : (
               <button
                 onClick={() => setShowAuth(true)}
-                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white transition"
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg bg-azota-card hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-strong transition"
               >
                 <UserIcon className="w-4 h-4 text-azota-muted" />
                 <span>Đăng nhập</span>

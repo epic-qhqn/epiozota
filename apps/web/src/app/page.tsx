@@ -42,7 +42,7 @@ export default function HomePage() {
         {/* Hero / Quick Actions */}
         <section className="rounded-2xl bg-azota-card border border-azota-border p-7 md:p-9 flex flex-col md:flex-row gap-8 items-start md:items-center justify-between">
           <div className="space-y-3 max-w-xl">
-            <h1 className="text-2xl md:text-3xl font-bold text-white leading-tight">
+            <h1 className="text-2xl md:text-3xl font-bold text-azota-strong leading-tight">
               Tạo đề thi từ Word / PDF miễn phí cho mọi tài khoản
             </h1>
             <p className="text-sm text-azota-muted leading-relaxed">
@@ -59,7 +59,7 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/exams"
-                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-white transition"
+                className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-azota-pill hover:bg-azota-cardHover border border-azota-border text-sm font-medium text-azota-strong transition"
               >
                 <ClipboardList className="w-4 h-4 text-azota-muted" />
                 <span>Đề thi của tôi</span>
@@ -71,7 +71,7 @@ export default function HomePage() {
             onSubmit={handleJoin}
             className="w-full md:w-[300px] shrink-0 rounded-xl bg-azota-canvas border border-azota-border p-4 space-y-3"
           >
-            <div className="flex items-center gap-2 text-sm font-medium text-white">
+            <div className="flex items-center gap-2 text-sm font-medium text-azota-strong">
               <QrCode className="w-4 h-4 text-blue-400" />
               <span>Vào thi bằng mã đề</span>
             </div>
@@ -79,7 +79,7 @@ export default function HomePage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="VD: 0j8b3o"
-              className="w-full h-10 rounded-lg bg-azota-card border border-azota-border px-3 text-sm text-white placeholder:text-azota-muted focus:outline-none focus:border-azota-blue"
+              className="w-full h-10 rounded-lg bg-azota-card border border-azota-border px-3 text-sm text-azota-strong placeholder:text-azota-muted focus:outline-none focus:border-azota-blue"
             />
             <button
               type="submit"
@@ -94,10 +94,10 @@ export default function HomePage() {
         {/* Published exams */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Đề thi đã xuất bản gần đây</h2>
+            <h2 className="text-base font-semibold text-azota-strong">Đề thi đã xuất bản gần đây</h2>
             <Link
               href="/history"
-              className="inline-flex items-center gap-1.5 text-xs text-azota-muted hover:text-white"
+              className="inline-flex items-center gap-1.5 text-xs text-azota-muted hover:text-azota-strong"
             >
               <History className="w-3.5 h-3.5" />
               Lịch sử làm bài
@@ -121,7 +121,7 @@ export default function HomePage() {
                   className="rounded-xl bg-azota-card hover:bg-azota-cardHover border border-azota-border p-5 transition flex flex-col gap-3"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="font-semibold text-white line-clamp-2">{ex.title}</div>
+                    <div className="font-semibold text-azota-strong line-clamp-2">{ex.title}</div>
                     <span className="shrink-0 px-2 py-0.5 rounded bg-azota-blue/20 text-blue-300 text-xs font-mono">
                       {ex.code}
                     </span>
